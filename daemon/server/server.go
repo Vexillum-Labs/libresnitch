@@ -29,6 +29,7 @@ type Server struct {
 
 	pendingMu       sync.Mutex
 	pendingVerdicts map[uint64]chan core.Verdict
+	pendingConns    map[uint64]*core.Connection
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats) *Server {
@@ -38,6 +39,7 @@ func New(ruleEngine *rules.Engine, stats *statistics.Stats) *Server {
 		startTime:       time.Now(),
 		subscribers:     make(map[uint64]chan *pb.Event),
 		pendingVerdicts: make(map[uint64]chan core.Verdict),
+		pendingConns:    make(map[uint64]*core.Connection),
 	}
 }
 
@@ -114,11 +116,13 @@ func (s *Server) RequestVerdict(conn *core.Connection, timeout time.Duration) co
 	ch := make(chan core.Verdict, 1)
 	s.pendingMu.Lock()
 	s.pendingVerdicts[conn.ID] = ch
+	s.pendingConns[conn.ID] = conn
 	s.pendingMu.Unlock()
 
 	defer func() {
 		s.pendingMu.Lock()
 		delete(s.pendingVerdicts, conn.ID)
+		delete(s.pendingConns, conn.ID)
 		s.pendingMu.Unlock()
 	}()
 
@@ -133,6 +137,7 @@ func (s *Server) RequestVerdict(conn *core.Connection, timeout time.Duration) co
 func (s *Server) SubmitVerdict(_ context.Context, v *pb.Verdict) (*pb.RuleResponse, error) {
 	s.pendingMu.Lock()
 	ch, ok := s.pendingVerdicts[v.ConnectionId]
+	conn := s.pendingConns[v.ConnectionId]
 	s.pendingMu.Unlock()
 
 	if !ok {
@@ -140,11 +145,18 @@ func (s *Server) SubmitVerdict(_ context.Context, v *pb.Verdict) (*pb.RuleRespon
 	}
 
 	verdict := core.VerdictDeny
+	action := "deny"
 	switch v.Action {
 	case pb.Action_ACTION_ALLOW:
 		verdict = core.VerdictAllow
+		action = "allow"
 	case pb.Action_ACTION_DENY:
 		verdict = core.VerdictDeny
+		action = "deny"
+	}
+
+	if conn != nil && v.Duration != pb.Duration_DURATION_ONCE {
+		s.createRuleFromVerdict(conn, action, v.Duration)
 	}
 
 	select {
@@ -153,6 +165,44 @@ func (s *Server) SubmitVerdict(_ context.Context, v *pb.Verdict) (*pb.RuleRespon
 	}
 
 	return &pb.RuleResponse{Ok: true}, nil
+}
+
+func (s *Server) createRuleFromVerdict(conn *core.Connection, action string, duration pb.Duration) {
+	procPath := ""
+	procName := "unknown"
+	if conn.Process != nil {
+		procPath = conn.Process.Path
+		procName = conn.Process.Comm
+	}
+
+	operator := "simple"
+	operand := conn.DstIP.String()
+	ruleName := fmt.Sprintf("%s %s to %s", action, procName, operand)
+
+	if procPath != "" {
+		operator = "process_path"
+		operand = procPath
+		ruleName = fmt.Sprintf("%s %s", action, procName)
+	}
+
+	dur := "always"
+	if duration == pb.Duration_DURATION_SESSION {
+		dur = "session"
+	}
+
+	ruleID := fmt.Sprintf("auto-%s-%d", procName, time.Now().UnixMilli())
+
+	rule := &rules.Rule{
+		ID:       ruleID,
+		Name:     ruleName,
+		Enabled:  true,
+		Action:   action,
+		Duration: dur,
+		Operator: operator,
+		Operand:  operand,
+	}
+
+	s.ruleEngine.Add(rule)
 }
 
 func (s *Server) ListRules(_ context.Context, _ *pb.ListRulesRequest) (*pb.RuleList, error) {

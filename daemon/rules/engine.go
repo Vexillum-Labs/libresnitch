@@ -167,7 +167,7 @@ func (e *Engine) All() []*Rule {
 }
 
 func (e *Engine) saveRule(r *Rule) error {
-	if e.rulesDir == "" {
+	if e.rulesDir == "" || r.Duration == "session" {
 		return nil
 	}
 	if err := os.MkdirAll(e.rulesDir, 0755); err != nil {
