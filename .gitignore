@@ -23,5 +23,5 @@ Thumbs.db
 # eBPF compiled objects
 ebpf_prog/*.o
 
-# Generated protobuf
-proto/*.pb.go
+# Generated protobuf (committed for builds without protoc)
+# proto/*.pb.go

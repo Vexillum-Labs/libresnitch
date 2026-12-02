@@ -1,0 +1,258 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"sync"
+	"time"
+
+	"google.golang.org/grpc"
+
+	"github.com/Vexillum-Labs/libresnitch/daemon/core"
+	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
+	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
+	pb "github.com/Vexillum-Labs/libresnitch/proto"
+)
+
+type Server struct {
+	pb.UnimplementedDaemonUIServer
+
+	ruleEngine *rules.Engine
+	stats      *statistics.Stats
+	startTime  time.Time
+	grpcServer *grpc.Server
+
+	mu          sync.Mutex
+	subscribers map[uint64]chan *pb.Event
+	nextSubID   uint64
+
+	pendingMu       sync.Mutex
+	pendingVerdicts map[uint64]chan core.Verdict
+}
+
+func New(ruleEngine *rules.Engine, stats *statistics.Stats) *Server {
+	return &Server{
+		ruleEngine:      ruleEngine,
+		stats:           stats,
+		startTime:       time.Now(),
+		subscribers:     make(map[uint64]chan *pb.Event),
+		pendingVerdicts: make(map[uint64]chan core.Verdict),
+	}
+}
+
+func (s *Server) Start(address string) error {
+	lis, err := net.Listen("tcp", address)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+
+	s.grpcServer = grpc.NewServer()
+	pb.RegisterDaemonUIServer(s.grpcServer, s)
+
+	go s.grpcServer.Serve(lis)
+	return nil
+}
+
+func (s *Server) Stop() {
+	if s.grpcServer != nil {
+		s.grpcServer.GracefulStop()
+	}
+}
+
+func (s *Server) Subscribe(_ *pb.SubscribeRequest, stream grpc.ServerStreamingServer[pb.Event]) error {
+	ch := make(chan *pb.Event, 64)
+
+	s.mu.Lock()
+	s.nextSubID++
+	id := s.nextSubID
+	s.subscribers[id] = ch
+	s.mu.Unlock()
+
+	defer func() {
+		s.mu.Lock()
+		delete(s.subscribers, id)
+		s.mu.Unlock()
+	}()
+
+	for {
+		select {
+		case evt, ok := <-ch:
+			if !ok {
+				return nil
+			}
+			if err := stream.Send(evt); err != nil {
+				return err
+			}
+		case <-stream.Context().Done():
+			return stream.Context().Err()
+		}
+	}
+}
+
+func (s *Server) BroadcastConnection(conn *core.Connection) {
+	evt := &pb.Event{
+		Event: &pb.Event_Connection{
+			Connection: coreConnToProto(conn),
+		},
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, ch := range s.subscribers {
+		select {
+		case ch <- evt:
+		default:
+		}
+	}
+}
+
+func (s *Server) RequestVerdict(conn *core.Connection, timeout time.Duration) core.Verdict {
+	s.BroadcastConnection(conn)
+
+	ch := make(chan core.Verdict, 1)
+	s.pendingMu.Lock()
+	s.pendingVerdicts[conn.ID] = ch
+	s.pendingMu.Unlock()
+
+	defer func() {
+		s.pendingMu.Lock()
+		delete(s.pendingVerdicts, conn.ID)
+		s.pendingMu.Unlock()
+	}()
+
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(timeout):
+		return core.VerdictDeny
+	}
+}
+
+func (s *Server) SubmitVerdict(_ context.Context, v *pb.Verdict) (*pb.RuleResponse, error) {
+	s.pendingMu.Lock()
+	ch, ok := s.pendingVerdicts[v.ConnectionId]
+	s.pendingMu.Unlock()
+
+	if !ok {
+		return &pb.RuleResponse{Ok: false, Message: "no pending verdict for this connection"}, nil
+	}
+
+	verdict := core.VerdictDeny
+	switch v.Action {
+	case pb.Action_ACTION_ALLOW:
+		verdict = core.VerdictAllow
+	case pb.Action_ACTION_DENY:
+		verdict = core.VerdictDeny
+	}
+
+	select {
+	case ch <- verdict:
+	default:
+	}
+
+	return &pb.RuleResponse{Ok: true}, nil
+}
+
+func (s *Server) ListRules(_ context.Context, _ *pb.ListRulesRequest) (*pb.RuleList, error) {
+	all := s.ruleEngine.All()
+	pbRules := make([]*pb.Rule, len(all))
+	for i, r := range all {
+		pbRules[i] = ruleToProto(r)
+	}
+	return &pb.RuleList{Rules: pbRules}, nil
+}
+
+func (s *Server) AddRule(_ context.Context, r *pb.Rule) (*pb.RuleResponse, error) {
+	rule := protoToRule(r)
+	if err := s.ruleEngine.Add(rule); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true}, nil
+}
+
+func (s *Server) RemoveRule(_ context.Context, id *pb.RuleID) (*pb.RuleResponse, error) {
+	if err := s.ruleEngine.Remove(id.Id); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true}, nil
+}
+
+func (s *Server) ToggleRule(_ context.Context, id *pb.RuleID) (*pb.RuleResponse, error) {
+	all := s.ruleEngine.All()
+	for _, r := range all {
+		if r.ID == id.Id {
+			r.Enabled = !r.Enabled
+			s.ruleEngine.Add(r)
+			return &pb.RuleResponse{Ok: true}, nil
+		}
+	}
+	return &pb.RuleResponse{Ok: false, Message: "rule not found"}, nil
+}
+
+func (s *Server) GetStatistics(_ context.Context, _ *pb.StatsRequest) (*pb.Statistics, error) {
+	return &pb.Statistics{
+		TotalConnections: s.stats.Total(),
+		Allowed:          s.stats.Allowed(),
+		Denied:           s.stats.Denied(),
+		ActiveRules:      uint64(len(s.ruleEngine.All())),
+		UptimeSeconds:    time.Since(s.startTime).Seconds(),
+	}, nil
+}
+
+func coreConnToProto(c *core.Connection) *pb.Connection {
+	pc := &pb.Connection{
+		Id:      c.ID,
+		SrcIp:   c.SrcIP.String(),
+		SrcPort: uint32(c.SrcPort),
+		DstIp:   c.DstIP.String(),
+		DstPort: uint32(c.DstPort),
+		DstHost: c.DstHost,
+	}
+	switch c.Protocol {
+	case core.TCP:
+		pc.Protocol = "TCP"
+	case core.UDP:
+		pc.Protocol = "UDP"
+	}
+	if c.Process != nil {
+		pc.Process = &pb.ProcessInfo{
+			Pid:     c.ProcessID,
+			Comm:    c.Process.Comm,
+			Path:    c.Process.Path,
+			Cmdline: c.Process.CmdLine,
+		}
+	}
+	return pc
+}
+
+func ruleToProto(r *rules.Rule) *pb.Rule {
+	action := pb.Action_ACTION_DENY
+	if r.Action == "allow" {
+		action = pb.Action_ACTION_ALLOW
+	}
+	return &pb.Rule{
+		Id:           r.ID,
+		Name:         r.Name,
+		Enabled:      r.Enabled,
+		Action:       action,
+		OperatorType: r.Operator,
+		Operand:      r.Operand,
+	}
+}
+
+func protoToRule(r *pb.Rule) *rules.Rule {
+	action := "deny"
+	if r.Action == pb.Action_ACTION_ALLOW {
+		action = "allow"
+	}
+	return &rules.Rule{
+		ID:       r.Id,
+		Name:     r.Name,
+		Enabled:  r.Enabled,
+		Action:   action,
+		Operator: r.OperatorType,
+		Operand:  r.Operand,
+	}
+}

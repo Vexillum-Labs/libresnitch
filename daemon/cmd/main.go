@@ -13,16 +13,19 @@ import (
 	"github.com/Vexillum-Labs/libresnitch/daemon/firewall"
 	"github.com/Vexillum-Labs/libresnitch/daemon/procmon"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
+	"github.com/Vexillum-Labs/libresnitch/daemon/server"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
 	"github.com/Vexillum-Labs/libresnitch/internal/config"
 	"github.com/Vexillum-Labs/libresnitch/internal/logger"
 )
 
 var (
-	version   = "0.1.0-dev"
-	configDir = flag.String("config", "/etc/libresnitch", "configuration directory")
-	logLevel  = flag.String("log-level", "info", "log level (debug, info, warn, error)")
-	queueNum  = flag.Int("queue-num", 0, "netfilter queue number")
+	version    = "0.1.0-dev"
+	configDir  = flag.String("config", "/etc/libresnitch", "configuration directory")
+	logLevel   = flag.String("log-level", "info", "log level (debug, info, warn, error)")
+	queueNum   = flag.Int("queue-num", 0, "netfilter queue number")
+	grpcAddr   = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
+	promptTime = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default-deny")
 )
 
 func main() {
@@ -50,6 +53,14 @@ func main() {
 
 	dnsTracker := dns.NewTracker()
 	stats := statistics.New()
+
+	srv := server.New(ruleEngine, stats)
+	if err := srv.Start(*grpcAddr); err != nil {
+		log.Error("start grpc server: %v", err)
+		os.Exit(1)
+	}
+	defer srv.Stop()
+	log.Info("gRPC server listening on %s", *grpcAddr)
 
 	qn := uint16(*queueNum)
 	ipt, err := firewall.NewIPTables(qn)
@@ -80,7 +91,8 @@ func main() {
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
-	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats)
+	timeout := time.Duration(*promptTime) * time.Second
+	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats, srv, timeout)
 
 	fmt.Println("LibreSnitch daemon is running. Press Ctrl+C to stop.")
 	<-sigCh
@@ -95,6 +107,8 @@ func processConnections(
 	ruleEngine *rules.Engine,
 	dnsTracker *dns.Tracker,
 	stats *statistics.Stats,
+	srv *server.Server,
+	promptTimeout time.Duration,
 ) {
 	for conn := range interceptor.Connections() {
 		pid, err := procmon.FindPID(conn)
@@ -116,7 +130,7 @@ func processConnections(
 
 		rule := ruleEngine.Match(conn)
 
-		verdict := core.VerdictDeny
+		var verdict core.Verdict
 		if rule != nil {
 			switch rule.Action {
 			case "allow":
@@ -125,9 +139,7 @@ func processConnections(
 				verdict = core.VerdictDeny
 			}
 		} else {
-			// No matching rule — default deny for now
-			// TODO: When gRPC UI is wired, prompt user instead
-			verdict = core.VerdictDeny
+			verdict = srv.RequestVerdict(conn, promptTimeout)
 		}
 
 		procName := "unknown"
@@ -135,23 +147,22 @@ func processConnections(
 			procName = conn.Process.Comm
 		}
 
+		dst := conn.DstIP.String()
+		if conn.DstHost != "" {
+			dst = conn.DstHost
+		}
+
 		switch verdict {
 		case core.VerdictAllow:
 			stats.RecordAllowed()
-			log.Info("ALLOW %s %s:%d -> %s:%d (%s)",
-				conn.Protocol, conn.SrcIP, conn.SrcPort,
-				conn.DstIP, conn.DstPort, procName)
-		case core.VerdictDeny:
+			log.Info("ALLOW %s -> %s:%d (%s)", conn.Protocol, dst, conn.DstPort, procName)
+		default:
 			stats.RecordDenied()
-			log.Info("DENY  %s %s:%d -> %s:%d (%s)",
-				conn.Protocol, conn.SrcIP, conn.SrcPort,
-				conn.DstIP, conn.DstPort, procName)
+			log.Info("DENY  %s -> %s:%d (%s)", conn.Protocol, dst, conn.DstPort, procName)
 		}
 
 		if err := interceptor.SetVerdict(conn.PacketID, verdict); err != nil {
 			log.Error("set verdict: %v", err)
 		}
-
-		_ = time.Now() // placeholder for future timestamp tracking
 	}
 }

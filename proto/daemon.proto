@@ -6,7 +6,7 @@ option go_package = "github.com/Vexillum-Labs/libresnitch/proto";
 
 service DaemonUI {
   rpc Subscribe(SubscribeRequest) returns (stream Event);
-  rpc AskVerdict(Connection) returns (Verdict);
+  rpc SubmitVerdict(Verdict) returns (RuleResponse);
   rpc ListRules(ListRulesRequest) returns (RuleList);
   rpc AddRule(Rule) returns (RuleResponse);
   rpc RemoveRule(RuleID) returns (RuleResponse);
