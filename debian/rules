@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE = 1
+export GOPATH = $(CURDIR)/_build
+export GOCACHE = $(CURDIR)/_build/cache
+
+VERSION := 0.1.0
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cd daemon/cmd && go build -ldflags "-X main.version=$(VERSION)" -o $(CURDIR)/build/libresnitch-daemon .
+	cd ui/frontend && npm install && npm run build
+	cd ui && go build -ldflags "-X main.version=$(VERSION)" -o $(CURDIR)/build/libresnitch-ui .
+
+override_dh_auto_install:
+	install -Dm755 build/libresnitch-daemon debian/libresnitch-daemon/usr/bin/libresnitch-daemon
+	install -Dm644 scripts/libresnitch-daemon.service debian/libresnitch-daemon/lib/systemd/system/libresnitch-daemon.service
+	install -dm755 debian/libresnitch-daemon/etc/libresnitch/rules
+	install -Dm755 build/libresnitch-ui debian/libresnitch-ui/usr/bin/libresnitch-ui
+	install -Dm644 scripts/libresnitch-ui.desktop debian/libresnitch-ui/usr/share/applications/libresnitch-ui.desktop
+	install -Dm644 assets/icon.svg debian/libresnitch-ui/usr/share/icons/hicolor/scalable/apps/libresnitch.svg
+
+override_dh_auto_test:
+	go test ./daemon/...
+
+override_dh_auto_clean:
+	rm -rf build/ _build/ ui/frontend/node_modules ui/frontend/dist

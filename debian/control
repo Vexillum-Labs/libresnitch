@@ -1,0 +1,27 @@
+Source: libresnitch
+Section: net
+Priority: optional
+Maintainer: Vexillum Labs <dev@vexillum-labs.org>
+Build-Depends: debhelper-compat (= 13), golang-go (>= 1.22), nodejs, npm, protobuf-compiler
+Standards-Version: 4.6.2
+Homepage: https://github.com/Vexillum-Labs/libresnitch
+Vcs-Git: https://github.com/Vexillum-Labs/libresnitch.git
+Vcs-Browser: https://github.com/Vexillum-Labs/libresnitch
+Rules-Requires-Root: no
+
+Package: libresnitch-daemon
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, iptables
+Description: Application-level firewall daemon for Linux
+ LibreSnitch monitors outbound network connections made by applications
+ and enforces allow/deny rules. The daemon intercepts connections via
+ netfilter queues, resolves processes via /proc and optionally eBPF,
+ and communicates with the UI over gRPC.
+
+Package: libresnitch-ui
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, libresnitch-daemon
+Description: Desktop UI for LibreSnitch firewall
+ Wails-based desktop application for managing LibreSnitch. Provides a
+ real-time view of network connections, process trees, rule management,
+ and interactive allow/deny prompts with configurable timeouts.

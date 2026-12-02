@@ -1,0 +1,11 @@
+libresnitch (0.1.0-1) unstable; urgency=low
+
+  * Initial release.
+  * Go daemon with netfilter queue interception.
+  * Wails desktop UI with Svelte 5 frontend.
+  * gRPC daemon-UI communication.
+  * DNS response sniffing for hostname resolution.
+  * Rule engine with JSON persistence.
+  * Optional eBPF process tracker.
+
+ -- Vexillum Labs <dev@vexillum-labs.org>  Mon, 02 Dec 2026 00:00:00 +0000
