@@ -1,6 +1,7 @@
 <script lang="ts">
   import Dashboard from "./views/Dashboard.svelte";
   import Connections from "./views/Connections.svelte";
+  import Processes from "./views/Processes.svelte";
   import Rules from "./views/Rules.svelte";
   import Prompt from "./components/Prompt.svelte";
   import StatusBar from "./components/StatusBar.svelte";
@@ -52,6 +53,12 @@
         Connections
       </li>
       <li
+        class:active={currentView === "processes"}
+        onclick={() => (currentView = "processes")}
+      >
+        Processes
+      </li>
+      <li
         class:active={currentView === "rules"}
         onclick={() => (currentView = "rules")}
       >
@@ -66,6 +73,8 @@
         <Dashboard />
       {:else if currentView === "connections"}
         <Connections />
+      {:else if currentView === "processes"}
+        <Processes />
       {:else if currentView === "rules"}
         <Rules />
       {/if}

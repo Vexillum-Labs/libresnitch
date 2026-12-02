@@ -1,0 +1,184 @@
+<script lang="ts">
+  type Process = {
+    comm: string;
+    path: string;
+    pid: number;
+    connections: any[];
+  };
+
+  let processes: Map<string, Process> = $state(new Map());
+  let expanded: string | null = $state(null);
+
+  if (typeof window !== "undefined" && (window as any).runtime) {
+    (window as any).runtime.EventsOn("connection:new", (conn: any) => {
+      const key = conn.process?.path ?? conn.process?.comm ?? "unknown";
+      const existing = processes.get(key);
+      if (existing) {
+        existing.connections = [conn, ...existing.connections.slice(0, 99)];
+        processes = new Map(processes);
+      } else {
+        processes.set(key, {
+          comm: conn.process?.comm ?? "unknown",
+          path: conn.process?.path ?? "—",
+          pid: conn.process?.pid ?? 0,
+          connections: [conn],
+        });
+        processes = new Map(processes);
+      }
+    });
+  }
+
+  function toggle(key: string) {
+    expanded = expanded === key ? null : key;
+  }
+
+  function sortedProcesses(): [string, Process][] {
+    return [...processes.entries()].sort(
+      (a, b) => b[1].connections.length - a[1].connections.length
+    );
+  }
+</script>
+
+<div class="processes">
+  <h2>Processes</h2>
+
+  {#if processes.size === 0}
+    <div class="empty">
+      Waiting for connection data from the daemon...
+    </div>
+  {:else}
+    <div class="process-list">
+      {#each sortedProcesses() as [key, proc] (key)}
+        <div class="process-group">
+          <button class="process-header" onclick={() => toggle(key)}>
+            <span class="expand">{expanded === key ? "▼" : "▶"}</span>
+            <span class="process-name">{proc.comm}</span>
+            <span class="process-count">{proc.connections.length}</span>
+            <span class="process-path">{proc.path}</span>
+          </button>
+
+          {#if expanded === key}
+            <div class="conn-list">
+              {#each proc.connections as conn (conn.id)}
+                <div class="conn-row">
+                  <span class="conn-proto">{conn.protocol}</span>
+                  <span class="conn-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
+                  <span class="conn-pid">PID {conn.process?.pid ?? "?"}</span>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  h2 {
+    margin: 0 0 1rem;
+    font-weight: 600;
+  }
+
+  .empty {
+    background: #161b22;
+    border: 1px dashed #21262d;
+    border-radius: 8px;
+    padding: 3rem;
+    text-align: center;
+    color: #8b949e;
+  }
+
+  .process-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .process-group {
+    background: #161b22;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .process-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.65rem 0.75rem;
+    background: none;
+    border: none;
+    color: #e1e4e8;
+    cursor: pointer;
+    text-align: left;
+    font-size: 0.85rem;
+  }
+
+  .process-header:hover {
+    background: #1c2129;
+  }
+
+  .expand {
+    color: #8b949e;
+    font-size: 0.7rem;
+    width: 12px;
+  }
+
+  .process-name {
+    font-weight: 600;
+    min-width: 120px;
+  }
+
+  .process-count {
+    background: #21262d;
+    color: #8b949e;
+    padding: 0.1rem 0.4rem;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    min-width: 24px;
+    text-align: center;
+  }
+
+  .process-path {
+    color: #8b949e;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .conn-list {
+    border-top: 1px solid #21262d;
+    padding: 0.25rem 0;
+  }
+
+  .conn-row {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.35rem 0.75rem 0.35rem 2.5rem;
+    font-size: 0.8rem;
+  }
+
+  .conn-row:hover {
+    background: #1c2129;
+  }
+
+  .conn-proto {
+    color: #58a6ff;
+    font-weight: 600;
+    min-width: 36px;
+  }
+
+  .conn-dest {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.75rem;
+    flex: 1;
+  }
+
+  .conn-pid {
+    color: #8b949e;
+    font-size: 0.75rem;
+  }
+</style>

@@ -1,12 +1,26 @@
 <script lang="ts">
   let { connection, onverdict }: { connection: any; onverdict: (action: string, duration: string) => void } = $props();
   let duration = $state("once");
+  let countdown = $state(15);
+
+  let timer = setInterval(() => {
+    countdown--;
+    if (countdown <= 0) {
+      clearInterval(timer);
+      onverdict("deny", "once");
+    }
+  }, 1000);
+
+  $effect(() => {
+    return () => clearInterval(timer);
+  });
 </script>
 
 <div class="overlay">
   <div class="prompt">
     <div class="header">
       <h2>Connection Request</h2>
+      <span class="countdown" class:urgent={countdown <= 5}>{countdown}s</span>
     </div>
 
     <div class="details">
@@ -28,6 +42,12 @@
         <span class="label">Protocol</span>
         <span class="value">{connection.protocol}</span>
       </div>
+      {#if connection.process?.cmdline}
+        <div class="cmdline">
+          <span class="label">Command</span>
+          <span class="value mono">{connection.process.cmdline}</span>
+        </div>
+      {/if}
       {#if connection.process?.pid}
         <div class="pid">
           <span class="label">PID</span>
@@ -84,11 +104,24 @@
   .header {
     padding: 1rem 1.5rem;
     border-bottom: 1px solid #21262d;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
   }
 
   .header h2 {
     margin: 0;
     font-size: 1.1rem;
+  }
+
+  .countdown {
+    font-size: 0.85rem;
+    color: #8b949e;
+    font-weight: 600;
+  }
+
+  .countdown.urgent {
+    color: #f85149;
   }
 
   .details {
