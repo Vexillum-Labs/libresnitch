@@ -3,6 +3,7 @@
   import Connections from "./views/Connections.svelte";
   import Processes from "./views/Processes.svelte";
   import Rules from "./views/Rules.svelte";
+  import Settings from "./views/Settings.svelte";
   import Prompt from "./components/Prompt.svelte";
   import StatusBar from "./components/StatusBar.svelte";
 
@@ -64,6 +65,12 @@
       >
         Rules
       </li>
+      <li
+        class:active={currentView === "settings"}
+        onclick={() => (currentView = "settings")}
+      >
+        Settings
+      </li>
     </ul>
   </nav>
 
@@ -77,6 +84,8 @@
         <Processes />
       {:else if currentView === "rules"}
         <Rules />
+      {:else if currentView === "settings"}
+        <Settings />
       {/if}
     </section>
     <StatusBar />

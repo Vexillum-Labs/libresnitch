@@ -1,0 +1,157 @@
+<script lang="ts">
+  let daemonAddr = $state("localhost:50051");
+  let defaultAction = $state("prompt");
+  let promptTimeout = $state(15);
+  let saved = $state(false);
+
+  function save() {
+    saved = true;
+    setTimeout(() => (saved = false), 2000);
+  }
+</script>
+
+<div class="settings">
+  <h2>Settings</h2>
+
+  <div class="section">
+    <h3>Daemon Connection</h3>
+    <div class="field">
+      <label for="daemon-addr">Daemon address</label>
+      <input id="daemon-addr" type="text" bind:value={daemonAddr} />
+      <span class="hint">gRPC address of the LibreSnitch daemon</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Default Behavior</h3>
+    <div class="field">
+      <label for="default-action">When no rule matches</label>
+      <select id="default-action" bind:value={defaultAction}>
+        <option value="prompt">Prompt user</option>
+        <option value="allow">Allow</option>
+        <option value="deny">Deny</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="prompt-timeout">Prompt timeout (seconds)</label>
+      <input id="prompt-timeout" type="number" bind:value={promptTimeout} min="5" max="60" />
+      <span class="hint">Auto-deny after this many seconds if no response</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>About</h3>
+    <div class="about-info">
+      <div><strong>LibreSnitch</strong> v0.1.0-dev</div>
+      <div class="muted">Application-level firewall for Linux</div>
+      <div class="muted">License: GPLv3</div>
+      <div class="muted">
+        Inspired by <a href="https://github.com/evilsocket/opensnitch" target="_blank">OpenSnitch</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="save" onclick={save}>
+      {saved ? "Saved!" : "Save Settings"}
+    </button>
+  </div>
+</div>
+
+<style>
+  h2 {
+    margin: 0 0 1.5rem;
+    font-weight: 600;
+  }
+
+  .section {
+    margin-bottom: 2rem;
+  }
+
+  .section h3 {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 1rem;
+  }
+
+  .field {
+    margin-bottom: 1rem;
+  }
+
+  label {
+    display: block;
+    font-size: 0.85rem;
+    margin-bottom: 0.35rem;
+    color: #e1e4e8;
+  }
+
+  input, select {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    color: #e1e4e8;
+    font-size: 0.85rem;
+    width: 320px;
+  }
+
+  input:focus, select:focus {
+    outline: none;
+    border-color: #58a6ff;
+  }
+
+  select {
+    cursor: pointer;
+  }
+
+  .hint {
+    display: block;
+    font-size: 0.75rem;
+    color: #8b949e;
+    margin-top: 0.25rem;
+  }
+
+  .about-info {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 1rem;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+
+  .muted {
+    color: #8b949e;
+  }
+
+  a {
+    color: #58a6ff;
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  .actions {
+    padding-top: 1rem;
+  }
+
+  .save {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.5rem 1.25rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .save:hover {
+    background: #2ea043;
+  }
+</style>

@@ -14,7 +14,7 @@ ui:
 	cd ui && go build -ldflags "-X main.version=$(VERSION)" -o ../build/$(UI_BIN) .
 
 proto:
-	protoc --go_out=. --go-grpc_out=. proto/daemon.proto
+	protoc --go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative proto/daemon.proto
 
 ebpf:
 	cd ebpf_prog && make
@@ -31,4 +31,11 @@ install: all
 	install -Dm755 build/$(DAEMON_BIN) /usr/local/bin/$(DAEMON_BIN)
 	install -Dm755 build/$(UI_BIN) /usr/local/bin/$(UI_BIN)
 	install -Dm644 scripts/libresnitch-daemon.service /etc/systemd/system/libresnitch-daemon.service
+	install -Dm644 scripts/libresnitch-ui.desktop /usr/share/applications/libresnitch-ui.desktop
 	install -dm755 /etc/libresnitch/rules
+
+uninstall:
+	rm -f /usr/local/bin/$(DAEMON_BIN) /usr/local/bin/$(UI_BIN)
+	rm -f /etc/systemd/system/libresnitch-daemon.service
+	rm -f /usr/share/applications/libresnitch-ui.desktop
+	systemctl daemon-reload

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=LibreSnitch
+Comment=Application-level firewall for Linux
+Exec=/usr/local/bin/libresnitch-ui
+Icon=libresnitch
+Terminal=false
+Type=Application
+Categories=System;Security;Network;
+Keywords=firewall;network;security;connections;
+StartupNotify=true
