@@ -9,6 +9,17 @@ const (
 	UDP Protocol = 17
 )
 
+func (p Protocol) String() string {
+	switch p {
+	case TCP:
+		return "TCP"
+	case UDP:
+		return "UDP"
+	default:
+		return "???"
+	}
+}
+
 type Connection struct {
 	ID        uint64
 	PacketID  uint32
@@ -19,8 +30,7 @@ type Connection struct {
 	DstPort   uint16
 	DstHost   string
 	ProcessID int32
-	Process   *ProcessInfo
-	Rule      *RuleMatch
+	Process *ProcessInfo
 }
 
 type ProcessInfo struct {
@@ -40,8 +50,3 @@ const (
 	VerdictDeny
 	VerdictPrompt
 )
-
-type RuleMatch struct {
-	RuleID  string
-	Verdict Verdict
-}

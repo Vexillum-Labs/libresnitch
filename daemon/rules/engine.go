@@ -1,6 +1,12 @@
 package rules
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
@@ -14,28 +20,20 @@ const (
 	DurationAlways
 )
 
-type Operator int
-
-const (
-	OpSimple Operator = iota
-	OpRegexp
-	OpNetwork
-	OpList
-)
-
 type Rule struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Enabled  bool     `json:"enabled"`
-	Action   string   `json:"action"`
-	Duration Duration `json:"duration"`
-	Operator Operator `json:"operator"`
-	Operand  string   `json:"operand"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Enabled  bool   `json:"enabled"`
+	Action   string `json:"action"`
+	Duration string `json:"duration"`
+	Operator string `json:"operator"`
+	Operand  string `json:"operand"`
 }
 
 type Engine struct {
-	mu    sync.RWMutex
-	rules map[string]*Rule
+	mu       sync.RWMutex
+	rules    map[string]*Rule
+	rulesDir string
 }
 
 func NewEngine() *Engine {
@@ -44,24 +42,117 @@ func NewEngine() *Engine {
 	}
 }
 
+func (e *Engine) LoadDir(dir string) error {
+	e.rulesDir = dir
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read rule %s: %w", entry.Name(), err)
+		}
+		var r Rule
+		if err := json.Unmarshal(data, &r); err != nil {
+			return fmt.Errorf("parse rule %s: %w", entry.Name(), err)
+		}
+		e.rules[r.ID] = &r
+	}
+
+	return nil
+}
+
 func (e *Engine) Match(conn *core.Connection) *Rule {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	// TODO: Implement rule matching logic
+	for _, r := range e.rules {
+		if !r.Enabled {
+			continue
+		}
+		if matchRule(r, conn) {
+			return r
+		}
+	}
 	return nil
 }
 
-func (e *Engine) Add(r *Rule) {
+func matchRule(r *Rule, conn *core.Connection) bool {
+	switch r.Operator {
+	case "simple":
+		return matchSimple(r.Operand, conn)
+	case "regexp":
+		return matchRegexp(r.Operand, conn)
+	case "dest_port":
+		return fmt.Sprintf("%d", conn.DstPort) == r.Operand
+	case "dest_ip":
+		return conn.DstIP.String() == r.Operand
+	case "dest_host":
+		return conn.DstHost == r.Operand
+	case "process_path":
+		if conn.Process != nil {
+			return conn.Process.Path == r.Operand
+		}
+	case "process_name":
+		if conn.Process != nil {
+			return conn.Process.Comm == r.Operand
+		}
+	}
+	return false
+}
+
+func matchSimple(operand string, conn *core.Connection) bool {
+	if conn.Process != nil && conn.Process.Path == operand {
+		return true
+	}
+	if conn.DstHost == operand {
+		return true
+	}
+	if conn.DstIP.String() == operand {
+		return true
+	}
+	return false
+}
+
+func matchRegexp(pattern string, conn *core.Connection) bool {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return false
+	}
+	if conn.Process != nil && re.MatchString(conn.Process.Path) {
+		return true
+	}
+	if re.MatchString(conn.DstHost) {
+		return true
+	}
+	return false
+}
+
+func (e *Engine) Add(r *Rule) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.rules[r.ID] = r
+	return e.saveRule(r)
 }
 
-func (e *Engine) Remove(id string) {
+func (e *Engine) Remove(id string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	delete(e.rules, id)
+	if e.rulesDir != "" {
+		os.Remove(filepath.Join(e.rulesDir, id+".json"))
+	}
+	return nil
 }
 
 func (e *Engine) All() []*Rule {
@@ -73,4 +164,18 @@ func (e *Engine) All() []*Rule {
 		out = append(out, r)
 	}
 	return out
+}
+
+func (e *Engine) saveRule(r *Rule) error {
+	if e.rulesDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(e.rulesDir, 0755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(e.rulesDir, r.ID+".json"), data, 0644)
 }
