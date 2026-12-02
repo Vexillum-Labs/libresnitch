@@ -52,6 +52,13 @@ func main() {
 	log.Info("loaded %d rules", len(ruleEngine.All()))
 
 	dnsTracker := dns.NewTracker()
+	dnsSniffer := dns.NewSniffer(dnsTracker, log)
+	if err := dnsSniffer.Start(); err != nil {
+		log.Warn("DNS sniffer failed (hostname resolution will be limited): %v", err)
+	} else {
+		defer dnsSniffer.Stop()
+	}
+
 	stats := statistics.New()
 
 	srv := server.New(ruleEngine, stats)
