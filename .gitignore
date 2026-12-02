@@ -1,0 +1,27 @@
+# Build output
+build/
+*.o
+*.a
+
+# Go
+vendor/
+
+# Node
+ui/frontend/node_modules/
+ui/frontend/dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# eBPF compiled objects
+ebpf_prog/*.o
+
+# Generated protobuf
+proto/*.pb.go

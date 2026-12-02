@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package libresnitch;
+
+option go_package = "github.com/Vexillum-Labs/libresnitch/proto";
+
+service DaemonUI {
+  rpc Subscribe(SubscribeRequest) returns (stream Event);
+  rpc AskVerdict(Connection) returns (Verdict);
+  rpc ListRules(ListRulesRequest) returns (RuleList);
+  rpc AddRule(Rule) returns (RuleResponse);
+  rpc RemoveRule(RuleID) returns (RuleResponse);
+  rpc ToggleRule(RuleID) returns (RuleResponse);
+  rpc GetStatistics(StatsRequest) returns (Statistics);
+}
+
+message SubscribeRequest {}
+
+message Event {
+  oneof event {
+    Connection connection = 1;
+    Statistics stats_update = 2;
+    DaemonStatus status = 3;
+  }
+}
+
+message Connection {
+  uint64 id = 1;
+  string protocol = 2;
+  string src_ip = 3;
+  uint32 src_port = 4;
+  string dst_ip = 5;
+  uint32 dst_port = 6;
+  string dst_host = 7;
+  ProcessInfo process = 8;
+}
+
+message ProcessInfo {
+  int32 pid = 1;
+  int32 uid = 2;
+  string comm = 3;
+  string path = 4;
+  string cmdline = 5;
+}
+
+message Verdict {
+  uint64 connection_id = 1;
+  Action action = 2;
+  Duration duration = 3;
+}
+
+enum Action {
+  ACTION_UNKNOWN = 0;
+  ACTION_ALLOW = 1;
+  ACTION_DENY = 2;
+}
+
+enum Duration {
+  DURATION_ONCE = 0;
+  DURATION_SESSION = 1;
+  DURATION_ALWAYS = 2;
+}
+
+message Rule {
+  string id = 1;
+  string name = 2;
+  bool enabled = 3;
+  Action action = 4;
+  Duration duration = 5;
+  string operator_type = 6;
+  string operand = 7;
+}
+
+message RuleID {
+  string id = 1;
+}
+
+message ListRulesRequest {}
+
+message RuleList {
+  repeated Rule rules = 1;
+}
+
+message RuleResponse {
+  bool ok = 1;
+  string message = 2;
+}
+
+message StatsRequest {}
+
+message Statistics {
+  uint64 total_connections = 1;
+  uint64 allowed = 2;
+  uint64 denied = 3;
+  uint64 active_rules = 4;
+  double uptime_seconds = 5;
+}
+
+message DaemonStatus {
+  bool running = 1;
+  string version = 2;
+  string interceptor = 3;
+}

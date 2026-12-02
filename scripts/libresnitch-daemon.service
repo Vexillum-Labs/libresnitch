@@ -1,0 +1,12 @@
+[Unit]
+Description=LibreSnitch Application Firewall Daemon
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/libresnitch-daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
