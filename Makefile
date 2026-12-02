@@ -32,10 +32,12 @@ install: all
 	install -Dm755 build/$(UI_BIN) /usr/local/bin/$(UI_BIN)
 	install -Dm644 scripts/libresnitch-daemon.service /etc/systemd/system/libresnitch-daemon.service
 	install -Dm644 scripts/libresnitch-ui.desktop /usr/share/applications/libresnitch-ui.desktop
+	install -Dm644 assets/icon.svg /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
 	install -dm755 /etc/libresnitch/rules
 
 uninstall:
 	rm -f /usr/local/bin/$(DAEMON_BIN) /usr/local/bin/$(UI_BIN)
 	rm -f /etc/systemd/system/libresnitch-daemon.service
 	rm -f /usr/share/applications/libresnitch-ui.desktop
+	rm -f /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
 	systemctl daemon-reload

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Shield -->
+  <path d="M32 4L6 16v16c0 15.5 11.1 29.9 26 34 14.9-4.1 26-18.5 26-34V16L32 4z" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+  <path d="M32 8L10 18v14c0 13.4 9.4 26 22 29.6C44.6 58 54 45.4 54 32V18L32 8z" fill="#0d1117"/>
+
+  <!-- Eye -->
+  <circle cx="32" cy="30" r="10" fill="none" stroke="#58a6ff" stroke-width="2"/>
+  <circle cx="32" cy="30" r="4" fill="#58a6ff"/>
+
+  <!-- Network lines -->
+  <line x1="32" y1="20" x2="32" y2="14" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="40" y1="25" x2="46" y2="20" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="24" y1="25" x2="18" y2="20" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="40" y1="35" x2="46" y2="40" stroke="#f85149" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="24" y1="35" x2="18" y2="40" stroke="#f85149" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Dots -->
+  <circle cx="32" cy="13" r="2" fill="#3fb950"/>
+  <circle cx="47" cy="19" r="2" fill="#3fb950"/>
+  <circle cx="17" cy="19" r="2" fill="#3fb950"/>
+  <circle cx="47" cy="41" r="2" fill="#f85149"/>
+  <circle cx="17" cy="41" r="2" fill="#f85149"/>
+</svg>

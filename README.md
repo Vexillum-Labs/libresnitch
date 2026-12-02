@@ -1,6 +1,22 @@
-# LibreSnitch
+<p align="center">
+  <img src="assets/logo.svg" width="128" alt="LibreSnitch logo"/>
+</p>
 
-A modern application-level firewall for Linux. LibreSnitch monitors outbound connections made by applications and lets you allow or deny them through an intuitive desktop UI.
+<h1 align="center">LibreSnitch</h1>
+
+<p align="center">
+  A modern application-level firewall for Linux.<br/>
+  Monitors outbound connections and lets you allow or deny them through an intuitive desktop UI.
+</p>
+
+<p align="center">
+  <a href="#building"><strong>Build</strong></a> &middot;
+  <a href="#running"><strong>Run</strong></a> &middot;
+  <a href="#project-structure"><strong>Structure</strong></a> &middot;
+  <a href="#license"><strong>License</strong></a>
+</p>
+
+---
 
 Inspired by [OpenSnitch](https://github.com/evilsocket/opensnitch), rebuilt from scratch with a modern architecture.
 
