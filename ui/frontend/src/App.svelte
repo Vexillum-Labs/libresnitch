@@ -3,6 +3,7 @@
   import Connections from "./views/Connections.svelte";
   import Rules from "./views/Rules.svelte";
   import Prompt from "./components/Prompt.svelte";
+  import StatusBar from "./components/StatusBar.svelte";
 
   let currentView = $state("dashboard");
   let pendingConnection: any = $state(null);
@@ -59,15 +60,18 @@
     </ul>
   </nav>
 
-  <section class="content">
-    {#if currentView === "dashboard"}
-      <Dashboard />
-    {:else if currentView === "connections"}
-      <Connections />
-    {:else if currentView === "rules"}
-      <Rules />
-    {/if}
-  </section>
+  <div class="main-panel">
+    <section class="content">
+      {#if currentView === "dashboard"}
+        <Dashboard />
+      {:else if currentView === "connections"}
+        <Connections />
+      {:else if currentView === "rules"}
+        <Rules />
+      {/if}
+    </section>
+    <StatusBar />
+  </div>
 </main>
 
 <style>
@@ -133,6 +137,12 @@
     color: #58a6ff;
     background: rgba(88, 166, 255, 0.1);
     border-left: 2px solid #58a6ff;
+  }
+
+  .main-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
 
   .content {
