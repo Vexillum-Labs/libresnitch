@@ -10,6 +10,7 @@ import (
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
+	ebpftracker "github.com/Vexillum-Labs/libresnitch/daemon/ebpf"
 	"github.com/Vexillum-Labs/libresnitch/daemon/firewall"
 	"github.com/Vexillum-Labs/libresnitch/daemon/procmon"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
@@ -26,6 +27,7 @@ var (
 	queueNum   = flag.Int("queue-num", 0, "netfilter queue number")
 	grpcAddr   = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
 	promptTime = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default-deny")
+	bpfObj     = flag.String("ebpf-obj", "/etc/libresnitch/opensnitch-procs.o", "path to compiled eBPF object")
 )
 
 func main() {
@@ -57,6 +59,17 @@ func main() {
 		log.Warn("DNS sniffer failed (hostname resolution will be limited): %v", err)
 	} else {
 		defer dnsSniffer.Stop()
+	}
+
+	var ebpf *ebpftracker.Tracker
+	if *bpfObj != "" {
+		ebpf = ebpftracker.NewTracker(log)
+		if err := ebpf.Start(*bpfObj); err != nil {
+			log.Warn("eBPF tracker failed (falling back to /proc): %v", err)
+			ebpf = nil
+		} else {
+			defer ebpf.Stop()
+		}
 	}
 
 	stats := statistics.New()
@@ -99,7 +112,7 @@ func main() {
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
 	timeout := time.Duration(*promptTime) * time.Second
-	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats, srv, timeout)
+	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats, srv, ebpf, timeout)
 
 	fmt.Println("LibreSnitch daemon is running. Press Ctrl+C to stop.")
 	<-sigCh
@@ -115,13 +128,26 @@ func processConnections(
 	dnsTracker *dns.Tracker,
 	stats *statistics.Stats,
 	srv *server.Server,
+	ebpf *ebpftracker.Tracker,
 	promptTimeout time.Duration,
 ) {
 	for conn := range interceptor.Connections() {
-		pid, err := procmon.FindPID(conn)
-		if err != nil {
-			log.Debug("resolve pid: %v", err)
-		} else {
+		var pid int32
+
+		// Try eBPF first (fast path), fall back to /proc scanning
+		if ebpf != nil {
+			if p, ok := ebpf.LookupPID(conn.ID); ok {
+				pid = int32(p)
+			}
+		}
+		if pid == 0 {
+			if p, err := procmon.FindPID(conn); err != nil {
+				log.Debug("resolve pid: %v", err)
+			} else {
+				pid = p
+			}
+		}
+		if pid != 0 {
 			conn.ProcessID = pid
 			info, err := procmon.Lookup(pid)
 			if err != nil {
