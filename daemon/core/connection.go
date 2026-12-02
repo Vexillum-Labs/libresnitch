@@ -11,6 +11,7 @@ const (
 
 type Connection struct {
 	ID        uint64
+	PacketID  uint32
 	Protocol  Protocol
 	SrcIP     net.IP
 	SrcPort   uint16
