@@ -1,23 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <!-- Shield -->
-  <path d="M32 4L6 16v16c0 15.5 11.1 29.9 26 34 14.9-4.1 26-18.5 26-34V16L32 4z" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-  <path d="M32 8L10 18v14c0 13.4 9.4 26 22 29.6C44.6 58 54 45.4 54 32V18L32 8z" fill="#0d1117"/>
+  <!-- Hex frame -->
+  <polygon points="32,4 56,16 56,40 32,52 8,40 8,16" fill="#141820" stroke="#2d3348" stroke-width="1.5"/>
+  <polygon points="32,7 53.5,18 53.5,38.5 32,49.5 10.5,38.5 10.5,18" fill="#1a1f2e"/>
 
-  <!-- Eye -->
-  <circle cx="32" cy="30" r="10" fill="none" stroke="#58a6ff" stroke-width="2"/>
-  <circle cx="32" cy="30" r="4" fill="#58a6ff"/>
+  <!-- Left eye -->
+  <circle cx="24.5" cy="26" r="7" fill="#1e2538" stroke="#5b8def" stroke-width="1.2"/>
+  <circle cx="24.5" cy="26" r="3.5" fill="#1e2538" stroke="#5b8def" stroke-width="0.8"/>
+  <circle cx="24.5" cy="26" r="1.8" fill="#5b8def"/>
 
-  <!-- Network lines -->
-  <line x1="32" y1="20" x2="32" y2="14" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="40" y1="25" x2="46" y2="20" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="24" y1="25" x2="18" y2="20" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="40" y1="35" x2="46" y2="40" stroke="#f85149" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="24" y1="35" x2="18" y2="40" stroke="#f85149" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Right eye -->
+  <circle cx="39.5" cy="26" r="7" fill="#1e2538" stroke="#5b8def" stroke-width="1.2"/>
+  <circle cx="39.5" cy="26" r="3.5" fill="#1e2538" stroke="#5b8def" stroke-width="0.8"/>
+  <circle cx="39.5" cy="26" r="1.8" fill="#5b8def"/>
 
-  <!-- Dots -->
-  <circle cx="32" cy="13" r="2" fill="#3fb950"/>
-  <circle cx="47" cy="19" r="2" fill="#3fb950"/>
-  <circle cx="17" cy="19" r="2" fill="#3fb950"/>
-  <circle cx="47" cy="41" r="2" fill="#f85149"/>
-  <circle cx="17" cy="41" r="2" fill="#f85149"/>
+  <!-- Brow -->
+  <path d="M18 23.5 Q24.5 20 32 22 Q39.5 20 46 23.5" fill="none" stroke="#5b8def" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Beak -->
+  <path d="M30.5 30 L32 34 L33.5 30" fill="none" stroke="#5b8def" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Data streams -->
+  <line x1="22" y1="39" x2="22" y2="43" stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 2.5"/>
+  <line x1="27" y1="38" x2="27" y2="43.5" stroke="#f87171" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 2.5"/>
+  <line x1="32" y1="37" x2="32" y2="44" stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 2.5"/>
+  <line x1="37" y1="38" x2="37" y2="43.5" stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 2.5"/>
+  <line x1="42" y1="39" x2="42" y2="43" stroke="#f87171" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 2.5"/>
 </svg>

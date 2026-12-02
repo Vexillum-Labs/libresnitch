@@ -1,36 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <!-- Shield body -->
-  <path d="M256 32L48 128v128c0 123.7 88.7 239.4 208 272 119.3-32.6 208-148.3 208-272V128L256 32z" fill="#161b22" stroke="#30363d" stroke-width="8"/>
+  <!-- Concept 2: Owl face in hexagonal frame (the "snitch" watches) -->
 
-  <!-- Inner shield glow -->
-  <path d="M256 64L80 144v112c0 107.5 75.2 207.8 176 237 100.8-29.2 176-129.5 176-237V144L256 64z" fill="#0d1117"/>
+  <!-- Hex frame -->
+  <polygon points="256,32 448,128 448,320 256,416 64,320 64,128" fill="#141820" stroke="#2d3348" stroke-width="4"/>
+  <polygon points="256,56 428,142 428,310 256,396 84,310 84,142" fill="#1a1f2e"/>
 
-  <!-- Network nodes -->
-  <!-- Center eye/node -->
-  <circle cx="256" cy="240" r="48" fill="none" stroke="#58a6ff" stroke-width="4"/>
-  <circle cx="256" cy="240" r="20" fill="#58a6ff"/>
-  <circle cx="256" cy="240" r="8" fill="#0d1117"/>
+  <!-- Left eye -->
+  <circle cx="196" cy="210" r="52" fill="#1e2538" stroke="#5b8def" stroke-width="3"/>
+  <circle cx="196" cy="210" r="28" fill="#1e2538" stroke="#5b8def" stroke-width="2"/>
+  <circle cx="196" cy="210" r="12" fill="#5b8def"/>
 
-  <!-- Outer ring (surveillance) -->
-  <circle cx="256" cy="240" r="80" fill="none" stroke="#58a6ff" stroke-width="2" stroke-dasharray="8 6" opacity="0.5"/>
+  <!-- Right eye -->
+  <circle cx="316" cy="210" r="52" fill="#1e2538" stroke="#5b8def" stroke-width="3"/>
+  <circle cx="316" cy="210" r="28" fill="#1e2538" stroke="#5b8def" stroke-width="2"/>
+  <circle cx="316" cy="210" r="12" fill="#5b8def"/>
 
-  <!-- Network connection lines -->
-  <line x1="256" y1="160" x2="256" y2="100" stroke="#3fb950" stroke-width="3" stroke-linecap="round"/>
-  <line x1="324" y1="200" x2="370" y2="160" stroke="#3fb950" stroke-width="3" stroke-linecap="round"/>
-  <line x1="324" y1="280" x2="370" y2="320" stroke="#f85149" stroke-width="3" stroke-linecap="round"/>
-  <line x1="188" y1="200" x2="142" y2="160" stroke="#3fb950" stroke-width="3" stroke-linecap="round"/>
-  <line x1="188" y1="280" x2="142" y2="320" stroke="#f85149" stroke-width="3" stroke-linecap="round"/>
-  <line x1="256" y1="320" x2="256" y2="370" stroke="#f85149" stroke-width="3" stroke-linecap="round"/>
+  <!-- Brow bridge connecting eyes -->
+  <path d="M144 190 Q196 160 256 180 Q316 160 368 190" fill="none" stroke="#5b8def" stroke-width="3" stroke-linecap="round"/>
 
-  <!-- Connection endpoint dots -->
-  <circle cx="256" cy="96" r="8" fill="#3fb950"/>
-  <circle cx="374" cy="156" r="8" fill="#3fb950"/>
-  <circle cx="374" cy="324" r="8" fill="#f85149"/>
-  <circle cx="138" cy="156" r="8" fill="#3fb950"/>
-  <circle cx="138" cy="324" r="8" fill="#f85149"/>
-  <circle cx="256" cy="374" r="8" fill="#f85149"/>
+  <!-- Beak / nose -->
+  <path d="M244 240 L256 270 L268 240" fill="none" stroke="#5b8def" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 
-  <!-- Small lock icon at bottom of shield -->
-  <rect x="244" y="400" width="24" height="18" rx="3" fill="#8b949e"/>
-  <path d="M250 400v-6a6 6 0 0 1 12 0v6" fill="none" stroke="#8b949e" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Data stream lines below (network traffic) -->
+  <line x1="176" y1="310" x2="176" y2="345" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 8"/>
+  <line x1="216" y1="300" x2="216" y2="348" stroke="#f87171" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 8"/>
+  <line x1="256" y1="295" x2="256" y2="352" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 8"/>
+  <line x1="296" y1="300" x2="296" y2="348" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 8"/>
+  <line x1="336" y1="310" x2="336" y2="345" stroke="#f87171" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 8"/>
 </svg>
