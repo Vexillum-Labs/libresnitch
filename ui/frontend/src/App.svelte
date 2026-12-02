@@ -1,23 +1,72 @@
 <script lang="ts">
   import Dashboard from "./views/Dashboard.svelte";
+  import Connections from "./views/Connections.svelte";
+  import Rules from "./views/Rules.svelte";
+  import Prompt from "./components/Prompt.svelte";
+
+  let currentView = $state("dashboard");
+  let pendingConnection: any = $state(null);
+
+  if (typeof window !== "undefined" && (window as any).runtime) {
+    const rt = (window as any).runtime;
+
+    rt.EventsOn("connection:new", (conn: any) => {
+      pendingConnection = conn;
+    });
+  }
+
+  function handleVerdict(action: string, duration: string) {
+    if (pendingConnection && (window as any).go?.app?.App) {
+      (window as any).go.app.App.SubmitVerdict(
+        pendingConnection.id,
+        action,
+        duration
+      );
+    }
+    pendingConnection = null;
+  }
 </script>
 
 <main>
+  {#if pendingConnection}
+    <Prompt connection={pendingConnection} onverdict={handleVerdict} />
+  {/if}
+
   <nav class="sidebar">
     <div class="logo">
       <h1>LibreSnitch</h1>
       <span class="version">v0.1.0</span>
     </div>
     <ul>
-      <li class="active">Dashboard</li>
-      <li>Connections</li>
-      <li>Rules</li>
-      <li>Processes</li>
-      <li>Settings</li>
+      <li
+        class:active={currentView === "dashboard"}
+        onclick={() => (currentView = "dashboard")}
+      >
+        Dashboard
+      </li>
+      <li
+        class:active={currentView === "connections"}
+        onclick={() => (currentView = "connections")}
+      >
+        Connections
+      </li>
+      <li
+        class:active={currentView === "rules"}
+        onclick={() => (currentView = "rules")}
+      >
+        Rules
+      </li>
     </ul>
   </nav>
+
   <section class="content">
-    <Dashboard />
+    {#if currentView === "dashboard"}
+      <Dashboard />
+    {:else if currentView === "connections"}
+      <Connections />
+    {:else if currentView === "rules"}
+      <Rules />
+    {/if}
   </section>
 </main>
 
@@ -27,6 +76,10 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: #0f1117;
     color: #e1e4e8;
+  }
+
+  :global(*) {
+    box-sizing: border-box;
   }
 
   main {

@@ -3,18 +3,136 @@ package app
 import (
 	"context"
 	"fmt"
+	"io"
+	"sync"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
 
 type App struct {
-	ctx context.Context
+	ctx        context.Context
+	client     pb.DaemonUIClient
+	grpcConn   *grpc.ClientConn
+	daemonAddr string
+
+	mu        sync.RWMutex
+	connected bool
 }
 
-func NewApp() *App {
-	return &App{}
+func NewApp(daemonAddr string) *App {
+	if daemonAddr == "" {
+		daemonAddr = "localhost:50051"
+	}
+	return &App{daemonAddr: daemonAddr}
 }
 
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	go a.connectLoop()
+}
+
+func (a *App) Shutdown(ctx context.Context) {
+	if a.grpcConn != nil {
+		a.grpcConn.Close()
+	}
+}
+
+func (a *App) connectLoop() {
+	for {
+		if err := a.connect(); err != nil {
+			a.setConnected(false)
+			runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
+				"connected": false,
+				"error":     err.Error(),
+			})
+			time.Sleep(3 * time.Second)
+			continue
+		}
+
+		a.setConnected(true)
+		runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
+			"connected": true,
+		})
+
+		a.subscribeEvents()
+		a.setConnected(false)
+		time.Sleep(2 * time.Second)
+	}
+}
+
+func (a *App) connect() error {
+	if a.grpcConn != nil {
+		a.grpcConn.Close()
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	conn, err := grpc.DialContext(ctx, a.daemonAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithBlock(),
+	)
+	if err != nil {
+		return fmt.Errorf("connect to daemon: %w", err)
+	}
+
+	a.grpcConn = conn
+	a.client = pb.NewDaemonUIClient(conn)
+	return nil
+}
+
+func (a *App) subscribeEvents() {
+	stream, err := a.client.Subscribe(context.Background(), &pb.SubscribeRequest{})
+	if err != nil {
+		return
+	}
+
+	for {
+		evt, err := stream.Recv()
+		if err == io.EOF {
+			return
+		}
+		if err != nil {
+			return
+		}
+
+		switch e := evt.Event.(type) {
+		case *pb.Event_Connection:
+			runtime.EventsEmit(a.ctx, "connection:new", connToMap(e.Connection))
+		case *pb.Event_StatsUpdate:
+			runtime.EventsEmit(a.ctx, "stats:update", map[string]any{
+				"total":   e.StatsUpdate.TotalConnections,
+				"allowed": e.StatsUpdate.Allowed,
+				"denied":  e.StatsUpdate.Denied,
+				"rules":   e.StatsUpdate.ActiveRules,
+				"uptime":  e.StatsUpdate.UptimeSeconds,
+			})
+		case *pb.Event_Status:
+			runtime.EventsEmit(a.ctx, "daemon:info", map[string]any{
+				"running":     e.Status.Running,
+				"version":     e.Status.Version,
+				"interceptor": e.Status.Interceptor,
+			})
+		}
+	}
+}
+
+func (a *App) setConnected(c bool) {
+	a.mu.Lock()
+	a.connected = c
+	a.mu.Unlock()
+}
+
+func (a *App) IsConnected() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.connected
 }
 
 func (a *App) GetVersion() string {
@@ -22,31 +140,129 @@ func (a *App) GetVersion() string {
 }
 
 func (a *App) GetDaemonStatus() map[string]any {
-	// TODO: Connect to daemon via gRPC
+	if !a.IsConnected() {
+		return map[string]any{"connected": false}
+	}
+	stats, err := a.client.GetStatistics(context.Background(), &pb.StatsRequest{})
+	if err != nil {
+		return map[string]any{"connected": true, "error": err.Error()}
+	}
 	return map[string]any{
-		"running":     false,
-		"version":     "unknown",
-		"interceptor": "none",
+		"connected": true,
+		"total":     stats.TotalConnections,
+		"allowed":   stats.Allowed,
+		"denied":    stats.Denied,
+		"rules":     stats.ActiveRules,
+		"uptime":    stats.UptimeSeconds,
 	}
 }
 
-func (a *App) GetStatistics() map[string]any {
-	// TODO: Fetch from daemon
-	return map[string]any{
-		"total_connections": 0,
-		"allowed":           0,
-		"denied":            0,
-		"active_rules":      0,
+func (a *App) GetRules() ([]map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
 	}
-}
-
-func (a *App) GetRules() []map[string]any {
-	// TODO: Fetch from daemon
-	return []map[string]any{}
+	resp, err := a.client.ListRules(context.Background(), &pb.ListRulesRequest{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]map[string]any, len(resp.Rules))
+	for i, r := range resp.Rules {
+		out[i] = map[string]any{
+			"id":       r.Id,
+			"name":     r.Name,
+			"enabled":  r.Enabled,
+			"action":   r.Action.String(),
+			"operator": r.OperatorType,
+			"operand":  r.Operand,
+		}
+	}
+	return out, nil
 }
 
 func (a *App) SubmitVerdict(connectionID uint64, action string, duration string) error {
-	// TODO: Send verdict to daemon via gRPC
-	fmt.Printf("verdict: conn=%d action=%s duration=%s\n", connectionID, action, duration)
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+
+	pbAction := pb.Action_ACTION_DENY
+	if action == "allow" {
+		pbAction = pb.Action_ACTION_ALLOW
+	}
+
+	pbDuration := pb.Duration_DURATION_ONCE
+	switch duration {
+	case "session":
+		pbDuration = pb.Duration_DURATION_SESSION
+	case "always":
+		pbDuration = pb.Duration_DURATION_ALWAYS
+	}
+
+	_, err := a.client.SubmitVerdict(context.Background(), &pb.Verdict{
+		ConnectionId: connectionID,
+		Action:       pbAction,
+		Duration:     pbDuration,
+	})
+	return err
+}
+
+func (a *App) AddRule(name, action, operator, operand string) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+
+	pbAction := pb.Action_ACTION_DENY
+	if action == "allow" {
+		pbAction = pb.Action_ACTION_ALLOW
+	}
+
+	resp, err := a.client.AddRule(context.Background(), &pb.Rule{
+		Name:         name,
+		Enabled:      true,
+		Action:       pbAction,
+		Duration:     pb.Duration_DURATION_ALWAYS,
+		OperatorType: operator,
+		Operand:      operand,
+	})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
 	return nil
+}
+
+func (a *App) RemoveRule(id string) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.RemoveRule(context.Background(), &pb.RuleID{Id: id})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
+func connToMap(c *pb.Connection) map[string]any {
+	m := map[string]any{
+		"id":       c.Id,
+		"protocol": c.Protocol,
+		"src_ip":   c.SrcIp,
+		"src_port": c.SrcPort,
+		"dst_ip":   c.DstIp,
+		"dst_port": c.DstPort,
+		"dst_host": c.DstHost,
+	}
+	if c.Process != nil {
+		m["process"] = map[string]any{
+			"pid":     c.Process.Pid,
+			"comm":    c.Process.Comm,
+			"path":    c.Process.Path,
+			"cmdline": c.Process.Cmdline,
+		}
+	}
+	return m
 }

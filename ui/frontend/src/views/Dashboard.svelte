@@ -1,14 +1,72 @@
 <script lang="ts">
-  let stats = {
-    total: 0,
-    allowed: 0,
-    denied: 0,
-    rules: 0,
-  };
+  let stats = $state({ total: 0, allowed: 0, denied: 0, rules: 0, uptime: 0 });
+  let connected = $state(false);
+  let recentConnections: any[] = $state([]);
+
+  async function fetchStats() {
+    const backend = (window as any).go?.app?.App;
+    if (!backend) return;
+    try {
+      const s = await backend.GetDaemonStatus();
+      if (s.connected) {
+        connected = true;
+        stats = {
+          total: s.total ?? 0,
+          allowed: s.allowed ?? 0,
+          denied: s.denied ?? 0,
+          rules: s.rules ?? 0,
+          uptime: s.uptime ?? 0,
+        };
+      } else {
+        connected = false;
+      }
+    } catch {
+      connected = false;
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    fetchStats();
+    setInterval(fetchStats, 2000);
+
+    if ((window as any).runtime) {
+      (window as any).runtime.EventsOn("daemon:status", (s: any) => {
+        connected = s.connected;
+      });
+
+      (window as any).runtime.EventsOn("connection:new", (conn: any) => {
+        recentConnections = [conn, ...recentConnections.slice(0, 9)];
+      });
+
+      (window as any).runtime.EventsOn("stats:update", (s: any) => {
+        stats = {
+          total: s.total ?? 0,
+          allowed: s.allowed ?? 0,
+          denied: s.denied ?? 0,
+          rules: s.rules ?? 0,
+          uptime: s.uptime ?? 0,
+        };
+      });
+    }
+  }
+
+  function formatUptime(seconds: number): string {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
 </script>
 
 <div class="dashboard">
-  <h2>Dashboard</h2>
+  <div class="title-row">
+    <h2>Dashboard</h2>
+    <span class="status" class:online={connected}>
+      {connected ? "Daemon connected" : "Daemon disconnected"}
+    </span>
+  </div>
 
   <div class="stats-grid">
     <div class="stat-card">
@@ -29,25 +87,66 @@
     </div>
   </div>
 
+  {#if connected}
+    <div class="uptime">Uptime: {formatUptime(stats.uptime)}</div>
+  {/if}
+
   <div class="section">
-    <h3>Recent Connections</h3>
-    <div class="placeholder">
-      Connect to the LibreSnitch daemon to see live connections.
-    </div>
+    <h3>Recent Activity</h3>
+    {#if recentConnections.length === 0}
+      <div class="placeholder">
+        {#if connected}
+          No connections yet — activity will appear here in real time.
+        {:else}
+          Start the LibreSnitch daemon to see live connections.
+        {/if}
+      </div>
+    {:else}
+      <div class="recent-list">
+        {#each recentConnections as conn (conn.id)}
+          <div class="recent-item">
+            <span class="recent-process">{conn.process?.comm ?? "?"}</span>
+            <span class="recent-arrow">&rarr;</span>
+            <span class="recent-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
+            <span class="recent-proto">{conn.protocol}</span>
+          </div>
+        {/each}
+      </div>
+    {/if}
   </div>
 </div>
 
 <style>
-  .dashboard h2 {
-    margin: 0 0 1.5rem;
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+  }
+
+  .title-row h2 {
+    margin: 0;
     font-weight: 600;
+  }
+
+  .status {
+    font-size: 0.8rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 12px;
+    background: rgba(218, 54, 51, 0.15);
+    color: #f85149;
+  }
+
+  .status.online {
+    background: rgba(35, 134, 54, 0.15);
+    color: #3fb950;
   }
 
   .stats-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 1rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1rem;
   }
 
   .stat-card {
@@ -80,6 +179,13 @@
     color: #f85149;
   }
 
+  .uptime {
+    text-align: right;
+    font-size: 0.8rem;
+    color: #8b949e;
+    margin-bottom: 2rem;
+  }
+
   .section h3 {
     font-weight: 600;
     margin: 0 0 1rem;
@@ -92,5 +198,42 @@
     padding: 3rem;
     text-align: center;
     color: #8b949e;
+  }
+
+  .recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .recent-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: #161b22;
+    border-radius: 6px;
+    font-size: 0.85rem;
+  }
+
+  .recent-process {
+    font-weight: 600;
+    min-width: 120px;
+  }
+
+  .recent-arrow {
+    color: #8b949e;
+  }
+
+  .recent-dest {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.8rem;
+    flex: 1;
+  }
+
+  .recent-proto {
+    color: #58a6ff;
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 </style>

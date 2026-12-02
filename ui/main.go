@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"flag"
 
 	"github.com/Vexillum-Labs/libresnitch/ui/app"
 	"github.com/wailsapp/wails/v2"
@@ -12,8 +13,12 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+var daemonAddr = flag.String("daemon", "localhost:50051", "daemon gRPC address")
+
 func main() {
-	application := app.NewApp()
+	flag.Parse()
+
+	application := app.NewApp(*daemonAddr)
 
 	err := wails.Run(&options.App{
 		Title:  "LibreSnitch",
@@ -22,7 +27,8 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		OnStartup: application.Startup,
+		OnStartup:  application.Startup,
+		OnShutdown: application.Shutdown,
 		Bind: []interface{}{
 			application,
 		},
