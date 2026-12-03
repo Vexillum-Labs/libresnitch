@@ -22,11 +22,11 @@ func main() {
 	application := app.NewApp(*daemonAddr)
 
 	err := wails.Run(&options.App{
-		Title:            "LibreSnitch",
-		Width:            1024,
-		Height:           768,
-		MinWidth:         800,
-		MinHeight:        600,
+		Title:             "LibreSnitch",
+		Width:             1024,
+		Height:            768,
+		MinWidth:          800,
+		MinHeight:         600,
 		HideWindowOnClose: true,
 		AssetServer: &assetserver.Options{
 			Assets: assets,

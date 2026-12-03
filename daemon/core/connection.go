@@ -30,7 +30,7 @@ type Connection struct {
 	DstPort   uint16
 	DstHost   string
 	ProcessID int32
-	Process *ProcessInfo
+	Process   *ProcessInfo
 }
 
 type ProcessInfo struct {

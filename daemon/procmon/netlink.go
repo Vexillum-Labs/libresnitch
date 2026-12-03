@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -30,6 +31,9 @@ func FindPID(conn *core.Connection) (int32, error) {
 	pid, err := findPIDByInode(inode)
 	if err != nil {
 		return 0, err
+	}
+	if pid < 0 || pid > math.MaxInt32 {
+		return 0, fmt.Errorf("pid %d out of int32 range", pid)
 	}
 
 	return int32(pid), nil
