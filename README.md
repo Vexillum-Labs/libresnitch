@@ -152,5 +152,6 @@ libresnitch/
 Inspired by [OpenSnitch](https://github.com/evilsocket/opensnitch) by evilsocket. This is a ground-up reimplementation with a modernized architecture.
 
 <p align="center">
+  <a href="https://github.com/Vexillum-Labs"><img src="assets/vexillum-labs-icon.png" width="20" alt="Vexillum Labs"/></a><br/>
   <sub>Developed by <a href="https://github.com/Vexillum-Labs">Vexillum Labs</a></sub>
 </p>
