@@ -43,8 +43,8 @@ Inspired by [OpenSnitch](https://github.com/evilsocket/opensnitch), rebuilt from
 
 ```
 ┌─────────────────────────────────────────────────┐
-│                   LibreSnitch                    │
-│                                                  │
+│                   LibreSnitch                   │
+│                                                 │
 │  ┌──────────────┐    gRPC     ┌───────────────┐ │
 │  │    Daemon     │◄──────────►│   UI (Wails)  │ │
 │  │     (Go)      │            │  Go + Web UI  │ │
@@ -53,7 +53,7 @@ Inspired by [OpenSnitch](https://github.com/evilsocket/opensnitch), rebuilt from
 │  │  │  eBPF/   │ │            │  │  Svelte  │ │ │
 │  │  │ Netfilter│ │            │  │ Frontend │ │ │
 │  │  └──────────┘ │            │  └──────────┘ │ │
-│  └──────────────┘            └───────────────┘ │
+│  └──────────────┘             └───────────────┘ │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -150,3 +150,7 @@ libresnitch/
 ## Acknowledgements
 
 Inspired by [OpenSnitch](https://github.com/evilsocket/opensnitch) by evilsocket. This is a ground-up reimplementation with a modernized architecture.
+
+<p align="center">
+  <sub>Developed by <a href="https://github.com/Vexillum-Labs">Vexillum Labs</a></sub>
+</p>
