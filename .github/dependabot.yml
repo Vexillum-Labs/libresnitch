@@ -15,6 +15,12 @@ updates:
     open-pull-requests-limit: 10
     labels:
       - dependencies
+    groups:
+      svelte-vite:
+        patterns:
+          - "vite"
+          - "@sveltejs/*"
+          - "svelte"
 
   - package-ecosystem: github-actions
     directory: /
