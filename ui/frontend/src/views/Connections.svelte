@@ -1,10 +1,31 @@
 <script lang="ts">
   let connections: any[] = $state([]);
 
-  if (typeof window !== "undefined" && (window as any).runtime) {
-    (window as any).runtime.EventsOn("connection:new", (conn: any) => {
-      connections = [conn, ...connections.slice(0, 499)];
-    });
+  async function fetchHistory() {
+    const backend = (window as any).go?.app?.App;
+    if (!backend) return;
+    try {
+      const records = await backend.GetConnections(500);
+      if (records && records.length > 0) {
+        connections = records;
+      }
+    } catch {
+      // daemon not connected yet
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    fetchHistory();
+
+    if ((window as any).runtime) {
+      (window as any).runtime.EventsOn("connection:new", (conn: any) => {
+        connections = [conn, ...connections.slice(0, 499)];
+      });
+
+      (window as any).runtime.EventsOn("daemon:status", (s: any) => {
+        if (s.connected) fetchHistory();
+      });
+    }
   }
 </script>
 
@@ -23,16 +44,26 @@
           <th>Process</th>
           <th>Destination</th>
           <th>Port</th>
+          <th>Verdict</th>
           <th>PID</th>
         </tr>
       </thead>
       <tbody>
-        {#each connections as conn (conn.id)}
+        {#each connections as conn (conn.id ?? Math.random())}
           <tr>
             <td class="proto">{conn.protocol}</td>
             <td class="process">{conn.process?.comm ?? "?"}</td>
             <td class="dest">{conn.dst_host || conn.dst_ip}</td>
             <td class="port">{conn.dst_port}</td>
+            <td>
+              {#if conn.verdict}
+                <span class="verdict-badge" class:allowed={conn.verdict === "ACTION_ALLOW"} class:denied={conn.verdict === "ACTION_DENY"}>
+                  {conn.verdict === "ACTION_ALLOW" ? "Allow" : "Deny"}
+                </span>
+              {:else}
+                <span class="verdict-badge pending">Pending</span>
+              {/if}
+            </td>
             <td class="pid">{conn.process?.pid ?? "?"}</td>
           </tr>
         {/each}
@@ -97,5 +128,28 @@
   .pid {
     color: #8b949e;
     font-size: 0.8rem;
+  }
+
+  .verdict-badge {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .verdict-badge.allowed {
+    background: rgba(35, 134, 54, 0.2);
+    color: #3fb950;
+  }
+
+  .verdict-badge.denied {
+    background: rgba(218, 54, 51, 0.2);
+    color: #f85149;
+  }
+
+  .verdict-badge.pending {
+    background: rgba(136, 136, 136, 0.15);
+    color: #8b949e;
   }
 </style>

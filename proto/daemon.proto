@@ -12,6 +12,7 @@ service DaemonUI {
   rpc RemoveRule(RuleID) returns (RuleResponse);
   rpc ToggleRule(RuleID) returns (RuleResponse);
   rpc GetStatistics(StatsRequest) returns (Statistics);
+  rpc GetConnections(GetConnectionsRequest) returns (ConnectionList);
 }
 
 message SubscribeRequest {}
@@ -100,4 +101,19 @@ message DaemonStatus {
   bool running = 1;
   string version = 2;
   string interceptor = 3;
+}
+
+message ConnectionRecord {
+  Connection connection = 1;
+  Action verdict = 2;
+  string rule_name = 3;
+  int64 timestamp_ms = 4;
+}
+
+message GetConnectionsRequest {
+  uint32 limit = 1;
+}
+
+message ConnectionList {
+  repeated ConnectionRecord records = 1;
 }

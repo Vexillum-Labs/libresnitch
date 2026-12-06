@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -244,6 +247,111 @@ func (a *App) RemoveRule(id string) error {
 		return fmt.Errorf("%s", resp.Message)
 	}
 	return nil
+}
+
+func (a *App) ToggleRule(id string) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.ToggleRule(context.Background(), &pb.RuleID{Id: id})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
+func (a *App) GetConnections(limit int) ([]map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.GetConnections(context.Background(), &pb.GetConnectionsRequest{
+		Limit: uint32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]map[string]any, len(resp.Records))
+	for i, r := range resp.Records {
+		rec := map[string]any{
+			"verdict":      r.Verdict.String(),
+			"rule_name":    r.RuleName,
+			"timestamp_ms": r.TimestampMs,
+		}
+		if r.Connection != nil {
+			rec["id"] = r.Connection.Id
+			rec["protocol"] = r.Connection.Protocol
+			rec["src_ip"] = r.Connection.SrcIp
+			rec["src_port"] = r.Connection.SrcPort
+			rec["dst_ip"] = r.Connection.DstIp
+			rec["dst_port"] = r.Connection.DstPort
+			rec["dst_host"] = r.Connection.DstHost
+			if r.Connection.Process != nil {
+				rec["process"] = map[string]any{
+					"pid":     r.Connection.Process.Pid,
+					"comm":    r.Connection.Process.Comm,
+					"path":    r.Connection.Process.Path,
+					"cmdline": r.Connection.Process.Cmdline,
+				}
+			}
+		}
+		out[i] = rec
+	}
+	return out, nil
+}
+
+type UISettings struct {
+	DaemonAddr    string `json:"daemon_addr"`
+	DefaultAction string `json:"default_action"`
+	PromptTimeout int    `json:"prompt_timeout"`
+}
+
+func settingsPath() string {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		configDir = os.Getenv("HOME")
+	}
+	return filepath.Join(configDir, "libresnitch", "ui-settings.json")
+}
+
+func (a *App) LoadSettings() map[string]any {
+	defaults := map[string]any{
+		"daemon_addr":    "localhost:50051",
+		"default_action": "prompt",
+		"prompt_timeout": 15,
+	}
+	data, err := os.ReadFile(settingsPath())
+	if err != nil {
+		return defaults
+	}
+	var s UISettings
+	if err := json.Unmarshal(data, &s); err != nil {
+		return defaults
+	}
+	return map[string]any{
+		"daemon_addr":    s.DaemonAddr,
+		"default_action": s.DefaultAction,
+		"prompt_timeout": s.PromptTimeout,
+	}
+}
+
+func (a *App) SaveSettings(daemonAddr string, defaultAction string, promptTimeout int) error {
+	s := UISettings{
+		DaemonAddr:    daemonAddr,
+		DefaultAction: defaultAction,
+		PromptTimeout: promptTimeout,
+	}
+	data, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	path := settingsPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0644)
 }
 
 func connToMap(c *pb.Connection) map[string]any {

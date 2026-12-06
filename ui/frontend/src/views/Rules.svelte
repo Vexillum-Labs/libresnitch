@@ -1,6 +1,12 @@
 <script lang="ts">
   let rules: any[] = $state([]);
   let loading = $state(true);
+  let showForm = $state(false);
+  let formName = $state("");
+  let formAction = $state("allow");
+  let formOperator = $state("process_path");
+  let formOperand = $state("");
+  let formError = $state("");
 
   async function loadRules() {
     const backend = (window as any).go?.app?.App;
@@ -24,6 +30,36 @@
     }
   }
 
+  async function toggleRule(id: string) {
+    const backend = (window as any).go?.app?.App;
+    if (!backend) return;
+    try {
+      await backend.ToggleRule(id);
+      await loadRules();
+    } catch (e) {
+      console.error("toggle rule:", e);
+    }
+  }
+
+  async function addRule() {
+    formError = "";
+    if (!formName.trim() || !formOperand.trim()) {
+      formError = "Name and operand are required.";
+      return;
+    }
+    const backend = (window as any).go?.app?.App;
+    if (!backend) return;
+    try {
+      await backend.AddRule(formName, formAction, formOperator, formOperand);
+      formName = "";
+      formOperand = "";
+      showForm = false;
+      await loadRules();
+    } catch (e: any) {
+      formError = e?.message ?? String(e);
+    }
+  }
+
   if (typeof window !== "undefined") {
     loadRules();
   }
@@ -32,14 +68,61 @@
 <div class="rules">
   <div class="header">
     <h2>Firewall Rules</h2>
-    <button class="refresh" onclick={loadRules}>Refresh</button>
+    <div class="header-actions">
+      <button class="add-btn" onclick={() => (showForm = !showForm)}>
+        {showForm ? "Cancel" : "+ Add Rule"}
+      </button>
+      <button class="refresh" onclick={loadRules}>Refresh</button>
+    </div>
   </div>
+
+  {#if showForm}
+    <div class="form-card">
+      <div class="form-row">
+        <div class="form-field">
+          <label for="rule-name">Name</label>
+          <input id="rule-name" type="text" bind:value={formName} placeholder="e.g. Allow Firefox" />
+        </div>
+        <div class="form-field">
+          <label for="rule-action">Action</label>
+          <select id="rule-action" bind:value={formAction}>
+            <option value="allow">Allow</option>
+            <option value="deny">Deny</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="rule-operator">Match type</label>
+          <select id="rule-operator" bind:value={formOperator}>
+            <option value="process_path">Process path</option>
+            <option value="process_name">Process name</option>
+            <option value="dest_host">Destination host</option>
+            <option value="dest_ip">Destination IP</option>
+            <option value="dest_port">Destination port</option>
+            <option value="regexp">Regexp</option>
+            <option value="simple">Simple (any match)</option>
+          </select>
+        </div>
+        <div class="form-field flex-1">
+          <label for="rule-operand">Value</label>
+          <input id="rule-operand" type="text" bind:value={formOperand} placeholder="e.g. /usr/lib/firefox/firefox" />
+        </div>
+      </div>
+      {#if formError}
+        <div class="form-error">{formError}</div>
+      {/if}
+      <div class="form-actions">
+        <button class="save-btn" onclick={addRule}>Save Rule</button>
+      </div>
+    </div>
+  {/if}
 
   {#if loading}
     <div class="empty">Loading rules...</div>
   {:else if rules.length === 0}
     <div class="empty">
-      No rules configured yet. Rules are created when you allow or deny connections.
+      No rules configured yet. Rules are created when you allow or deny connections, or use the form above.
     </div>
   {:else}
     <table>
@@ -55,7 +138,7 @@
       </thead>
       <tbody>
         {#each rules as rule (rule.id)}
-          <tr>
+          <tr class:disabled={!rule.enabled}>
             <td>{rule.name}</td>
             <td>
               <span class="badge" class:allow={rule.action === "ACTION_ALLOW"} class:deny={rule.action === "ACTION_DENY"}>
@@ -64,7 +147,11 @@
             </td>
             <td class="mono">{rule.operator}</td>
             <td class="mono">{rule.operand}</td>
-            <td>{rule.enabled ? "Active" : "Disabled"}</td>
+            <td>
+              <button class="toggle-btn" class:active={rule.enabled} onclick={() => toggleRule(rule.id)}>
+                {rule.enabled ? "Active" : "Disabled"}
+              </button>
+            </td>
             <td>
               <button class="remove" onclick={() => removeRule(rule.id)}>Remove</button>
             </td>
@@ -88,6 +175,26 @@
     font-weight: 600;
   }
 
+  .header-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .add-btn {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .add-btn:hover {
+    background: #2ea043;
+  }
+
   .refresh {
     background: #21262d;
     color: #e1e4e8;
@@ -100,6 +207,78 @@
 
   .refresh:hover {
     background: #30363d;
+  }
+
+  .form-card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .form-row {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 160px;
+  }
+
+  .form-field.flex-1 {
+    flex: 1;
+  }
+
+  .form-field label {
+    font-size: 0.75rem;
+    color: #8b949e;
+  }
+
+  .form-field input,
+  .form-field select {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.4rem 0.6rem;
+    color: #e1e4e8;
+    font-size: 0.85rem;
+  }
+
+  .form-field input:focus,
+  .form-field select:focus {
+    outline: none;
+    border-color: #58a6ff;
+  }
+
+  .form-error {
+    color: #f85149;
+    font-size: 0.8rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .save-btn {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 1rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .save-btn:hover {
+    background: #2ea043;
   }
 
   .empty {
@@ -131,6 +310,10 @@
     font-size: 0.85rem;
   }
 
+  tr.disabled td {
+    opacity: 0.5;
+  }
+
   .mono {
     font-family: "SF Mono", "Fira Code", monospace;
     font-size: 0.8rem;
@@ -152,6 +335,25 @@
   .badge.deny {
     background: rgba(218, 54, 51, 0.2);
     color: #f85149;
+  }
+
+  .toggle-btn {
+    background: none;
+    border: 1px solid #30363d;
+    color: #8b949e;
+    border-radius: 4px;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .toggle-btn.active {
+    color: #3fb950;
+    border-color: #238636;
+  }
+
+  .toggle-btn:hover {
+    background: #21262d;
   }
 
   .remove {
