@@ -15,6 +15,15 @@ import (
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
 
+const maxHistory = 500
+
+type connectionRecord struct {
+	conn      *core.Connection
+	verdict   core.Verdict
+	ruleName  string
+	timestamp time.Time
+}
+
 type Server struct {
 	pb.UnimplementedDaemonUIServer
 
@@ -22,6 +31,7 @@ type Server struct {
 	stats      *statistics.Stats
 	startTime  time.Time
 	grpcServer *grpc.Server
+	version    string
 
 	mu          sync.Mutex
 	subscribers map[uint64]chan *pb.Event
@@ -30,16 +40,21 @@ type Server struct {
 	pendingMu       sync.Mutex
 	pendingVerdicts map[uint64]chan core.Verdict
 	pendingConns    map[uint64]*core.Connection
+
+	historyMu sync.RWMutex
+	history   []connectionRecord
 }
 
-func New(ruleEngine *rules.Engine, stats *statistics.Stats) *Server {
+func New(ruleEngine *rules.Engine, stats *statistics.Stats, version string) *Server {
 	return &Server{
 		ruleEngine:      ruleEngine,
 		stats:           stats,
 		startTime:       time.Now(),
+		version:         version,
 		subscribers:     make(map[uint64]chan *pb.Event),
 		pendingVerdicts: make(map[uint64]chan core.Verdict),
 		pendingConns:    make(map[uint64]*core.Connection),
+		history:         make([]connectionRecord, 0, maxHistory),
 	}
 }
 
@@ -63,6 +78,19 @@ func (s *Server) Stop() {
 }
 
 func (s *Server) Subscribe(_ *pb.SubscribeRequest, stream grpc.ServerStreamingServer[pb.Event]) error {
+	statusEvt := &pb.Event{
+		Event: &pb.Event_Status{
+			Status: &pb.DaemonStatus{
+				Running:     true,
+				Version:     s.version,
+				Interceptor: "nfqueue",
+			},
+		},
+	}
+	if err := stream.Send(statusEvt); err != nil {
+		return err
+	}
+
 	ch := make(chan *pb.Event, 64)
 
 	s.mu.Lock()
@@ -249,6 +277,82 @@ func (s *Server) GetStatistics(_ context.Context, _ *pb.StatsRequest) (*pb.Stati
 		ActiveRules:      uint64(len(s.ruleEngine.All())),
 		UptimeSeconds:    time.Since(s.startTime).Seconds(),
 	}, nil
+}
+
+func (s *Server) RecordConnection(conn *core.Connection, verdict core.Verdict, ruleName string) {
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+
+	rec := connectionRecord{
+		conn:      conn,
+		verdict:   verdict,
+		ruleName:  ruleName,
+		timestamp: time.Now(),
+	}
+	if len(s.history) >= maxHistory {
+		s.history = s.history[1:]
+	}
+	s.history = append(s.history, rec)
+}
+
+func (s *Server) GetConnections(_ context.Context, req *pb.GetConnectionsRequest) (*pb.ConnectionList, error) {
+	s.historyMu.RLock()
+	defer s.historyMu.RUnlock()
+
+	limit := int(req.Limit)
+	if limit <= 0 || limit > len(s.history) {
+		limit = len(s.history)
+	}
+
+	start := len(s.history) - limit
+	records := make([]*pb.ConnectionRecord, limit)
+	for i, rec := range s.history[start:] {
+		action := pb.Action_ACTION_DENY
+		if rec.verdict == core.VerdictAllow {
+			action = pb.Action_ACTION_ALLOW
+		}
+		records[limit-1-i] = &pb.ConnectionRecord{
+			Connection:  coreConnToProto(rec.conn),
+			Verdict:     action,
+			RuleName:    rec.ruleName,
+			TimestampMs: rec.timestamp.UnixMilli(),
+		}
+	}
+	return &pb.ConnectionList{Records: records}, nil
+}
+
+func (s *Server) StartStatsBroadcast(interval time.Duration) {
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for range ticker.C {
+			s.broadcastStats()
+		}
+	}()
+}
+
+func (s *Server) broadcastStats() {
+	evt := &pb.Event{
+		Event: &pb.Event_StatsUpdate{
+			StatsUpdate: &pb.Statistics{
+				TotalConnections: s.stats.Total(),
+				Allowed:          s.stats.Allowed(),
+				Denied:           s.stats.Denied(),
+				ActiveRules:      uint64(len(s.ruleEngine.All())),
+				UptimeSeconds:    time.Since(s.startTime).Seconds(),
+			},
+		},
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, ch := range s.subscribers {
+		select {
+		case ch <- evt:
+		default:
+		}
+	}
 }
 
 func coreConnToProto(c *core.Connection) *pb.Connection {

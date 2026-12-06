@@ -19,13 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DaemonUI_Subscribe_FullMethodName     = "/libresnitch.DaemonUI/Subscribe"
-	DaemonUI_SubmitVerdict_FullMethodName = "/libresnitch.DaemonUI/SubmitVerdict"
-	DaemonUI_ListRules_FullMethodName     = "/libresnitch.DaemonUI/ListRules"
-	DaemonUI_AddRule_FullMethodName       = "/libresnitch.DaemonUI/AddRule"
-	DaemonUI_RemoveRule_FullMethodName    = "/libresnitch.DaemonUI/RemoveRule"
-	DaemonUI_ToggleRule_FullMethodName    = "/libresnitch.DaemonUI/ToggleRule"
-	DaemonUI_GetStatistics_FullMethodName = "/libresnitch.DaemonUI/GetStatistics"
+	DaemonUI_Subscribe_FullMethodName      = "/libresnitch.DaemonUI/Subscribe"
+	DaemonUI_SubmitVerdict_FullMethodName  = "/libresnitch.DaemonUI/SubmitVerdict"
+	DaemonUI_ListRules_FullMethodName      = "/libresnitch.DaemonUI/ListRules"
+	DaemonUI_AddRule_FullMethodName        = "/libresnitch.DaemonUI/AddRule"
+	DaemonUI_RemoveRule_FullMethodName     = "/libresnitch.DaemonUI/RemoveRule"
+	DaemonUI_ToggleRule_FullMethodName     = "/libresnitch.DaemonUI/ToggleRule"
+	DaemonUI_GetStatistics_FullMethodName  = "/libresnitch.DaemonUI/GetStatistics"
+	DaemonUI_GetConnections_FullMethodName = "/libresnitch.DaemonUI/GetConnections"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -39,6 +40,7 @@ type DaemonUIClient interface {
 	RemoveRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
 	ToggleRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
 	GetStatistics(ctx context.Context, in *StatsRequest, opts ...grpc.CallOption) (*Statistics, error)
+	GetConnections(ctx context.Context, in *GetConnectionsRequest, opts ...grpc.CallOption) (*ConnectionList, error)
 }
 
 type daemonUIClient struct {
@@ -128,6 +130,16 @@ func (c *daemonUIClient) GetStatistics(ctx context.Context, in *StatsRequest, op
 	return out, nil
 }
 
+func (c *daemonUIClient) GetConnections(ctx context.Context, in *GetConnectionsRequest, opts ...grpc.CallOption) (*ConnectionList, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConnectionList)
+	err := c.cc.Invoke(ctx, DaemonUI_GetConnections_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -139,6 +151,7 @@ type DaemonUIServer interface {
 	RemoveRule(context.Context, *RuleID) (*RuleResponse, error)
 	ToggleRule(context.Context, *RuleID) (*RuleResponse, error)
 	GetStatistics(context.Context, *StatsRequest) (*Statistics, error)
+	GetConnections(context.Context, *GetConnectionsRequest) (*ConnectionList, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -169,6 +182,9 @@ func (UnimplementedDaemonUIServer) ToggleRule(context.Context, *RuleID) (*RuleRe
 }
 func (UnimplementedDaemonUIServer) GetStatistics(context.Context, *StatsRequest) (*Statistics, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetStatistics not implemented")
+}
+func (UnimplementedDaemonUIServer) GetConnections(context.Context, *GetConnectionsRequest) (*ConnectionList, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetConnections not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -310,6 +326,24 @@ func _DaemonUI_GetStatistics_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_GetConnections_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetConnectionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetConnections(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetConnections_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetConnections(ctx, req.(*GetConnectionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -340,6 +374,10 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetStatistics",
 			Handler:    _DaemonUI_GetStatistics_Handler,
+		},
+		{
+			MethodName: "GetConnections",
+			Handler:    _DaemonUI_GetConnections_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

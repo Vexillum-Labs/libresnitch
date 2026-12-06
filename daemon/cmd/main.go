@@ -74,7 +74,7 @@ func main() {
 
 	stats := statistics.New()
 
-	srv := server.New(ruleEngine, stats)
+	srv := server.New(ruleEngine, stats, version)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)
@@ -107,6 +107,8 @@ func main() {
 	}()
 
 	log.Info("firewall active, intercepting connections on queue %d", qn)
+
+	srv.StartStatsBroadcast(2 * time.Second)
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
@@ -164,7 +166,9 @@ func processConnections(
 		rule := ruleEngine.Match(conn)
 
 		var verdict core.Verdict
+		var ruleName string
 		if rule != nil {
+			ruleName = rule.Name
 			switch rule.Action {
 			case "allow":
 				verdict = core.VerdictAllow
@@ -193,6 +197,8 @@ func processConnections(
 			stats.RecordDenied()
 			log.Info("DENY  %s -> %s:%d (%s)", conn.Protocol, dst, conn.DstPort, procName)
 		}
+
+		srv.RecordConnection(conn, verdict, ruleName)
 
 		if err := interceptor.SetVerdict(conn.PacketID, verdict); err != nil {
 			log.Error("set verdict: %v", err)

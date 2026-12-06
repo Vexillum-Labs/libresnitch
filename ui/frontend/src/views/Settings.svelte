@@ -3,10 +3,36 @@
   let defaultAction = $state("prompt");
   let promptTimeout = $state(15);
   let saved = $state(false);
+  let error = $state("");
 
-  function save() {
-    saved = true;
-    setTimeout(() => (saved = false), 2000);
+  async function loadSettings() {
+    const backend = (window as any).go?.app?.App;
+    if (!backend) return;
+    try {
+      const s = await backend.LoadSettings();
+      daemonAddr = s.daemon_addr ?? "localhost:50051";
+      defaultAction = s.default_action ?? "prompt";
+      promptTimeout = s.prompt_timeout ?? 15;
+    } catch {
+      // use defaults
+    }
+  }
+
+  async function save() {
+    error = "";
+    const backend = (window as any).go?.app?.App;
+    if (!backend) return;
+    try {
+      await backend.SaveSettings(daemonAddr, defaultAction, promptTimeout);
+      saved = true;
+      setTimeout(() => (saved = false), 2000);
+    } catch (e: any) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    loadSettings();
   }
 </script>
 
@@ -50,6 +76,10 @@
       </div>
     </div>
   </div>
+
+  {#if error}
+    <div class="error-msg">{error}</div>
+  {/if}
 
   <div class="actions">
     <button class="save" onclick={save}>
@@ -134,6 +164,12 @@
 
   a:hover {
     text-decoration: underline;
+  }
+
+  .error-msg {
+    color: #f85149;
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
   }
 
   .actions {
