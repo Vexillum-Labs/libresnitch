@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getBackend } from "../lib/wails";
+
   let daemonAddr = $state("localhost:50051");
   let defaultAction = $state("prompt");
   let promptTimeout = $state(15);
@@ -6,7 +8,7 @@
   let error = $state("");
 
   async function loadSettings() {
-    const backend = (window as any).go?.app?.App;
+    const backend = getBackend();
     if (!backend) return;
     try {
       const s = await backend.LoadSettings();
@@ -20,7 +22,7 @@
 
   async function save() {
     error = "";
-    const backend = (window as any).go?.app?.App;
+    const backend = getBackend();
     if (!backend) return;
     try {
       await backend.SaveSettings(daemonAddr, defaultAction, promptTimeout);

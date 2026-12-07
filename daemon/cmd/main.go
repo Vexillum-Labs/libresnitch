@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/binary"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
@@ -54,6 +56,7 @@ func main() {
 	log.Info("loaded %d rules", len(ruleEngine.All()))
 
 	dnsTracker := dns.NewTracker()
+	defer dnsTracker.Stop()
 	dnsSniffer := dns.NewSniffer(dnsTracker, log)
 	if err := dnsSniffer.Start(); err != nil {
 		log.Warn("DNS sniffer failed (hostname resolution will be limited): %v", err)
@@ -138,7 +141,9 @@ func processConnections(
 
 		// Try eBPF first (fast path), fall back to /proc scanning
 		if ebpf != nil {
-			if p, ok := ebpf.LookupPID(conn.ID); ok {
+			srcIP := ipToUint32LE(conn.SrcIP)
+			dstIP := ipToUint32LE(conn.DstIP)
+			if p, ok := ebpf.LookupByConn(srcIP, dstIP, conn.SrcPort, conn.DstPort); ok {
 				pid = int32(p)
 			}
 		}
@@ -204,4 +209,12 @@ func processConnections(
 			log.Error("set verdict: %v", err)
 		}
 	}
+}
+
+func ipToUint32LE(ip net.IP) uint32 {
+	ip4 := ip.To4()
+	if ip4 == nil {
+		return 0
+	}
+	return binary.LittleEndian.Uint32(ip4)
 }

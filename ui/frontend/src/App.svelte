@@ -6,25 +6,22 @@
   import Settings from "./views/Settings.svelte";
   import Prompt from "./components/Prompt.svelte";
   import StatusBar from "./components/StatusBar.svelte";
+  import { getBackend, getRuntime } from "./lib/wails";
 
   let currentView = $state("dashboard");
   let pendingConnection: any = $state(null);
 
-  if (typeof window !== "undefined" && (window as any).runtime) {
-    const rt = (window as any).runtime;
-
+  const rt = getRuntime();
+  if (rt) {
     rt.EventsOn("connection:new", (conn: any) => {
       pendingConnection = conn;
     });
   }
 
   function handleVerdict(action: string, duration: string) {
-    if (pendingConnection && (window as any).go?.app?.App) {
-      (window as any).go.app.App.SubmitVerdict(
-        pendingConnection.id,
-        action,
-        duration
-      );
+    const api = getBackend();
+    if (pendingConnection && api) {
+      api.SubmitVerdict(pendingConnection.id, action, duration);
     }
     pendingConnection = null;
   }

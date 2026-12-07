@@ -498,6 +498,7 @@ type Rule struct {
 	Duration      Duration               `protobuf:"varint,5,opt,name=duration,proto3,enum=libresnitch.Duration" json:"duration,omitempty"`
 	OperatorType  string                 `protobuf:"bytes,6,opt,name=operator_type,json=operatorType,proto3" json:"operator_type,omitempty"`
 	Operand       string                 `protobuf:"bytes,7,opt,name=operand,proto3" json:"operand,omitempty"`
+	Priority      int32                  `protobuf:"varint,8,opt,name=priority,proto3" json:"priority,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -579,6 +580,13 @@ func (x *Rule) GetOperand() string {
 		return x.Operand
 	}
 	return ""
+}
+
+func (x *Rule) GetPriority() int32 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
 }
 
 type RuleID struct {
@@ -1117,7 +1125,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aVerdict\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\x04R\fconnectionId\x12+\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x13.libresnitch.ActionR\x06action\x121\n" +
-	"\bduration\x18\x03 \x01(\x0e2\x15.libresnitch.DurationR\bduration\"\xe3\x01\n" +
+	"\bduration\x18\x03 \x01(\x0e2\x15.libresnitch.DurationR\bduration\"\xff\x01\n" +
 	"\x04Rule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -1125,7 +1133,8 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\x06action\x18\x04 \x01(\x0e2\x13.libresnitch.ActionR\x06action\x121\n" +
 	"\bduration\x18\x05 \x01(\x0e2\x15.libresnitch.DurationR\bduration\x12#\n" +
 	"\roperator_type\x18\x06 \x01(\tR\foperatorType\x12\x18\n" +
-	"\aoperand\x18\a \x01(\tR\aoperand\"\x18\n" +
+	"\aoperand\x18\a \x01(\tR\aoperand\x12\x1a\n" +
+	"\bpriority\x18\b \x01(\x05R\bpriority\"\x18\n" +
 	"\x06RuleID\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x12\n" +
 	"\x10ListRulesRequest\"3\n" +

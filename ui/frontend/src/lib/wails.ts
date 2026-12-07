@@ -21,11 +21,28 @@ declare global {
           RemoveRule(id: string): Promise<void>;
           ToggleRule(id: string): Promise<void>;
           IsConnected(): Promise<boolean>;
+          LoadSettings(): Promise<Record<string, unknown>>;
+          SaveSettings(
+            daemonAddr: string,
+            defaultAction: string,
+            promptTimeout: number
+          ): Promise<void>;
         };
       };
+    };
+    runtime: {
+      EventsOn(event: string, callback: (...args: any[]) => void): void;
+      EventsOff(event: string): void;
+      WindowHide(): void;
+      WindowShow(): void;
     };
   }
 }
 
-export const backend =
-  typeof window !== "undefined" ? window.go?.app?.App : undefined;
+export function getBackend() {
+  return typeof window !== "undefined" ? window.go?.app?.App : undefined;
+}
+
+export function getRuntime() {
+  return typeof window !== "undefined" ? window.runtime : undefined;
+}

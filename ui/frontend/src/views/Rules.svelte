@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getBackend } from "../lib/wails";
+
   let rules: any[] = $state([]);
   let loading = $state(true);
   let showForm = $state(false);
@@ -9,7 +11,7 @@
   let formError = $state("");
 
   async function loadRules() {
-    const backend = (window as any).go?.app?.App;
+    const backend = getBackend();
     if (!backend) return;
     try {
       rules = await backend.GetRules();
@@ -20,7 +22,7 @@
   }
 
   async function removeRule(id: string) {
-    const backend = (window as any).go?.app?.App;
+    const backend = getBackend();
     if (!backend) return;
     try {
       await backend.RemoveRule(id);
@@ -31,7 +33,7 @@
   }
 
   async function toggleRule(id: string) {
-    const backend = (window as any).go?.app?.App;
+    const backend = getBackend();
     if (!backend) return;
     try {
       await backend.ToggleRule(id);
@@ -47,7 +49,7 @@
       formError = "Name and operand are required.";
       return;
     }
-    const backend = (window as any).go?.app?.App;
+    const backend = getBackend();
     if (!backend) return;
     try {
       await backend.AddRule(formName, formAction, formOperator, formOperand);

@@ -13,36 +13,51 @@ const (
 )
 
 type IPTables struct {
-	ipt      *iptables.IPTables
+	ipt4     *iptables.IPTables
+	ipt6     *iptables.IPTables
 	queueNum uint16
 }
 
 func NewIPTables(queueNum uint16) (*IPTables, error) {
-	ipt, err := iptables.New()
+	ipt4, err := iptables.New()
 	if err != nil {
 		return nil, fmt.Errorf("init iptables: %w", err)
 	}
-	return &IPTables{ipt: ipt, queueNum: queueNum}, nil
+	ipt6, err := iptables.New(iptables.IPFamily(iptables.ProtocolIPv6))
+	if err != nil {
+		return nil, fmt.Errorf("init ip6tables: %w", err)
+	}
+	return &IPTables{ipt4: ipt4, ipt6: ipt6, queueNum: queueNum}, nil
 }
 
 func (f *IPTables) Enable() error {
-	exists, err := f.ipt.ChainExists(table, chainName)
+	if err := f.enableFamily(f.ipt4); err != nil {
+		return fmt.Errorf("iptables: %w", err)
+	}
+	if err := f.enableFamily(f.ipt6); err != nil {
+		return fmt.Errorf("ip6tables: %w", err)
+	}
+	return nil
+}
+
+func (f *IPTables) enableFamily(ipt *iptables.IPTables) error {
+	exists, err := ipt.ChainExists(table, chainName)
 	if err != nil {
 		return fmt.Errorf("check chain: %w", err)
 	}
 	if !exists {
-		if err := f.ipt.NewChain(table, chainName); err != nil {
+		if err := ipt.NewChain(table, chainName); err != nil {
 			return fmt.Errorf("create chain: %w", err)
 		}
 	}
 
 	queueStr := strconv.Itoa(int(f.queueNum))
 
-	if err := f.ipt.AppendUnique(table, chainName, "-m", "conntrack", "--ctstate", "NEW", "-j", "NFQUEUE", "--queue-num", queueStr, "--queue-bypass"); err != nil {
+	if err := ipt.AppendUnique(table, chainName, "-m", "conntrack", "--ctstate", "NEW", "-j", "NFQUEUE", "--queue-num", queueStr, "--queue-bypass"); err != nil {
 		return fmt.Errorf("add nfqueue rule: %w", err)
 	}
 
-	if err := f.ipt.AppendUnique(table, "OUTPUT", "-j", chainName); err != nil {
+	if err := ipt.AppendUnique(table, "OUTPUT", "-j", chainName); err != nil {
 		return fmt.Errorf("add jump rule: %w", err)
 	}
 
@@ -50,10 +65,24 @@ func (f *IPTables) Enable() error {
 }
 
 func (f *IPTables) Disable() error {
-	if err := f.ipt.DeleteIfExists(table, "OUTPUT", "-j", chainName); err != nil {
+	var errs []error
+	if err := f.disableFamily(f.ipt4); err != nil {
+		errs = append(errs, fmt.Errorf("iptables: %w", err))
+	}
+	if err := f.disableFamily(f.ipt6); err != nil {
+		errs = append(errs, fmt.Errorf("ip6tables: %w", err))
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%v", errs)
+	}
+	return nil
+}
+
+func (f *IPTables) disableFamily(ipt *iptables.IPTables) error {
+	if err := ipt.DeleteIfExists(table, "OUTPUT", "-j", chainName); err != nil {
 		return fmt.Errorf("remove jump rule: %w", err)
 	}
-	if err := f.ipt.ClearAndDeleteChain(table, chainName); err != nil {
+	if err := ipt.ClearAndDeleteChain(table, chainName); err != nil {
 		return fmt.Errorf("remove chain: %w", err)
 	}
 	return nil

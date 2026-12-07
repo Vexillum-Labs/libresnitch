@@ -1,21 +1,23 @@
 <script lang="ts">
+  import { getBackend, getRuntime } from "../lib/wails";
+
   let stats = $state({ total: 0, allowed: 0, denied: 0, rules: 0, uptime: 0 });
   let connected = $state(false);
   let recentConnections: any[] = $state([]);
 
   async function fetchStats() {
-    const backend = (window as any).go?.app?.App;
-    if (!backend) return;
+    const api = getBackend();
+    if (!api) return;
     try {
-      const s = await backend.GetDaemonStatus();
+      const s = await api.GetDaemonStatus();
       if (s.connected) {
         connected = true;
         stats = {
-          total: s.total ?? 0,
-          allowed: s.allowed ?? 0,
-          denied: s.denied ?? 0,
-          rules: s.rules ?? 0,
-          uptime: s.uptime ?? 0,
+          total: (s.total as number) ?? 0,
+          allowed: (s.allowed as number) ?? 0,
+          denied: (s.denied as number) ?? 0,
+          rules: (s.rules as number) ?? 0,
+          uptime: (s.uptime as number) ?? 0,
         };
       } else {
         connected = false;
@@ -29,16 +31,17 @@
     fetchStats();
     setInterval(fetchStats, 2000);
 
-    if ((window as any).runtime) {
-      (window as any).runtime.EventsOn("daemon:status", (s: any) => {
+    const rt = getRuntime();
+    if (rt) {
+      rt.EventsOn("daemon:status", (s: any) => {
         connected = s.connected;
       });
 
-      (window as any).runtime.EventsOn("connection:new", (conn: any) => {
+      rt.EventsOn("connection:new", (conn: any) => {
         recentConnections = [conn, ...recentConnections.slice(0, 9)];
       });
 
-      (window as any).runtime.EventsOn("stats:update", (s: any) => {
+      rt.EventsOn("stats:update", (s: any) => {
         stats = {
           total: s.total ?? 0,
           allowed: s.allowed ?? 0,

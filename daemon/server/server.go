@@ -393,6 +393,7 @@ func ruleToProto(r *rules.Rule) *pb.Rule {
 		Action:       action,
 		OperatorType: r.Operator,
 		Operand:      r.Operand,
+		Priority:     int32(r.Priority),
 	}
 }
 
@@ -408,5 +409,6 @@ func protoToRule(r *pb.Rule) *rules.Rule {
 		Action:   action,
 		Operator: r.OperatorType,
 		Operand:  r.Operand,
+		Priority: int(r.Priority),
 	}
 }

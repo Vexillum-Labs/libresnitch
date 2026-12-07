@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 
@@ -28,6 +29,7 @@ type Rule struct {
 	Duration string `json:"duration"`
 	Operator string `json:"operator"`
 	Operand  string `json:"operand"`
+	Priority int    `json:"priority"`
 }
 
 type Engine struct {
@@ -76,10 +78,17 @@ func (e *Engine) Match(conn *core.Connection) *Rule {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
+	sorted := make([]*Rule, 0, len(e.rules))
 	for _, r := range e.rules {
-		if !r.Enabled {
-			continue
+		if r.Enabled {
+			sorted = append(sorted, r)
 		}
+	}
+	sort.Slice(sorted, func(i, j int) bool {
+		return sorted[i].Priority > sorted[j].Priority
+	})
+
+	for _, r := range sorted {
 		if matchRule(r, conn) {
 			return r
 		}

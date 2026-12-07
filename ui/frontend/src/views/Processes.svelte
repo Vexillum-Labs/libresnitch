@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getRuntime } from "../lib/wails";
+
   type Process = {
     comm: string;
     path: string;
@@ -9,8 +11,9 @@
   let processes: Map<string, Process> = $state(new Map());
   let expanded: string | null = $state(null);
 
-  if (typeof window !== "undefined" && (window as any).runtime) {
-    (window as any).runtime.EventsOn("connection:new", (conn: any) => {
+  const rt = getRuntime();
+  if (rt) {
+    rt.EventsOn("connection:new", (conn: any) => {
       const key = conn.process?.path ?? conn.process?.comm ?? "unknown";
       const existing = processes.get(key);
       if (existing) {

@@ -101,17 +101,39 @@ func (i *NFQueueInterceptor) parsePacket(a nfqueue.Attribute) *core.Connection {
 		return nil
 	}
 
-	packet := gopacket.NewPacket(*a.Payload, layers.LayerTypeIPv4, gopacket.Default)
+	payload := *a.Payload
+	conn := &core.Connection{}
 
-	ipLayer := packet.Layer(layers.LayerTypeIPv4)
-	if ipLayer == nil {
+	// Detect IP version from the first nibble
+	version := payload[0] >> 4
+
+	switch version {
+	case 4:
+		packet := gopacket.NewPacket(payload, layers.LayerTypeIPv4, gopacket.Default)
+		ipLayer := packet.Layer(layers.LayerTypeIPv4)
+		if ipLayer == nil {
+			return nil
+		}
+		ip := ipLayer.(*layers.IPv4)
+		conn.SrcIP = ip.SrcIP
+		conn.DstIP = ip.DstIP
+		i.parseTransport(packet, conn)
+	case 6:
+		packet := gopacket.NewPacket(payload, layers.LayerTypeIPv6, gopacket.Default)
+		ipLayer := packet.Layer(layers.LayerTypeIPv6)
+		if ipLayer == nil {
+			return nil
+		}
+		ip := ipLayer.(*layers.IPv6)
+		conn.SrcIP = ip.SrcIP
+		conn.DstIP = ip.DstIP
+		i.parseTransport(packet, conn)
+	default:
 		return nil
 	}
-	ip := ipLayer.(*layers.IPv4)
 
-	conn := &core.Connection{
-		SrcIP: ip.SrcIP,
-		DstIP: ip.DstIP,
+	if conn.Protocol == 0 {
+		return nil
 	}
 
 	if a.PacketID != nil {
@@ -121,24 +143,24 @@ func (i *NFQueueInterceptor) parsePacket(a nfqueue.Attribute) *core.Connection {
 	i.nextID++
 	conn.ID = i.nextID
 
+	return conn
+}
+
+func (i *NFQueueInterceptor) parseTransport(packet gopacket.Packet, conn *core.Connection) {
 	if tcpLayer := packet.Layer(layers.LayerTypeTCP); tcpLayer != nil {
 		tcp := tcpLayer.(*layers.TCP)
 		conn.Protocol = core.TCP
 		conn.SrcPort = uint16(tcp.SrcPort)
 		conn.DstPort = uint16(tcp.DstPort)
 		if !tcp.SYN || tcp.ACK {
-			return nil
+			conn.Protocol = 0
 		}
 	} else if udpLayer := packet.Layer(layers.LayerTypeUDP); udpLayer != nil {
 		udp := udpLayer.(*layers.UDP)
 		conn.Protocol = core.UDP
 		conn.SrcPort = uint16(udp.SrcPort)
 		conn.DstPort = uint16(udp.DstPort)
-	} else {
-		return nil
 	}
-
-	return conn
 }
 
 func ipToUint32(ip net.IP) uint32 {
