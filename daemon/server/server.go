@@ -88,6 +88,10 @@ func (s *Server) IsPaused() bool {
 	return s.paused
 }
 
+func (s *Server) DefaultVerdict() core.Verdict {
+	return s.defaultVerdict
+}
+
 func (s *Server) SetPaused(_ context.Context, req *pb.PauseRequest) (*pb.RuleResponse, error) {
 	s.pausedMu.Lock()
 	s.paused = req.Paused

@@ -192,8 +192,10 @@ func processConnections(
 			case "deny":
 				verdict = core.VerdictDeny
 			}
-		} else {
+		} else if conn.Protocol == core.TCP {
 			verdict = srv.RequestVerdict(conn, promptTimeout)
+		} else {
+			verdict = srv.DefaultVerdict()
 		}
 
 		procName := "unknown"

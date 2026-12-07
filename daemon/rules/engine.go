@@ -99,6 +99,21 @@ func (e *Engine) SeedDefaults() {
 			Enabled: true, Action: "allow", Duration: "always",
 			Operator: "dest_ip", Operand: "::1", Priority: 100,
 		},
+		{
+			ID: "default-allow-mdns", Name: "Allow mDNS",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "5353", Priority: 100,
+		},
+		{
+			ID: "default-allow-ntp", Name: "Allow NTP",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "123", Priority: 100,
+		},
+		{
+			ID: "default-allow-dhcp", Name: "Allow DHCP",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "67", Priority: 100,
+		},
 	}
 	for _, r := range defaults {
 		if _, exists := e.rules[r.ID]; !exists {
