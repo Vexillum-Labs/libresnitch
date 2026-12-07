@@ -38,35 +38,20 @@
       <span class="version">v0.1.0</span>
     </div>
     <ul>
-      <li
-        class:active={currentView === "dashboard"}
-        onclick={() => (currentView = "dashboard")}
-      >
-        Dashboard
+      <li class:active={currentView === "dashboard"}>
+        <button type="button" onclick={() => (currentView = "dashboard")}>Dashboard</button>
       </li>
-      <li
-        class:active={currentView === "connections"}
-        onclick={() => (currentView = "connections")}
-      >
-        Connections
+      <li class:active={currentView === "connections"}>
+        <button type="button" onclick={() => (currentView = "connections")}>Connections</button>
       </li>
-      <li
-        class:active={currentView === "processes"}
-        onclick={() => (currentView = "processes")}
-      >
-        Processes
+      <li class:active={currentView === "processes"}>
+        <button type="button" onclick={() => (currentView = "processes")}>Processes</button>
       </li>
-      <li
-        class:active={currentView === "rules"}
-        onclick={() => (currentView = "rules")}
-      >
-        Rules
+      <li class:active={currentView === "rules"}>
+        <button type="button" onclick={() => (currentView = "rules")}>Rules</button>
       </li>
-      <li
-        class:active={currentView === "settings"}
-        onclick={() => (currentView = "settings")}
-      >
-        Settings
+      <li class:active={currentView === "settings"}>
+        <button type="button" onclick={() => (currentView = "settings")}>Settings</button>
       </li>
     </ul>
   </nav>
@@ -137,21 +122,32 @@
   }
 
   li {
+    list-style: none;
+  }
+
+  li button {
+    display: block;
+    width: 100%;
     padding: 0.5rem 1rem;
+    background: none;
+    border: none;
+    border-left: 2px solid transparent;
     cursor: pointer;
     color: #8b949e;
+    font-size: inherit;
+    text-align: left;
     transition: all 0.15s;
   }
 
-  li:hover {
+  li button:hover {
     color: #e1e4e8;
     background: #21262d;
   }
 
-  li.active {
+  li.active button {
     color: #58a6ff;
     background: rgba(88, 166, 255, 0.1);
-    border-left: 2px solid #58a6ff;
+    border-left-color: #58a6ff;
   }
 
   .main-panel {
