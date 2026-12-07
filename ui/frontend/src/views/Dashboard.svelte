@@ -240,18 +240,18 @@
     <StatCard title="UPTIME" value={formatUptime(stats.uptime)} color="#fab387" />
   </div>
 
-  <!-- World Map -->
-  <div class="map-section">
-    <WorldMap connections={allConnections} />
-  </div>
-
-  <!-- Timeline + Donut row -->
-  <div class="chart-row">
-    <div class="timeline-wrap">
-      <TimelineChart allowed={timelineAllowed} blocked={timelineBlocked} labels={timelineLabels} />
+  <!-- Map + Charts side by side -->
+  <div class="map-charts-row">
+    <div class="map-section">
+      <WorldMap connections={allConnections} />
     </div>
-    <div class="donut-wrap">
-      <DonutChart allowed={stats.allowed} blocked={stats.denied} />
+    <div class="side-charts">
+      <div class="timeline-wrap">
+        <TimelineChart allowed={timelineAllowed} blocked={timelineBlocked} labels={timelineLabels} />
+      </div>
+      <div class="donut-wrap">
+        <DonutChart allowed={stats.allowed} blocked={stats.denied} />
+      </div>
     </div>
   </div>
 
@@ -332,28 +332,36 @@
     gap: 8px;
   }
 
+  .map-charts-row {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 10px;
+    min-height: 340px;
+  }
+
   .map-section {
-    height: 300px;
     border-radius: 8px;
     overflow: hidden;
     border: 1px solid #313244;
+    min-height: 340px;
   }
 
-  .chart-row {
+  .side-charts {
     display: flex;
+    flex-direction: column;
     gap: 10px;
   }
 
   .timeline-wrap {
-    flex: 3;
+    flex: 1;
     background: #1e1e2e;
     border: 1px solid #313244;
     border-radius: 8px;
     padding: 8px;
+    min-height: 0;
   }
 
   .donut-wrap {
-    flex: 1;
     background: #1e1e2e;
     border: 1px solid #313244;
     border-radius: 8px;
@@ -361,7 +369,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 180px;
   }
 
   .bars-row {
@@ -377,9 +384,10 @@
     padding: 10px;
   }
 
-  @media (max-width: 800px) {
+  @media (max-width: 900px) {
     .stat-row { grid-template-columns: repeat(2, 1fr); }
-    .chart-row { flex-direction: column; }
+    .map-charts-row { grid-template-columns: 1fr; }
+    .map-section { min-height: 280px; }
     .bars-row { grid-template-columns: 1fr; }
   }
 </style>
