@@ -43,6 +43,9 @@ type Server struct {
 
 	historyMu sync.RWMutex
 	history   []connectionRecord
+
+	pausedMu sync.RWMutex
+	paused   bool
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, version string) *Server {
@@ -77,6 +80,52 @@ func (s *Server) Stop() {
 	}
 }
 
+func (s *Server) IsPaused() bool {
+	s.pausedMu.RLock()
+	defer s.pausedMu.RUnlock()
+	return s.paused
+}
+
+func (s *Server) SetPaused(_ context.Context, req *pb.PauseRequest) (*pb.RuleResponse, error) {
+	s.pausedMu.Lock()
+	s.paused = req.Paused
+	s.pausedMu.Unlock()
+
+	s.broadcastPauseState(req.Paused)
+
+	action := "resumed"
+	if req.Paused {
+		action = "paused"
+	}
+	return &pb.RuleResponse{Ok: true, Message: action}, nil
+}
+
+func (s *Server) GetPaused(_ context.Context, _ *pb.Empty) (*pb.PauseStatus, error) {
+	return &pb.PauseStatus{Paused: s.IsPaused()}, nil
+}
+
+func (s *Server) broadcastPauseState(paused bool) {
+	evt := &pb.Event{
+		Event: &pb.Event_Status{
+			Status: &pb.DaemonStatus{
+				Running:     true,
+				Version:     s.version,
+				Interceptor: "nfqueue",
+				Paused:      paused,
+			},
+		},
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, ch := range s.subscribers {
+		select {
+		case ch <- evt:
+		default:
+		}
+	}
+}
+
 func (s *Server) Subscribe(_ *pb.SubscribeRequest, stream grpc.ServerStreamingServer[pb.Event]) error {
 	statusEvt := &pb.Event{
 		Event: &pb.Event_Status{
@@ -84,6 +133,7 @@ func (s *Server) Subscribe(_ *pb.SubscribeRequest, stream grpc.ServerStreamingSe
 				Running:     true,
 				Version:     s.version,
 				Interceptor: "nfqueue",
+				Paused:      s.IsPaused(),
 			},
 		},
 	}
@@ -124,6 +174,33 @@ func (s *Server) BroadcastConnection(conn *core.Connection) {
 	evt := &pb.Event{
 		Event: &pb.Event_Connection{
 			Connection: coreConnToProto(conn),
+		},
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, ch := range s.subscribers {
+		select {
+		case ch <- evt:
+		default:
+		}
+	}
+}
+
+func (s *Server) BroadcastDecided(conn *core.Connection, verdict core.Verdict, ruleName string) {
+	action := pb.Action_ACTION_DENY
+	if verdict == core.VerdictAllow {
+		action = pb.Action_ACTION_ALLOW
+	}
+	evt := &pb.Event{
+		Event: &pb.Event_ConnectionDecided{
+			ConnectionDecided: &pb.ConnectionRecord{
+				Connection:  coreConnToProto(conn),
+				Verdict:     action,
+				RuleName:    ruleName,
+				TimestampMs: time.Now().UnixMilli(),
+			},
 		},
 	}
 

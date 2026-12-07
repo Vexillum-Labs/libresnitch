@@ -3,6 +3,7 @@
 
   let stats = $state({ total: 0, allowed: 0, denied: 0, rules: 0, uptime: 0 });
   let connected = $state(false);
+  let paused = $state(false);
   let recentConnections: any[] = $state([]);
 
   async function fetchStats() {
@@ -19,6 +20,7 @@
           rules: (s.rules as number) ?? 0,
           uptime: (s.uptime as number) ?? 0,
         };
+        paused = (s.paused as boolean) ?? false;
       } else {
         connected = false;
       }
@@ -50,6 +52,23 @@
           uptime: s.uptime ?? 0,
         };
       });
+
+      rt.EventsOn("daemon:info", (info: any) => {
+        if (info.paused !== undefined) {
+          paused = info.paused;
+        }
+      });
+    }
+  }
+
+  async function togglePause() {
+    const api = getBackend();
+    if (!api) return;
+    try {
+      await api.SetPaused(!paused);
+      paused = !paused;
+    } catch (e) {
+      console.error("Failed to toggle pause:", e);
     }
   }
 
@@ -66,9 +85,22 @@
 <div class="dashboard">
   <div class="title-row">
     <h2>Dashboard</h2>
-    <span class="status" class:online={connected}>
-      {connected ? "Daemon connected" : "Daemon disconnected"}
-    </span>
+    <div class="title-actions">
+      {#if connected}
+        <button class="pause-btn" class:paused={paused} onclick={togglePause}>
+          {paused ? "Resume" : "Pause"}
+        </button>
+      {/if}
+      <span class="status" class:online={connected} class:paused={paused}>
+        {#if !connected}
+          Daemon disconnected
+        {:else if paused}
+          Paused
+        {:else}
+          Active
+        {/if}
+      </span>
+    </div>
   </div>
 
   <div class="stats-grid">
@@ -142,6 +174,37 @@
 
   .status.online {
     background: rgba(35, 134, 54, 0.15);
+    color: #3fb950;
+  }
+
+  .status.paused {
+    background: rgba(210, 153, 34, 0.15);
+    color: #d29922;
+  }
+
+  .title-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .pause-btn {
+    padding: 0.25rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: #21262d;
+    color: #c9d1d9;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .pause-btn:hover {
+    background: #30363d;
+  }
+
+  .pause-btn.paused {
+    border-color: #3fb950;
     color: #3fb950;
   }
 

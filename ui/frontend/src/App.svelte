@@ -13,7 +13,7 @@
 
   const rt = getRuntime();
   if (rt) {
-    rt.EventsOn("connection:new", (conn: any) => {
+    rt.EventsOn("connection:prompt", (conn: any) => {
       pendingConnection = conn;
     });
   }

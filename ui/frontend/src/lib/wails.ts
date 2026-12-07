@@ -21,6 +21,10 @@ declare global {
           RemoveRule(id: string): Promise<void>;
           ToggleRule(id: string): Promise<void>;
           IsConnected(): Promise<boolean>;
+          SetPaused(paused: boolean): Promise<void>;
+          GetPaused(): Promise<boolean>;
+          Quit(): Promise<void>;
+          GetStatusText(): Promise<string>;
           LoadSettings(): Promise<Record<string, unknown>>;
           SaveSettings(
             daemonAddr: string,

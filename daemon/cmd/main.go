@@ -53,6 +53,7 @@ func main() {
 	if err := ruleEngine.LoadDir(cfg.RulesDir); err != nil {
 		log.Warn("load rules: %v", err)
 	}
+	ruleEngine.SeedDefaults()
 	log.Info("loaded %d rules", len(ruleEngine.All()))
 
 	dnsTracker := dns.NewTracker()
@@ -137,6 +138,11 @@ func processConnections(
 	promptTimeout time.Duration,
 ) {
 	for conn := range interceptor.Connections() {
+		if srv.IsPaused() {
+			interceptor.SetVerdict(conn.PacketID, core.VerdictAllow)
+			continue
+		}
+
 		var pid int32
 
 		// Try eBPF first (fast path), fall back to /proc scanning
@@ -204,6 +210,7 @@ func processConnections(
 		}
 
 		srv.RecordConnection(conn, verdict, ruleName)
+		srv.BroadcastDecided(conn, verdict, ruleName)
 
 		if err := interceptor.SetVerdict(conn.PacketID, verdict); err != nil {
 			log.Error("set verdict: %v", err)

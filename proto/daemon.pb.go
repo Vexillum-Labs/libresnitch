@@ -162,6 +162,7 @@ type Event struct {
 	//	*Event_Connection
 	//	*Event_StatsUpdate
 	//	*Event_Status
+	//	*Event_ConnectionDecided
 	Event         isEvent_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -231,6 +232,15 @@ func (x *Event) GetStatus() *DaemonStatus {
 	return nil
 }
 
+func (x *Event) GetConnectionDecided() *ConnectionRecord {
+	if x != nil {
+		if x, ok := x.Event.(*Event_ConnectionDecided); ok {
+			return x.ConnectionDecided
+		}
+	}
+	return nil
+}
+
 type isEvent_Event interface {
 	isEvent_Event()
 }
@@ -247,11 +257,17 @@ type Event_Status struct {
 	Status *DaemonStatus `protobuf:"bytes,3,opt,name=status,proto3,oneof"`
 }
 
+type Event_ConnectionDecided struct {
+	ConnectionDecided *ConnectionRecord `protobuf:"bytes,4,opt,name=connection_decided,json=connectionDecided,proto3,oneof"`
+}
+
 func (*Event_Connection) isEvent_Event() {}
 
 func (*Event_StatsUpdate) isEvent_Event() {}
 
 func (*Event_Status) isEvent_Event() {}
+
+func (*Event_ConnectionDecided) isEvent_Event() {}
 
 type Connection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -882,6 +898,7 @@ type DaemonStatus struct {
 	Running       bool                   `protobuf:"varint,1,opt,name=running,proto3" json:"running,omitempty"`
 	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	Interceptor   string                 `protobuf:"bytes,3,opt,name=interceptor,proto3" json:"interceptor,omitempty"`
+	Paused        bool                   `protobuf:"varint,4,opt,name=paused,proto3" json:"paused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -937,6 +954,137 @@ func (x *DaemonStatus) GetInterceptor() string {
 	return ""
 }
 
+func (x *DaemonStatus) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+type Empty struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Empty) Reset() {
+	*x = Empty{}
+	mi := &file_proto_daemon_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Empty) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Empty) ProtoMessage() {}
+
+func (x *Empty) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Empty.ProtoReflect.Descriptor instead.
+func (*Empty) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{13}
+}
+
+type PauseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Paused        bool                   `protobuf:"varint,1,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PauseRequest) Reset() {
+	*x = PauseRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PauseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PauseRequest) ProtoMessage() {}
+
+func (x *PauseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PauseRequest.ProtoReflect.Descriptor instead.
+func (*PauseRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PauseRequest) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+type PauseStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Paused        bool                   `protobuf:"varint,1,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PauseStatus) Reset() {
+	*x = PauseStatus{}
+	mi := &file_proto_daemon_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PauseStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PauseStatus) ProtoMessage() {}
+
+func (x *PauseStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PauseStatus.ProtoReflect.Descriptor instead.
+func (*PauseStatus) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PauseStatus) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
 type ConnectionRecord struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Connection    *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
@@ -949,7 +1097,7 @@ type ConnectionRecord struct {
 
 func (x *ConnectionRecord) Reset() {
 	*x = ConnectionRecord{}
-	mi := &file_proto_daemon_proto_msgTypes[13]
+	mi := &file_proto_daemon_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +1109,7 @@ func (x *ConnectionRecord) String() string {
 func (*ConnectionRecord) ProtoMessage() {}
 
 func (x *ConnectionRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_daemon_proto_msgTypes[13]
+	mi := &file_proto_daemon_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +1122,7 @@ func (x *ConnectionRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionRecord.ProtoReflect.Descriptor instead.
 func (*ConnectionRecord) Descriptor() ([]byte, []int) {
-	return file_proto_daemon_proto_rawDescGZIP(), []int{13}
+	return file_proto_daemon_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ConnectionRecord) GetConnection() *Connection {
@@ -1014,7 +1162,7 @@ type GetConnectionsRequest struct {
 
 func (x *GetConnectionsRequest) Reset() {
 	*x = GetConnectionsRequest{}
-	mi := &file_proto_daemon_proto_msgTypes[14]
+	mi := &file_proto_daemon_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1026,7 +1174,7 @@ func (x *GetConnectionsRequest) String() string {
 func (*GetConnectionsRequest) ProtoMessage() {}
 
 func (x *GetConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_daemon_proto_msgTypes[14]
+	mi := &file_proto_daemon_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1039,7 +1187,7 @@ func (x *GetConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*GetConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_proto_daemon_proto_rawDescGZIP(), []int{14}
+	return file_proto_daemon_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetConnectionsRequest) GetLimit() uint32 {
@@ -1058,7 +1206,7 @@ type ConnectionList struct {
 
 func (x *ConnectionList) Reset() {
 	*x = ConnectionList{}
-	mi := &file_proto_daemon_proto_msgTypes[15]
+	mi := &file_proto_daemon_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1070,7 +1218,7 @@ func (x *ConnectionList) String() string {
 func (*ConnectionList) ProtoMessage() {}
 
 func (x *ConnectionList) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_daemon_proto_msgTypes[15]
+	mi := &file_proto_daemon_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1083,7 +1231,7 @@ func (x *ConnectionList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionList.ProtoReflect.Descriptor instead.
 func (*ConnectionList) Descriptor() ([]byte, []int) {
-	return file_proto_daemon_proto_rawDescGZIP(), []int{15}
+	return file_proto_daemon_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ConnectionList) GetRecords() []*ConnectionRecord {
@@ -1098,13 +1246,14 @@ var File_proto_daemon_proto protoreflect.FileDescriptor
 const file_proto_daemon_proto_rawDesc = "" +
 	"\n" +
 	"\x12proto/daemon.proto\x12\vlibresnitch\"\x12\n" +
-	"\x10SubscribeRequest\"\xbe\x01\n" +
+	"\x10SubscribeRequest\"\x8e\x02\n" +
 	"\x05Event\x129\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x17.libresnitch.ConnectionH\x00R\n" +
 	"connection\x12<\n" +
 	"\fstats_update\x18\x02 \x01(\v2\x17.libresnitch.StatisticsH\x00R\vstatsUpdate\x123\n" +
-	"\x06status\x18\x03 \x01(\v2\x19.libresnitch.DaemonStatusH\x00R\x06statusB\a\n" +
+	"\x06status\x18\x03 \x01(\v2\x19.libresnitch.DaemonStatusH\x00R\x06status\x12N\n" +
+	"\x12connection_decided\x18\x04 \x01(\v2\x1d.libresnitch.ConnectionRecordH\x00R\x11connectionDecidedB\a\n" +
 	"\x05event\"\xeb\x01\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
@@ -1150,11 +1299,17 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aallowed\x18\x02 \x01(\x04R\aallowed\x12\x16\n" +
 	"\x06denied\x18\x03 \x01(\x04R\x06denied\x12!\n" +
 	"\factive_rules\x18\x04 \x01(\x04R\vactiveRules\x12%\n" +
-	"\x0euptime_seconds\x18\x05 \x01(\x01R\ruptimeSeconds\"d\n" +
+	"\x0euptime_seconds\x18\x05 \x01(\x01R\ruptimeSeconds\"|\n" +
 	"\fDaemonStatus\x12\x18\n" +
 	"\arunning\x18\x01 \x01(\bR\arunning\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12 \n" +
-	"\vinterceptor\x18\x03 \x01(\tR\vinterceptor\"\xba\x01\n" +
+	"\vinterceptor\x18\x03 \x01(\tR\vinterceptor\x12\x16\n" +
+	"\x06paused\x18\x04 \x01(\bR\x06paused\"\a\n" +
+	"\x05Empty\"&\n" +
+	"\fPauseRequest\x12\x16\n" +
+	"\x06paused\x18\x01 \x01(\bR\x06paused\"%\n" +
+	"\vPauseStatus\x12\x16\n" +
+	"\x06paused\x18\x01 \x01(\bR\x06paused\"\xba\x01\n" +
 	"\x10ConnectionRecord\x127\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x17.libresnitch.ConnectionR\n" +
@@ -1173,7 +1328,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bDuration\x12\x11\n" +
 	"\rDURATION_ONCE\x10\x00\x12\x14\n" +
 	"\x10DURATION_SESSION\x10\x01\x12\x13\n" +
-	"\x0fDURATION_ALWAYS\x10\x022\x9e\x04\n" +
+	"\x0fDURATION_ALWAYS\x10\x022\x9c\x05\n" +
 	"\bDaemonUI\x12@\n" +
 	"\tSubscribe\x12\x1d.libresnitch.SubscribeRequest\x1a\x12.libresnitch.Event0\x01\x12@\n" +
 	"\rSubmitVerdict\x12\x14.libresnitch.Verdict\x1a\x19.libresnitch.RuleResponse\x12A\n" +
@@ -1184,7 +1339,9 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\n" +
 	"ToggleRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12C\n" +
 	"\rGetStatistics\x12\x19.libresnitch.StatsRequest\x1a\x17.libresnitch.Statistics\x12Q\n" +
-	"\x0eGetConnections\x12\".libresnitch.GetConnectionsRequest\x1a\x1b.libresnitch.ConnectionListB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
+	"\x0eGetConnections\x12\".libresnitch.GetConnectionsRequest\x1a\x1b.libresnitch.ConnectionList\x12A\n" +
+	"\tSetPaused\x12\x19.libresnitch.PauseRequest\x1a\x19.libresnitch.RuleResponse\x129\n" +
+	"\tGetPaused\x12\x12.libresnitch.Empty\x1a\x18.libresnitch.PauseStatusB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
 
 var (
 	file_proto_daemon_proto_rawDescOnce sync.Once
@@ -1199,7 +1356,7 @@ func file_proto_daemon_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_daemon_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_proto_daemon_proto_goTypes = []any{
 	(Action)(0),                   // 0: libresnitch.Action
 	(Duration)(0),                 // 1: libresnitch.Duration
@@ -1216,44 +1373,52 @@ var file_proto_daemon_proto_goTypes = []any{
 	(*StatsRequest)(nil),          // 12: libresnitch.StatsRequest
 	(*Statistics)(nil),            // 13: libresnitch.Statistics
 	(*DaemonStatus)(nil),          // 14: libresnitch.DaemonStatus
-	(*ConnectionRecord)(nil),      // 15: libresnitch.ConnectionRecord
-	(*GetConnectionsRequest)(nil), // 16: libresnitch.GetConnectionsRequest
-	(*ConnectionList)(nil),        // 17: libresnitch.ConnectionList
+	(*Empty)(nil),                 // 15: libresnitch.Empty
+	(*PauseRequest)(nil),          // 16: libresnitch.PauseRequest
+	(*PauseStatus)(nil),           // 17: libresnitch.PauseStatus
+	(*ConnectionRecord)(nil),      // 18: libresnitch.ConnectionRecord
+	(*GetConnectionsRequest)(nil), // 19: libresnitch.GetConnectionsRequest
+	(*ConnectionList)(nil),        // 20: libresnitch.ConnectionList
 }
 var file_proto_daemon_proto_depIdxs = []int32{
 	4,  // 0: libresnitch.Event.connection:type_name -> libresnitch.Connection
 	13, // 1: libresnitch.Event.stats_update:type_name -> libresnitch.Statistics
 	14, // 2: libresnitch.Event.status:type_name -> libresnitch.DaemonStatus
-	5,  // 3: libresnitch.Connection.process:type_name -> libresnitch.ProcessInfo
-	0,  // 4: libresnitch.Verdict.action:type_name -> libresnitch.Action
-	1,  // 5: libresnitch.Verdict.duration:type_name -> libresnitch.Duration
-	0,  // 6: libresnitch.Rule.action:type_name -> libresnitch.Action
-	1,  // 7: libresnitch.Rule.duration:type_name -> libresnitch.Duration
-	7,  // 8: libresnitch.RuleList.rules:type_name -> libresnitch.Rule
-	4,  // 9: libresnitch.ConnectionRecord.connection:type_name -> libresnitch.Connection
-	0,  // 10: libresnitch.ConnectionRecord.verdict:type_name -> libresnitch.Action
-	15, // 11: libresnitch.ConnectionList.records:type_name -> libresnitch.ConnectionRecord
-	2,  // 12: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
-	6,  // 13: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
-	9,  // 14: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
-	7,  // 15: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
-	8,  // 16: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
-	8,  // 17: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
-	12, // 18: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
-	16, // 19: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
-	3,  // 20: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
-	11, // 21: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
-	10, // 22: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
-	11, // 23: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
-	11, // 24: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
-	11, // 25: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
-	13, // 26: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
-	17, // 27: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
-	20, // [20:28] is the sub-list for method output_type
-	12, // [12:20] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	18, // 3: libresnitch.Event.connection_decided:type_name -> libresnitch.ConnectionRecord
+	5,  // 4: libresnitch.Connection.process:type_name -> libresnitch.ProcessInfo
+	0,  // 5: libresnitch.Verdict.action:type_name -> libresnitch.Action
+	1,  // 6: libresnitch.Verdict.duration:type_name -> libresnitch.Duration
+	0,  // 7: libresnitch.Rule.action:type_name -> libresnitch.Action
+	1,  // 8: libresnitch.Rule.duration:type_name -> libresnitch.Duration
+	7,  // 9: libresnitch.RuleList.rules:type_name -> libresnitch.Rule
+	4,  // 10: libresnitch.ConnectionRecord.connection:type_name -> libresnitch.Connection
+	0,  // 11: libresnitch.ConnectionRecord.verdict:type_name -> libresnitch.Action
+	18, // 12: libresnitch.ConnectionList.records:type_name -> libresnitch.ConnectionRecord
+	2,  // 13: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
+	6,  // 14: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
+	9,  // 15: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
+	7,  // 16: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
+	8,  // 17: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
+	8,  // 18: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
+	12, // 19: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
+	19, // 20: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
+	16, // 21: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
+	15, // 22: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
+	3,  // 23: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
+	11, // 24: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
+	10, // 25: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
+	11, // 26: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
+	11, // 27: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
+	11, // 28: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
+	13, // 29: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
+	20, // 30: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
+	11, // 31: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
+	17, // 32: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
+	23, // [23:33] is the sub-list for method output_type
+	13, // [13:23] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_proto_daemon_proto_init() }
@@ -1265,6 +1430,7 @@ func file_proto_daemon_proto_init() {
 		(*Event_Connection)(nil),
 		(*Event_StatsUpdate)(nil),
 		(*Event_Status)(nil),
+		(*Event_ConnectionDecided)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1272,7 +1438,7 @@ func file_proto_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_daemon_proto_rawDesc), len(file_proto_daemon_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

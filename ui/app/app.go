@@ -107,7 +107,32 @@ func (a *App) subscribeEvents() {
 
 		switch e := evt.Event.(type) {
 		case *pb.Event_Connection:
-			runtime.EventsEmit(a.ctx, "connection:new", connToMap(e.Connection))
+			runtime.EventsEmit(a.ctx, "connection:prompt", connToMap(e.Connection))
+		case *pb.Event_ConnectionDecided:
+			rec := map[string]any{
+				"verdict":      e.ConnectionDecided.Verdict.String(),
+				"rule_name":    e.ConnectionDecided.RuleName,
+				"timestamp_ms": e.ConnectionDecided.TimestampMs,
+			}
+			if e.ConnectionDecided.Connection != nil {
+				c := e.ConnectionDecided.Connection
+				rec["id"] = c.Id
+				rec["protocol"] = c.Protocol
+				rec["src_ip"] = c.SrcIp
+				rec["src_port"] = c.SrcPort
+				rec["dst_ip"] = c.DstIp
+				rec["dst_port"] = c.DstPort
+				rec["dst_host"] = c.DstHost
+				if c.Process != nil {
+					rec["process"] = map[string]any{
+						"pid":     c.Process.Pid,
+						"comm":    c.Process.Comm,
+						"path":    c.Process.Path,
+						"cmdline": c.Process.Cmdline,
+					}
+				}
+			}
+			runtime.EventsEmit(a.ctx, "connection:new", rec)
 		case *pb.Event_StatsUpdate:
 			runtime.EventsEmit(a.ctx, "stats:update", map[string]any{
 				"total":   e.StatsUpdate.TotalConnections,
@@ -121,6 +146,7 @@ func (a *App) subscribeEvents() {
 				"running":     e.Status.Running,
 				"version":     e.Status.Version,
 				"interceptor": e.Status.Interceptor,
+				"paused":      e.Status.Paused,
 			})
 		}
 	}
@@ -150,6 +176,10 @@ func (a *App) GetDaemonStatus() map[string]any {
 	if err != nil {
 		return map[string]any{"connected": true, "error": err.Error()}
 	}
+	paused := false
+	if ps, err := a.client.GetPaused(context.Background(), &pb.Empty{}); err == nil {
+		paused = ps.Paused
+	}
 	return map[string]any{
 		"connected": true,
 		"total":     stats.TotalConnections,
@@ -157,7 +187,33 @@ func (a *App) GetDaemonStatus() map[string]any {
 		"denied":    stats.Denied,
 		"rules":     stats.ActiveRules,
 		"uptime":    stats.UptimeSeconds,
+		"paused":    paused,
 	}
+}
+
+func (a *App) SetPaused(paused bool) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.SetPaused(context.Background(), &pb.PauseRequest{Paused: paused})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
+func (a *App) GetPaused() bool {
+	if !a.IsConnected() {
+		return false
+	}
+	ps, err := a.client.GetPaused(context.Background(), &pb.Empty{})
+	if err != nil {
+		return false
+	}
+	return ps.Paused
 }
 
 func (a *App) GetRules() ([]map[string]any, error) {

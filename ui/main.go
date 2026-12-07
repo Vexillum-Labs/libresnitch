@@ -28,6 +28,7 @@ func main() {
 		MinWidth:          800,
 		MinHeight:         600,
 		HideWindowOnClose: true,
+		Menu:              application.BuildMenu(),
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
