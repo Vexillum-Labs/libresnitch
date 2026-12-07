@@ -85,6 +85,11 @@ func (e *Engine) SeedDefaults() {
 			Operator: "dest_port", Operand: "53", Priority: 100,
 		},
 		{
+			ID: "default-allow-dot", Name: "Allow DNS-over-TLS",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "853", Priority: 100,
+		},
+		{
 			ID: "default-allow-localhost", Name: "Allow localhost",
 			Enabled: true, Action: "allow", Duration: "always",
 			Operator: "dest_ip", Operand: "127.0.0.1", Priority: 100,

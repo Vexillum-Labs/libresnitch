@@ -23,13 +23,14 @@ import (
 )
 
 var (
-	version    = "0.1.0-dev"
-	configDir  = flag.String("config", "/etc/libresnitch", "configuration directory")
-	logLevel   = flag.String("log-level", "info", "log level (debug, info, warn, error)")
-	queueNum   = flag.Int("queue-num", 0, "netfilter queue number")
-	grpcAddr   = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
-	promptTime = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default-deny")
-	bpfObj     = flag.String("ebpf-obj", "/etc/libresnitch/opensnitch-procs.o", "path to compiled eBPF object")
+	version       = "0.1.0-dev"
+	configDir     = flag.String("config", "/etc/libresnitch", "configuration directory")
+	logLevel      = flag.String("log-level", "info", "log level (debug, info, warn, error)")
+	queueNum      = flag.Int("queue-num", 0, "netfilter queue number")
+	grpcAddr      = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
+	promptTime    = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default action")
+	defaultAction = flag.String("default-action", "deny", "action when no UI responds (allow or deny)")
+	bpfObj        = flag.String("ebpf-obj", "/etc/libresnitch/opensnitch-procs.o", "path to compiled eBPF object")
 )
 
 func main() {
@@ -78,7 +79,12 @@ func main() {
 
 	stats := statistics.New()
 
-	srv := server.New(ruleEngine, stats, version)
+	defVerdict := core.VerdictDeny
+	if *defaultAction == "allow" {
+		defVerdict = core.VerdictAllow
+	}
+
+	srv := server.New(ruleEngine, stats, version, defVerdict)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)

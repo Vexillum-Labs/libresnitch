@@ -27,11 +27,12 @@ type connectionRecord struct {
 type Server struct {
 	pb.UnimplementedDaemonUIServer
 
-	ruleEngine *rules.Engine
-	stats      *statistics.Stats
-	startTime  time.Time
-	grpcServer *grpc.Server
-	version    string
+	ruleEngine     *rules.Engine
+	stats          *statistics.Stats
+	startTime      time.Time
+	grpcServer     *grpc.Server
+	version        string
+	defaultVerdict core.Verdict
 
 	mu          sync.Mutex
 	subscribers map[uint64]chan *pb.Event
@@ -48,12 +49,13 @@ type Server struct {
 	paused   bool
 }
 
-func New(ruleEngine *rules.Engine, stats *statistics.Stats, version string) *Server {
+func New(ruleEngine *rules.Engine, stats *statistics.Stats, version string, defaultVerdict core.Verdict) *Server {
 	return &Server{
 		ruleEngine:      ruleEngine,
 		stats:           stats,
 		startTime:       time.Now(),
 		version:         version,
+		defaultVerdict:  defaultVerdict,
 		subscribers:     make(map[uint64]chan *pb.Event),
 		pendingVerdicts: make(map[uint64]chan core.Verdict),
 		pendingConns:    make(map[uint64]*core.Connection),
@@ -235,7 +237,7 @@ func (s *Server) RequestVerdict(conn *core.Connection, timeout time.Duration) co
 	case v := <-ch:
 		return v
 	case <-time.After(timeout):
-		return core.VerdictDeny
+		return s.defaultVerdict
 	}
 }
 

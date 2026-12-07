@@ -57,7 +57,7 @@ func (f *IPTables) enableFamily(ipt *iptables.IPTables) error {
 		return fmt.Errorf("add nfqueue rule: %w", err)
 	}
 
-	if err := ipt.AppendUnique(table, "OUTPUT", "-j", chainName); err != nil {
+	if err := ipt.Insert(table, "OUTPUT", 1, "-j", chainName); err != nil {
 		return fmt.Errorf("add jump rule: %w", err)
 	}
 
