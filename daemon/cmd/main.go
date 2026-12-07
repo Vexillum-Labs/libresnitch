@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/binary"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
@@ -21,13 +23,14 @@ import (
 )
 
 var (
-	version    = "0.1.0-dev"
-	configDir  = flag.String("config", "/etc/libresnitch", "configuration directory")
-	logLevel   = flag.String("log-level", "info", "log level (debug, info, warn, error)")
-	queueNum   = flag.Int("queue-num", 0, "netfilter queue number")
-	grpcAddr   = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
-	promptTime = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default-deny")
-	bpfObj     = flag.String("ebpf-obj", "/etc/libresnitch/opensnitch-procs.o", "path to compiled eBPF object")
+	version       = "0.1.0-dev"
+	configDir     = flag.String("config", "/etc/libresnitch", "configuration directory")
+	logLevel      = flag.String("log-level", "info", "log level (debug, info, warn, error)")
+	queueNum      = flag.Int("queue-num", 0, "netfilter queue number")
+	grpcAddr      = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
+	promptTime    = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default action")
+	defaultAction = flag.String("default-action", "deny", "action when no UI responds (allow or deny)")
+	bpfObj        = flag.String("ebpf-obj", "/etc/libresnitch/opensnitch-procs.o", "path to compiled eBPF object")
 )
 
 func main() {
@@ -51,9 +54,11 @@ func main() {
 	if err := ruleEngine.LoadDir(cfg.RulesDir); err != nil {
 		log.Warn("load rules: %v", err)
 	}
+	ruleEngine.SeedDefaults()
 	log.Info("loaded %d rules", len(ruleEngine.All()))
 
 	dnsTracker := dns.NewTracker()
+	defer dnsTracker.Stop()
 	dnsSniffer := dns.NewSniffer(dnsTracker, log)
 	if err := dnsSniffer.Start(); err != nil {
 		log.Warn("DNS sniffer failed (hostname resolution will be limited): %v", err)
@@ -74,7 +79,12 @@ func main() {
 
 	stats := statistics.New()
 
-	srv := server.New(ruleEngine, stats, version)
+	defVerdict := core.VerdictDeny
+	if *defaultAction == "allow" {
+		defVerdict = core.VerdictAllow
+	}
+
+	srv := server.New(ruleEngine, stats, version, defVerdict)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)
@@ -134,11 +144,18 @@ func processConnections(
 	promptTimeout time.Duration,
 ) {
 	for conn := range interceptor.Connections() {
+		if srv.IsPaused() {
+			interceptor.SetVerdict(conn.PacketID, core.VerdictAllow)
+			continue
+		}
+
 		var pid int32
 
 		// Try eBPF first (fast path), fall back to /proc scanning
 		if ebpf != nil {
-			if p, ok := ebpf.LookupPID(conn.ID); ok {
+			srcIP := ipToUint32LE(conn.SrcIP)
+			dstIP := ipToUint32LE(conn.DstIP)
+			if p, ok := ebpf.LookupByConn(srcIP, dstIP, conn.SrcPort, conn.DstPort); ok {
 				pid = int32(p)
 			}
 		}
@@ -199,9 +216,18 @@ func processConnections(
 		}
 
 		srv.RecordConnection(conn, verdict, ruleName)
+		srv.BroadcastDecided(conn, verdict, ruleName)
 
 		if err := interceptor.SetVerdict(conn.PacketID, verdict); err != nil {
 			log.Error("set verdict: %v", err)
 		}
 	}
+}
+
+func ipToUint32LE(ip net.IP) uint32 {
+	ip4 := ip.To4()
+	if ip4 == nil {
+		return 0
+	}
+	return binary.LittleEndian.Uint32(ip4)
 }

@@ -21,11 +21,37 @@ declare global {
           RemoveRule(id: string): Promise<void>;
           ToggleRule(id: string): Promise<void>;
           IsConnected(): Promise<boolean>;
+          SetPaused(paused: boolean): Promise<void>;
+          GetPaused(): Promise<boolean>;
+          Quit(): Promise<void>;
+          GetStatusText(): Promise<string>;
+          LoadSettings(): Promise<Record<string, unknown>>;
+          SaveSettings(
+            daemonAddr: string,
+            defaultAction: string,
+            promptTimeout: number
+          ): Promise<void>;
+          GeoLookup(ip: string): Promise<Record<string, unknown> | null>;
+          GeoLookupBatch(
+            ips: string[]
+          ): Promise<Record<string, Record<string, unknown>>>;
+          GeoLookupHome(): Promise<Record<string, unknown>>;
         };
       };
+    };
+    runtime: {
+      EventsOn(event: string, callback: (...args: any[]) => void): void;
+      EventsOff(event: string): void;
+      WindowHide(): void;
+      WindowShow(): void;
     };
   }
 }
 
-export const backend =
-  typeof window !== "undefined" ? window.go?.app?.App : undefined;
+export function getBackend() {
+  return typeof window !== "undefined" ? window.go?.app?.App : undefined;
+}
+
+export function getRuntime() {
+  return typeof window !== "undefined" ? window.runtime : undefined;
+}

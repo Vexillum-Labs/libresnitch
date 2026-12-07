@@ -12,7 +12,7 @@ import (
 )
 
 func TestRecordAndGetConnections(t *testing.T) {
-	s := New(rules.NewEngine(), statistics.New(), "test")
+	s := New(rules.NewEngine(), statistics.New(), "test", core.VerdictDeny)
 
 	for i := 0; i < 5; i++ {
 		conn := &core.Connection{
@@ -43,7 +43,7 @@ func TestRecordAndGetConnections(t *testing.T) {
 }
 
 func TestHistoryLimit(t *testing.T) {
-	s := New(rules.NewEngine(), statistics.New(), "test")
+	s := New(rules.NewEngine(), statistics.New(), "test", core.VerdictDeny)
 
 	for i := 0; i < maxHistory+50; i++ {
 		s.RecordConnection(&core.Connection{
@@ -62,7 +62,7 @@ func TestHistoryLimit(t *testing.T) {
 }
 
 func TestGetConnectionsZeroLimit(t *testing.T) {
-	s := New(rules.NewEngine(), statistics.New(), "test")
+	s := New(rules.NewEngine(), statistics.New(), "test", core.VerdictDeny)
 
 	s.RecordConnection(&core.Connection{
 		ID:    1,

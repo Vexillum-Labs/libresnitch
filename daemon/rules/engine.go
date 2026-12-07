@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 
@@ -28,6 +29,7 @@ type Rule struct {
 	Duration string `json:"duration"`
 	Operator string `json:"operator"`
 	Operand  string `json:"operand"`
+	Priority int    `json:"priority"`
 }
 
 type Engine struct {
@@ -72,14 +74,55 @@ func (e *Engine) LoadDir(dir string) error {
 	return nil
 }
 
+func (e *Engine) SeedDefaults() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	defaults := []*Rule{
+		{
+			ID: "default-allow-dns", Name: "Allow DNS",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "53", Priority: 100,
+		},
+		{
+			ID: "default-allow-dot", Name: "Allow DNS-over-TLS",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "853", Priority: 100,
+		},
+		{
+			ID: "default-allow-localhost", Name: "Allow localhost",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_ip", Operand: "127.0.0.1", Priority: 100,
+		},
+		{
+			ID: "default-allow-localhost6", Name: "Allow localhost IPv6",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_ip", Operand: "::1", Priority: 100,
+		},
+	}
+	for _, r := range defaults {
+		if _, exists := e.rules[r.ID]; !exists {
+			e.rules[r.ID] = r
+			e.saveRule(r)
+		}
+	}
+}
+
 func (e *Engine) Match(conn *core.Connection) *Rule {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
+	sorted := make([]*Rule, 0, len(e.rules))
 	for _, r := range e.rules {
-		if !r.Enabled {
-			continue
+		if r.Enabled {
+			sorted = append(sorted, r)
 		}
+	}
+	sort.Slice(sorted, func(i, j int) bool {
+		return sorted[i].Priority > sorted[j].Priority
+	})
+
+	for _, r := range sorted {
 		if matchRule(r, conn) {
 			return r
 		}

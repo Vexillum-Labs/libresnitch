@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { getRuntime } from "../lib/wails";
+
   let connected = $state(false);
+  let paused = $state(false);
   let stats = $state({ total: 0, allowed: 0, denied: 0 });
 
-  if (typeof window !== "undefined" && (window as any).runtime) {
-    const rt = (window as any).runtime;
-
+  const rt = getRuntime();
+  if (rt) {
     rt.EventsOn("daemon:status", (s: any) => {
       connected = s.connected;
     });
@@ -12,14 +14,26 @@
     rt.EventsOn("stats:update", (s: any) => {
       stats = { total: s.total, allowed: s.allowed, denied: s.denied };
     });
+
+    rt.EventsOn("daemon:info", (info: any) => {
+      if (info.paused !== undefined) {
+        paused = info.paused;
+      }
+    });
   }
 </script>
 
 <div class="status-bar">
   <div class="left">
-    <span class="dot" class:online={connected}></span>
+    <span class="dot" class:online={connected && !paused} class:paused={connected && paused}></span>
     <span class="text">
-      {connected ? "Daemon connected" : "Daemon disconnected"}
+      {#if !connected}
+        Daemon disconnected
+      {:else if paused}
+        Paused — all traffic allowed
+      {:else}
+        Daemon connected
+      {/if}
     </span>
   </div>
   <div class="right">
@@ -61,6 +75,10 @@
 
   .dot.online {
     background: #3fb950;
+  }
+
+  .dot.paused {
+    background: #d29922;
   }
 
   .right {

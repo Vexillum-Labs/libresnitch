@@ -13,6 +13,8 @@ service DaemonUI {
   rpc ToggleRule(RuleID) returns (RuleResponse);
   rpc GetStatistics(StatsRequest) returns (Statistics);
   rpc GetConnections(GetConnectionsRequest) returns (ConnectionList);
+  rpc SetPaused(PauseRequest) returns (RuleResponse);
+  rpc GetPaused(Empty) returns (PauseStatus);
 }
 
 message SubscribeRequest {}
@@ -22,6 +24,7 @@ message Event {
     Connection connection = 1;
     Statistics stats_update = 2;
     DaemonStatus status = 3;
+    ConnectionRecord connection_decided = 4;
   }
 }
 
@@ -70,6 +73,7 @@ message Rule {
   Duration duration = 5;
   string operator_type = 6;
   string operand = 7;
+  int32 priority = 8;
 }
 
 message RuleID {
@@ -101,6 +105,17 @@ message DaemonStatus {
   bool running = 1;
   string version = 2;
   string interceptor = 3;
+  bool paused = 4;
+}
+
+message Empty {}
+
+message PauseRequest {
+  bool paused = 1;
+}
+
+message PauseStatus {
+  bool paused = 1;
 }
 
 message ConnectionRecord {

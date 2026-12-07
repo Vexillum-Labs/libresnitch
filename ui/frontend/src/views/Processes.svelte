@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getBackend, getRuntime } from "../lib/wails";
+
   type Process = {
     comm: string;
     path: string;
@@ -9,23 +11,53 @@
   let processes: Map<string, Process> = $state(new Map());
   let expanded: string | null = $state(null);
 
-  if (typeof window !== "undefined" && (window as any).runtime) {
-    (window as any).runtime.EventsOn("connection:new", (conn: any) => {
-      const key = conn.process?.path ?? conn.process?.comm ?? "unknown";
-      const existing = processes.get(key);
-      if (existing) {
-        existing.connections = [conn, ...existing.connections.slice(0, 99)];
-        processes = new Map(processes);
-      } else {
-        processes.set(key, {
-          comm: conn.process?.comm ?? "unknown",
-          path: conn.process?.path ?? "—",
-          pid: conn.process?.pid ?? 0,
-          connections: [conn],
-        });
+  function addConnection(conn: any) {
+    const key = conn.process?.path ?? conn.process?.comm ?? "unknown";
+    const existing = processes.get(key);
+    if (existing) {
+      existing.connections = [conn, ...existing.connections.slice(0, 99)];
+    } else {
+      processes.set(key, {
+        comm: conn.process?.comm ?? "unknown",
+        path: conn.process?.path ?? "—",
+        pid: conn.process?.pid ?? 0,
+        connections: [conn],
+      });
+    }
+  }
+
+  async function loadHistory() {
+    const api = getBackend();
+    if (!api) return;
+    try {
+      const records = await api.GetConnections(500);
+      if (records && records.length > 0) {
+        for (const rec of records) {
+          const conn = rec.connection ?? rec;
+          if (rec.verdict) conn.verdict = rec.verdict;
+          addConnection(conn);
+        }
         processes = new Map(processes);
       }
-    });
+    } catch {
+      // daemon not connected
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    loadHistory();
+
+    const rt = getRuntime();
+    if (rt) {
+      rt.EventsOn("connection:new", (conn: any) => {
+        addConnection(conn);
+        processes = new Map(processes);
+      });
+
+      rt.EventsOn("daemon:status", (s: any) => {
+        if (s.connected) loadHistory();
+      });
+    }
   }
 
   function toggle(key: string) {

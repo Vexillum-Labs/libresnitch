@@ -27,11 +27,12 @@ type connectionRecord struct {
 type Server struct {
 	pb.UnimplementedDaemonUIServer
 
-	ruleEngine *rules.Engine
-	stats      *statistics.Stats
-	startTime  time.Time
-	grpcServer *grpc.Server
-	version    string
+	ruleEngine     *rules.Engine
+	stats          *statistics.Stats
+	startTime      time.Time
+	grpcServer     *grpc.Server
+	version        string
+	defaultVerdict core.Verdict
 
 	mu          sync.Mutex
 	subscribers map[uint64]chan *pb.Event
@@ -43,14 +44,18 @@ type Server struct {
 
 	historyMu sync.RWMutex
 	history   []connectionRecord
+
+	pausedMu sync.RWMutex
+	paused   bool
 }
 
-func New(ruleEngine *rules.Engine, stats *statistics.Stats, version string) *Server {
+func New(ruleEngine *rules.Engine, stats *statistics.Stats, version string, defaultVerdict core.Verdict) *Server {
 	return &Server{
 		ruleEngine:      ruleEngine,
 		stats:           stats,
 		startTime:       time.Now(),
 		version:         version,
+		defaultVerdict:  defaultVerdict,
 		subscribers:     make(map[uint64]chan *pb.Event),
 		pendingVerdicts: make(map[uint64]chan core.Verdict),
 		pendingConns:    make(map[uint64]*core.Connection),
@@ -77,6 +82,52 @@ func (s *Server) Stop() {
 	}
 }
 
+func (s *Server) IsPaused() bool {
+	s.pausedMu.RLock()
+	defer s.pausedMu.RUnlock()
+	return s.paused
+}
+
+func (s *Server) SetPaused(_ context.Context, req *pb.PauseRequest) (*pb.RuleResponse, error) {
+	s.pausedMu.Lock()
+	s.paused = req.Paused
+	s.pausedMu.Unlock()
+
+	s.broadcastPauseState(req.Paused)
+
+	action := "resumed"
+	if req.Paused {
+		action = "paused"
+	}
+	return &pb.RuleResponse{Ok: true, Message: action}, nil
+}
+
+func (s *Server) GetPaused(_ context.Context, _ *pb.Empty) (*pb.PauseStatus, error) {
+	return &pb.PauseStatus{Paused: s.IsPaused()}, nil
+}
+
+func (s *Server) broadcastPauseState(paused bool) {
+	evt := &pb.Event{
+		Event: &pb.Event_Status{
+			Status: &pb.DaemonStatus{
+				Running:     true,
+				Version:     s.version,
+				Interceptor: "nfqueue",
+				Paused:      paused,
+			},
+		},
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, ch := range s.subscribers {
+		select {
+		case ch <- evt:
+		default:
+		}
+	}
+}
+
 func (s *Server) Subscribe(_ *pb.SubscribeRequest, stream grpc.ServerStreamingServer[pb.Event]) error {
 	statusEvt := &pb.Event{
 		Event: &pb.Event_Status{
@@ -84,6 +135,7 @@ func (s *Server) Subscribe(_ *pb.SubscribeRequest, stream grpc.ServerStreamingSe
 				Running:     true,
 				Version:     s.version,
 				Interceptor: "nfqueue",
+				Paused:      s.IsPaused(),
 			},
 		},
 	}
@@ -138,6 +190,33 @@ func (s *Server) BroadcastConnection(conn *core.Connection) {
 	}
 }
 
+func (s *Server) BroadcastDecided(conn *core.Connection, verdict core.Verdict, ruleName string) {
+	action := pb.Action_ACTION_DENY
+	if verdict == core.VerdictAllow {
+		action = pb.Action_ACTION_ALLOW
+	}
+	evt := &pb.Event{
+		Event: &pb.Event_ConnectionDecided{
+			ConnectionDecided: &pb.ConnectionRecord{
+				Connection:  coreConnToProto(conn),
+				Verdict:     action,
+				RuleName:    ruleName,
+				TimestampMs: time.Now().UnixMilli(),
+			},
+		},
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, ch := range s.subscribers {
+		select {
+		case ch <- evt:
+		default:
+		}
+	}
+}
+
 func (s *Server) RequestVerdict(conn *core.Connection, timeout time.Duration) core.Verdict {
 	s.BroadcastConnection(conn)
 
@@ -158,7 +237,7 @@ func (s *Server) RequestVerdict(conn *core.Connection, timeout time.Duration) co
 	case v := <-ch:
 		return v
 	case <-time.After(timeout):
-		return core.VerdictDeny
+		return s.defaultVerdict
 	}
 }
 
@@ -393,6 +472,7 @@ func ruleToProto(r *rules.Rule) *pb.Rule {
 		Action:       action,
 		OperatorType: r.Operator,
 		Operand:      r.Operand,
+		Priority:     int32(r.Priority),
 	}
 }
 
@@ -408,5 +488,6 @@ func protoToRule(r *pb.Rule) *rules.Rule {
 		Action:   action,
 		Operator: r.OperatorType,
 		Operand:  r.Operand,
+		Priority: int(r.Priority),
 	}
 }
