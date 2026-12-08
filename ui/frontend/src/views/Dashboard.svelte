@@ -31,6 +31,9 @@
 
   // all connections for map + aggregation
   let allConnections: any[] = $state([]);
+  let recentActivity: any[] = $state([]);
+  let uniqueApps = $state(0);
+  let uniqueDests = $state(0);
   let appCounts: Map<string, number> = new Map();
   let destCounts: Map<string, number> = new Map();
   let portCounts: Map<string, number> = new Map();
@@ -81,16 +84,19 @@
 
   function trackConnection(conn: any) {
     allConnections = [...allConnections, conn];
+    recentActivity = [conn, ...recentActivity.slice(0, 7)];
 
     // top apps
     const proc = conn.process?.comm || conn.process?.path || "unknown";
     appCounts.set(proc, (appCounts.get(proc) || 0) + 1);
     topApps = [...appCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+    uniqueApps = appCounts.size;
 
     // top destinations
     const dest = conn.dst_host || conn.dst_ip || "unknown";
     destCounts.set(dest, (destCounts.get(dest) || 0) + 1);
     topDests = [...destCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+    uniqueDests = destCounts.size;
 
     // top ports
     const port = String(conn.dst_port || "?");
@@ -247,28 +253,76 @@
   </div>
 
   <div class="map-charts-row">
-    <div class="map-section">
-      <WorldMap connections={allConnections} fullscreen={false} ontogglefullscreen={() => mapFullscreen = true} />
+    <div class="panel map-panel">
+      <span class="panel-title">Network Map</span>
+      <div class="map-section">
+        <WorldMap connections={allConnections} fullscreen={false} ontogglefullscreen={() => mapFullscreen = true} />
+      </div>
     </div>
     <div class="side-charts">
-      <div class="timeline-wrap">
+      <div class="panel timeline-wrap">
         <TimelineChart allowed={timelineAllowed} blocked={timelineBlocked} labels={timelineLabels} />
       </div>
-      <div class="donut-wrap">
+      <div class="panel donut-wrap">
         <DonutChart allowed={stats.allowed} blocked={stats.denied} />
       </div>
     </div>
   </div>
 
   <div class="bars-row">
-    <div class="bar-wrap">
+    <div class="panel">
       <BarChart title="Top Applications" items={topApps} />
     </div>
-    <div class="bar-wrap">
+    <div class="panel">
       <BarChart title="Top Destinations" items={topDests} />
     </div>
-    <div class="bar-wrap">
+    <div class="panel">
       <BarChart title="Top Ports" items={topPorts} />
+    </div>
+  </div>
+
+  <div class="bottom-row">
+    <div class="panel activity-panel">
+      <span class="panel-title">Recent Activity</span>
+      {#if recentActivity.length === 0}
+        <div class="empty-hint">Waiting for connections...</div>
+      {:else}
+        <div class="activity-list">
+          {#each recentActivity as conn}
+            {@const isBlocked = conn.verdict?.includes("DENY") || conn.verdict?.includes("deny")}
+            <div class="activity-item">
+              <span class="activity-dot" class:allowed={!isBlocked} class:denied={isBlocked}></span>
+              <span class="activity-process">{conn.process?.comm ?? "?"}</span>
+              <span class="activity-arrow">→</span>
+              <span class="activity-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
+              {#if conn.timestamp_ms}
+                <span class="activity-time">{new Date(conn.timestamp_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+    <div class="panel summary-panel">
+      <span class="panel-title">Summary</span>
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span class="summary-value" style:color="#89b4fa">{uniqueApps}</span>
+          <span class="summary-label">Unique Apps</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-value" style:color="#cba6f7">{uniqueDests}</span>
+          <span class="summary-label">Unique Destinations</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-value" style:color="#a6e3a1">{stats.rules}</span>
+          <span class="summary-label">Active Rules</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-value" style:color="#f9e2af">{stats.total > 0 ? Math.round((stats.denied / stats.total) * 100) : 0}%</span>
+          <span class="summary-label">Block Rate</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -337,6 +391,21 @@
     gap: 8px;
   }
 
+  .panel {
+    background: #1e1e2e;
+    border: 1px solid #313244;
+    border-radius: 8px;
+    padding: 10px;
+  }
+
+  .panel-title {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #cdd6f4;
+    margin-bottom: 8px;
+  }
+
   .map-fullscreen {
     position: fixed;
     inset: 0;
@@ -351,11 +420,14 @@
     min-height: 420px;
   }
 
+  .map-panel {
+    padding: 10px 10px 0;
+  }
+
   .map-section {
-    border-radius: 8px;
+    border-radius: 6px;
     overflow: hidden;
-    border: 1px solid #313244;
-    min-height: 420px;
+    min-height: 390px;
   }
 
   .side-charts {
@@ -366,18 +438,10 @@
 
   .timeline-wrap {
     flex: 1;
-    background: #1e1e2e;
-    border: 1px solid #313244;
-    border-radius: 8px;
-    padding: 8px;
     min-height: 0;
   }
 
   .donut-wrap {
-    background: #1e1e2e;
-    border: 1px solid #313244;
-    border-radius: 8px;
-    padding: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -389,11 +453,100 @@
     gap: 10px;
   }
 
-  .bar-wrap {
-    background: #1e1e2e;
-    border: 1px solid #313244;
-    border-radius: 8px;
-    padding: 10px;
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 10px;
+  }
+
+  .activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .activity-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 0.78rem;
+  }
+
+  .activity-item:hover {
+    background: #313244;
+  }
+
+  .activity-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .activity-dot.allowed { background: #a6e3a1; }
+  .activity-dot.denied { background: #f38ba8; }
+
+  .activity-process {
+    color: #89b4fa;
+    font-weight: 600;
+    min-width: 70px;
+  }
+
+  .activity-arrow {
+    color: #45475a;
+    font-size: 0.7rem;
+  }
+
+  .activity-dest {
+    flex: 1;
+    color: #a6adc8;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.72rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .activity-time {
+    color: #585b70;
+    font-size: 0.65rem;
+    flex-shrink: 0;
+  }
+
+  .empty-hint {
+    color: #585b70;
+    font-size: 0.8rem;
+    padding: 1rem 0;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .summary-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 8px;
+    background: #181825;
+    border-radius: 6px;
+  }
+
+  .summary-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .summary-label {
+    font-size: 0.65rem;
+    color: #585b70;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-top: 2px;
   }
 
   @media (max-width: 900px) {
@@ -401,5 +554,6 @@
     .map-charts-row { grid-template-columns: 1fr; }
     .map-section { min-height: 280px; }
     .bars-row { grid-template-columns: 1fr; }
+    .bottom-row { grid-template-columns: 1fr; }
   }
 </style>

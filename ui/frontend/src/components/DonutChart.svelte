@@ -59,7 +59,7 @@
     font-weight: 700;
     color: #cdd6f4;
     margin-bottom: 4px;
-    align-self: flex-start;
+    align-self: center;
   }
 
   .donut {
