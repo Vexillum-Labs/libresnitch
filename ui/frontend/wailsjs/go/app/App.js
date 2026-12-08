@@ -22,6 +22,10 @@ export function GeoLookupHome() {
   return window['go']['app']['App']['GeoLookupHome']();
 }
 
+export function GeoLookupHosts(arg1) {
+  return window['go']['app']['App']['GeoLookupHosts'](arg1);
+}
+
 export function GetConnections(arg1) {
   return window['go']['app']['App']['GetConnections'](arg1);
 }

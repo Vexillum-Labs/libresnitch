@@ -136,14 +136,14 @@
   }
 
   .logo-icon {
-    width: 52px;
-    height: 52px;
+    width: 64px;
+    height: 64px;
     flex-shrink: 0;
   }
 
   .logo h1 {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.35rem;
     color: #58a6ff;
     line-height: 1.2;
     font-weight: 700;

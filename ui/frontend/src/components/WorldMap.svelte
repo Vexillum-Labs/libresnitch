@@ -27,9 +27,10 @@
   let particlePhase = 0;
   let hoveredMarker: { x: number; y: number; conns: any[] } | null = $state(null);
 
-  // persistent geo cache: IP -> result
+  // persistent geo cache: IP or host -> result
   let geoCache: Map<string, { lat: number; lon: number; city: string; country: string }> = new Map();
   let pendingIPs = new Set<string>();
+  let pendingHosts = new Set<string>();
   let batchTimer: number | null = null;
   let processedConnIds = new Set<string>();
 
@@ -77,23 +78,44 @@
     animFrame = requestAnimationFrame(tick);
   }
 
+  function isPrivateIP(ip: string): boolean {
+    if (!ip) return true;
+    return ip.startsWith("127.") || ip.startsWith("10.") ||
+      ip.startsWith("192.168.") || ip.startsWith("0.") ||
+      ip.startsWith("169.254.") || ip === "::1" ||
+      ip.startsWith("172.") && (() => {
+        const second = parseInt(ip.split(".")[1]);
+        return second >= 16 && second <= 31;
+      })() || ip.startsWith("fd") || ip.startsWith("fe80");
+  }
+
   $effect(() => {
     if (!loaded) return;
     let needsLookup = false;
     for (const conn of connections) {
       const ip = conn.dst_ip;
-      if (!ip) continue;
-      const connKey = `${conn.id || ""}:${ip}:${conn.timestamp_ms || ""}`;
+      const host = conn.dst_host;
+      const connKey = `${conn.id || ""}:${ip || host}:${conn.timestamp_ms || ""}`;
       if (processedConnIds.has(connKey)) continue;
 
-      // check if we already have geo for this IP
-      const geo = geoCache.get(ip);
+      // try cache by IP first, then by hostname
+      const geoByIP = ip ? geoCache.get(ip) : null;
+      const geoByHost = host ? geoCache.get(host) : null;
+      const geo = geoByIP || geoByHost;
+
       if (geo) {
         addMarker(conn, geo);
         processedConnIds.add(connKey);
-      } else if (!pendingIPs.has(ip)) {
-        pendingIPs.add(ip);
-        needsLookup = true;
+      } else if (ip && !isPrivateIP(ip)) {
+        if (!pendingIPs.has(ip)) {
+          pendingIPs.add(ip);
+          needsLookup = true;
+        }
+      } else if (host) {
+        if (!pendingHosts.has(host)) {
+          pendingHosts.add(host);
+          needsLookup = true;
+        }
       }
     }
     if (needsLookup && !batchTimer) {
@@ -103,6 +125,8 @@
   });
 
   function addMarker(conn: any, geo: { lat: number; lon: number; city: string; country: string }) {
+    conn._country = geo.country;
+
     const key = `${geo.lat.toFixed(2)},${geo.lon.toFixed(2)}`;
     const isBlocked = conn.verdict?.toLowerCase().includes("deny") ||
                       conn.verdict?.toLowerCase().includes("drop");
@@ -131,45 +155,67 @@
 
   async function flushBatch() {
     batchTimer = null;
-    const batch = [...pendingIPs].slice(0, 100);
-    if (batch.length === 0) return;
-    for (const ip of batch) pendingIPs.delete(ip);
-
     const api = getBackend();
     if (!api) return;
-    try {
-      const results = await api.GeoLookupBatch(batch);
-      if (!results) return;
 
-      // store in cache
-      for (const [ip, geo] of Object.entries(results)) {
-        if (geo) {
-          geoCache.set(ip, {
-            lat: geo.lat as number,
-            lon: geo.lon as number,
-            city: (geo.city as string) || "",
-            country: (geo.country as string) || "",
-          });
+    // lookup IPs
+    const ipBatch = [...pendingIPs].slice(0, 100);
+    for (const ip of ipBatch) pendingIPs.delete(ip);
+    if (ipBatch.length > 0) {
+      try {
+        const results = await api.GeoLookupBatch(ipBatch);
+        if (results) {
+          for (const [ip, geo] of Object.entries(results)) {
+            if (geo) {
+              geoCache.set(ip, {
+                lat: geo.lat as number,
+                lon: geo.lon as number,
+                city: (geo.city as string) || "",
+                country: (geo.country as string) || "",
+              });
+            }
+          }
         }
-      }
+      } catch {}
+    }
 
-      // process connections that were waiting for these IPs
-      for (const conn of connections) {
-        const ip = conn.dst_ip;
-        if (!ip) continue;
-        const connKey = `${conn.id || ""}:${ip}:${conn.timestamp_ms || ""}`;
-        if (processedConnIds.has(connKey)) continue;
-        const geo = geoCache.get(ip);
-        if (geo) {
-          addMarker(conn, geo);
-          processedConnIds.add(connKey);
+    // lookup hostnames (for connections with private IPs)
+    const hostBatch = [...pendingHosts].slice(0, 100);
+    for (const h of hostBatch) pendingHosts.delete(h);
+    if (hostBatch.length > 0) {
+      try {
+        const results = await api.GeoLookupHosts(hostBatch);
+        if (results) {
+          for (const [host, geo] of Object.entries(results)) {
+            if (geo) {
+              geoCache.set(host, {
+                lat: geo.lat as number,
+                lon: geo.lon as number,
+                city: (geo.city as string) || "",
+                country: (geo.country as string) || "",
+              });
+            }
+          }
         }
-      }
-      markers = new Map(markers);
-      draw();
-    } catch {}
+      } catch {}
+    }
 
-    if (pendingIPs.size > 0) {
+    // process connections with newly cached results
+    for (const conn of connections) {
+      const ip = conn.dst_ip;
+      const host = conn.dst_host;
+      const connKey = `${conn.id || ""}:${ip || host}:${conn.timestamp_ms || ""}`;
+      if (processedConnIds.has(connKey)) continue;
+      const geo = (ip ? geoCache.get(ip) : null) || (host ? geoCache.get(host) : null);
+      if (geo) {
+        addMarker(conn, geo);
+        processedConnIds.add(connKey);
+      }
+    }
+    markers = new Map(markers);
+    draw();
+
+    if (pendingIPs.size > 0 || pendingHosts.size > 0) {
       batchTimer = window.setTimeout(flushBatch, 200);
     }
   }

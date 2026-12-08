@@ -95,7 +95,7 @@
 
   function trackConnection(conn: any) {
     allConnections = [...allConnections, conn];
-    recentActivity = [conn, ...recentActivity.slice(0, 7)];
+    recentActivity = [conn, ...recentActivity.slice(0, 99)];
 
     // top apps
     const proc = conn.process?.comm || conn.process?.path || "unknown";
@@ -129,21 +129,22 @@
     protocolCounts.set(proto, (protocolCounts.get(proto) || 0) + 1);
     topProtocols = [...protocolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
 
-    // country tracking (from dst_host TLD heuristic or geo data)
-    if (conn.country) {
-      countryCounts.set(conn.country, (countryCounts.get(conn.country) || 0) + 1);
+    // country tracking (set by WorldMap geo lookups via _country)
+    const country = conn._country || conn.country;
+    if (country) {
+      countryCounts.set(country, (countryCounts.get(country) || 0) + 1);
       topCountries = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
     }
 
     // DNS queries (port 53 or 853)
     const dstPort = Number(conn.dst_port);
     if (dstPort === 53 || dstPort === 853) {
-      dnsQueries = [{ host: dest, process: proc, port: dstPort, time: conn.timestamp_ms }, ...dnsQueries.slice(0, 7)];
+      dnsQueries = [{ host: dest, process: proc, port: dstPort, time: conn.timestamp_ms }, ...dnsQueries.slice(0, 99)];
     }
 
     // blocked attempts log
     if (isBlocked) {
-      blockedAttempts = [conn, ...blockedAttempts.slice(0, 7)];
+      blockedAttempts = [conn, ...blockedAttempts.slice(0, 99)];
     }
 
     // connection rate (per 10-second buckets, last 5 minutes)
@@ -192,6 +193,7 @@
           uptime: (s.uptime as number) ?? 0,
         };
         paused = (s.paused as boolean) ?? false;
+        syncUptime(stats.uptime);
         updateSparklines();
       } else {
         connected = false;
@@ -212,10 +214,26 @@
     } catch {}
   }
 
+  function rebuildCountries() {
+    countryCounts.clear();
+    for (const conn of allConnections) {
+      const country = conn._country || conn.country;
+      if (country) {
+        countryCounts.set(country, (countryCounts.get(country) || 0) + 1);
+      }
+    }
+    topCountries = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+  }
+
   if (typeof window !== "undefined") {
     fetchStats();
     loadHistory();
     setInterval(fetchStats, 2000);
+    setInterval(rebuildCountries, 5000);
+    setInterval(() => {
+      const elapsed = Math.floor((Date.now() - lastUptimeSync) / 1000);
+      localUptime = lastUptimeValue + elapsed;
+    }, 1000);
     rebuildTimeline();
 
     const rt = getRuntime();
@@ -237,6 +255,7 @@
           rules: s.rules ?? 0,
           uptime: s.uptime ?? 0,
         };
+        syncUptime(stats.uptime);
         updateSparklines();
       });
 
@@ -247,6 +266,17 @@
   }
 
   let mapFullscreen = $state(false);
+  let expandedPanel: string | null = $state(null);
+
+  // smooth uptime: tick locally every second between daemon polls
+  let localUptime = $state(0);
+  let lastUptimeSync = 0;
+  let lastUptimeValue = 0;
+  function syncUptime(serverUptime: number) {
+    lastUptimeValue = serverUptime;
+    lastUptimeSync = Date.now();
+    localUptime = serverUptime;
+  }
 
   async function togglePause() {
     const api = getBackend();
@@ -267,7 +297,56 @@
   }
 </script>
 
-{#if mapFullscreen}
+{#if expandedPanel}
+  <div class="panel-fullscreen">
+    <div class="panel-fullscreen-inner">
+      <div class="panel-fullscreen-header">
+        <span class="panel-title">{expandedPanel === "activity" ? "Recent Activity" : expandedPanel === "blocked" ? "Blocked Attempts" : "DNS Queries"} ({expandedPanel === "activity" ? recentActivity.length : expandedPanel === "blocked" ? blockedAttempts.length : dnsQueries.length})</span>
+        <button class="close-btn" onclick={() => expandedPanel = null}>&times;</button>
+      </div>
+      <div class="panel-fullscreen-body">
+        {#if expandedPanel === "activity"}
+          {#each recentActivity as conn}
+            {@const isBlocked = conn.verdict?.includes("DENY") || conn.verdict?.includes("deny")}
+            <div class="activity-item">
+              <span class="activity-dot" class:allowed={!isBlocked} class:denied={isBlocked}></span>
+              <span class="activity-process">{conn.process?.comm ?? "?"}</span>
+              <span class="activity-arrow">&rarr;</span>
+              <span class="activity-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
+              {#if conn.timestamp_ms}
+                <span class="activity-time">{new Date(conn.timestamp_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
+              {/if}
+            </div>
+          {/each}
+        {:else if expandedPanel === "blocked"}
+          {#each blockedAttempts as conn}
+            <div class="activity-item">
+              <span class="activity-dot denied"></span>
+              <span class="activity-process">{conn.process?.comm ?? "?"}</span>
+              <span class="activity-arrow">&rarr;</span>
+              <span class="activity-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
+              {#if conn.timestamp_ms}
+                <span class="activity-time">{new Date(conn.timestamp_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
+              {/if}
+            </div>
+          {/each}
+        {:else}
+          {#each dnsQueries as q}
+            <div class="activity-item">
+              <span class="activity-dot" style:background="#89dceb"></span>
+              <span class="activity-process">{q.process}</span>
+              <span class="activity-arrow">&rarr;</span>
+              <span class="activity-dest">{q.host}:{q.port}</span>
+              {#if q.time}
+                <span class="activity-time">{new Date(q.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
+              {/if}
+            </div>
+          {/each}
+        {/if}
+      </div>
+    </div>
+  </div>
+{:else if mapFullscreen}
   <div class="map-fullscreen">
     <WorldMap connections={allConnections} fullscreen={true} ontogglefullscreen={() => mapFullscreen = false} />
   </div>
@@ -293,7 +372,7 @@
     <StatCard title="CONNECTIONS" value={stats.total.toLocaleString()} color="#89b4fa" data={connBuckets} />
     <StatCard title="ALLOWED" value={stats.allowed.toLocaleString()} color="#a6e3a1" data={allowBuckets} />
     <StatCard title="BLOCKED" value={stats.denied.toLocaleString()} color="#f38ba8" data={blockBuckets} />
-    <StatCard title="UPTIME" value={formatUptime(stats.uptime)} color="#fab387" />
+    <StatCard title="UPTIME" value={formatUptime(localUptime)} color="#fab387" />
   </div>
 
   <div class="map-charts-row">
@@ -327,12 +406,15 @@
 
   <div class="bottom-row">
     <div class="panel activity-panel">
-      <span class="panel-title">Recent Activity</span>
+      <div class="panel-header">
+        <span class="panel-title">Recent Activity</span>
+        <button class="expand-btn" onclick={() => expandedPanel = "activity"} title="Expand">{recentActivity.length} &middot; &#x26F6;</button>
+      </div>
       {#if recentActivity.length === 0}
         <div class="empty-hint">Waiting for connections...</div>
       {:else}
-        <div class="activity-list">
-          {#each recentActivity as conn}
+        <div class="activity-scroll">
+          {#each recentActivity.slice(0, 10) as conn}
             {@const isBlocked = conn.verdict?.includes("DENY") || conn.verdict?.includes("deny")}
             <div class="activity-item">
               <span class="activity-dot" class:allowed={!isBlocked} class:denied={isBlocked}></span>
@@ -390,12 +472,15 @@
 
   <div class="bottom-row">
     <div class="panel activity-panel">
-      <span class="panel-title">Blocked Attempts</span>
+      <div class="panel-header">
+        <span class="panel-title">Blocked Attempts</span>
+        <button class="expand-btn" onclick={() => expandedPanel = "blocked"} title="Expand">{blockedAttempts.length} &middot; &#x26F6;</button>
+      </div>
       {#if blockedAttempts.length === 0}
         <div class="empty-hint">No blocked connections yet</div>
       {:else}
-        <div class="activity-list">
-          {#each blockedAttempts as conn}
+        <div class="activity-scroll">
+          {#each blockedAttempts.slice(0, 10) as conn}
             <div class="activity-item">
               <span class="activity-dot denied"></span>
               <span class="activity-process">{conn.process?.comm ?? "?"}</span>
@@ -410,12 +495,15 @@
       {/if}
     </div>
     <div class="panel activity-panel">
-      <span class="panel-title">DNS Queries</span>
+      <div class="panel-header">
+        <span class="panel-title">DNS Queries</span>
+        <button class="expand-btn" onclick={() => expandedPanel = "dns"} title="Expand">{dnsQueries.length} &middot; &#x26F6;</button>
+      </div>
       {#if dnsQueries.length === 0}
         <div class="empty-hint">No DNS traffic observed yet</div>
       {:else}
-        <div class="activity-list">
-          {#each dnsQueries as q}
+        <div class="activity-scroll">
+          {#each dnsQueries.slice(0, 10) as q}
             <div class="activity-item">
               <span class="activity-dot" style:background="#89dceb"></span>
               <span class="activity-process">{q.process}</span>
@@ -511,11 +599,91 @@
     margin-bottom: 8px;
   }
 
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .panel-header .panel-title {
+    margin-bottom: 0;
+  }
+
+  .expand-btn {
+    background: none;
+    border: 1px solid #313244;
+    border-radius: 4px;
+    color: #585b70;
+    font-size: 0.65rem;
+    padding: 2px 6px;
+    cursor: pointer;
+    margin-bottom: 4px;
+  }
+
+  .expand-btn:hover {
+    color: #cdd6f4;
+    border-color: #45475a;
+  }
+
   .map-fullscreen {
     position: fixed;
     inset: 0;
     z-index: 100;
     background: #0f1117;
+  }
+
+  .panel-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(15, 17, 23, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .panel-fullscreen-inner {
+    background: #1e1e2e;
+    border: 1px solid #313244;
+    border-radius: 10px;
+    width: 90%;
+    max-width: 800px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-fullscreen-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid #313244;
+  }
+
+  .panel-fullscreen-header .panel-title {
+    margin-bottom: 0;
+    font-size: 0.85rem;
+  }
+
+  .close-btn {
+    background: none;
+    border: none;
+    color: #a6adc8;
+    font-size: 1.3rem;
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+  }
+
+  .close-btn:hover {
+    color: #f38ba8;
+  }
+
+  .panel-fullscreen-body {
+    overflow-y: auto;
+    padding: 8px 12px;
+    flex: 1;
   }
 
   .map-charts-row {
@@ -564,10 +732,26 @@
     gap: 10px;
   }
 
-  .activity-list {
+  .activity-scroll {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    max-height: 280px;
+    overflow-y: auto;
+    margin-top: 4px;
+  }
+
+  .activity-scroll::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .activity-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .activity-scroll::-webkit-scrollbar-thumb {
+    background: #313244;
+    border-radius: 2px;
   }
 
   .activity-item {

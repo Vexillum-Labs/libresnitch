@@ -13,6 +13,8 @@ export function GeoLookupBatch(arg1:Array<string>):Promise<Record<string, app.Ge
 
 export function GeoLookupHome():Promise<app.GeoResult>;
 
+export function GeoLookupHosts(arg1:Array<string>):Promise<Record<string, app.GeoResult>>;
+
 export function GetConnections(arg1:number):Promise<Array<Record<string, any>>>;
 
 export function GetDaemonStatus():Promise<Record<string, any>>;
