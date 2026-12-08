@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
 )
@@ -22,14 +23,15 @@ const (
 )
 
 type Rule struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Enabled  bool   `json:"enabled"`
-	Action   string `json:"action"`
-	Duration string `json:"duration"`
-	Operator string `json:"operator"`
-	Operand  string `json:"operand"`
-	Priority int    `json:"priority"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Enabled   bool   `json:"enabled"`
+	Action    string `json:"action"`
+	Duration  string `json:"duration"`
+	Operator  string `json:"operator"`
+	Operand   string `json:"operand"`
+	Priority  int    `json:"priority"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
 }
 
 type Engine struct {
@@ -123,13 +125,38 @@ func (e *Engine) SeedDefaults() {
 	}
 }
 
+func (e *Engine) StartCleanup() {
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			e.removeExpired()
+		}
+	}()
+}
+
+func (e *Engine) removeExpired() {
+	now := time.Now().Unix()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for id, r := range e.rules {
+		if r.ExpiresAt > 0 && r.ExpiresAt <= now {
+			delete(e.rules, id)
+			if e.rulesDir != "" {
+				os.Remove(filepath.Join(e.rulesDir, id+".json"))
+			}
+		}
+	}
+}
+
 func (e *Engine) Match(conn *core.Connection) *Rule {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
+	now := time.Now().Unix()
 	sorted := make([]*Rule, 0, len(e.rules))
 	for _, r := range e.rules {
-		if r.Enabled {
+		if r.Enabled && (r.ExpiresAt == 0 || r.ExpiresAt > now) {
 			sorted = append(sorted, r)
 		}
 	}

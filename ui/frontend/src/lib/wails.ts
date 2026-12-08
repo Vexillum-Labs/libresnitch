@@ -16,7 +16,8 @@ declare global {
             name: string,
             action: string,
             operator: string,
-            operand: string
+            operand: string,
+            duration: string
           ): Promise<void>;
           RemoveRule(id: string): Promise<void>;
           ToggleRule(id: string): Promise<void>;

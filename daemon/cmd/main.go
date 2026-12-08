@@ -55,6 +55,7 @@ func main() {
 		log.Warn("load rules: %v", err)
 	}
 	ruleEngine.SeedDefaults()
+	ruleEngine.StartCleanup()
 	log.Info("loaded %d rules", len(ruleEngine.All()))
 
 	dnsTracker := dns.NewTracker()

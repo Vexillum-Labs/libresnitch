@@ -196,6 +196,8 @@
     }
   }
 
+  let mapFullscreen = $state(false);
+
   async function togglePause() {
     const api = getBackend();
     if (!api) return;
@@ -215,6 +217,11 @@
   }
 </script>
 
+{#if mapFullscreen}
+  <div class="map-fullscreen">
+    <WorldMap connections={allConnections} fullscreen={true} ontogglefullscreen={() => mapFullscreen = false} />
+  </div>
+{:else}
 <div class="dashboard">
   <div class="title-row">
     <h2>Dashboard</h2>
@@ -232,7 +239,6 @@
     </div>
   </div>
 
-  <!-- Stat cards row -->
   <div class="stat-row">
     <StatCard title="CONNECTIONS" value={stats.total.toLocaleString()} color="#89b4fa" data={connBuckets} />
     <StatCard title="ALLOWED" value={stats.allowed.toLocaleString()} color="#a6e3a1" data={allowBuckets} />
@@ -240,10 +246,9 @@
     <StatCard title="UPTIME" value={formatUptime(stats.uptime)} color="#fab387" />
   </div>
 
-  <!-- Map + Charts side by side -->
   <div class="map-charts-row">
     <div class="map-section">
-      <WorldMap connections={allConnections} />
+      <WorldMap connections={allConnections} fullscreen={false} ontogglefullscreen={() => mapFullscreen = true} />
     </div>
     <div class="side-charts">
       <div class="timeline-wrap">
@@ -255,7 +260,6 @@
     </div>
   </div>
 
-  <!-- Bar charts row -->
   <div class="bars-row">
     <div class="bar-wrap">
       <BarChart title="Top Applications" items={topApps} />
@@ -268,6 +272,7 @@
     </div>
   </div>
 </div>
+{/if}
 
 <style>
   .dashboard {
@@ -332,18 +337,25 @@
     gap: 8px;
   }
 
+  .map-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #0f1117;
+  }
+
   .map-charts-row {
     display: grid;
     grid-template-columns: 3fr 2fr;
     gap: 10px;
-    min-height: 340px;
+    min-height: 420px;
   }
 
   .map-section {
     border-radius: 8px;
     overflow: hidden;
     border: 1px solid #313244;
-    min-height: 340px;
+    min-height: 420px;
   }
 
   .side-charts {

@@ -264,7 +264,7 @@ func (a *App) SubmitVerdict(connectionID uint64, action string, duration string)
 	return err
 }
 
-func (a *App) AddRule(name, action, operator, operand string) error {
+func (a *App) AddRule(name, action, operator, operand, duration string) error {
 	if !a.IsConnected() {
 		return fmt.Errorf("not connected to daemon")
 	}
@@ -274,13 +274,38 @@ func (a *App) AddRule(name, action, operator, operand string) error {
 		pbAction = pb.Action_ACTION_ALLOW
 	}
 
+	pbDuration := pb.Duration_DURATION_ALWAYS
+	switch duration {
+	case "session":
+		pbDuration = pb.Duration_DURATION_SESSION
+	case "once":
+		pbDuration = pb.Duration_DURATION_ONCE
+	}
+
+	ruleID := fmt.Sprintf("ui-%s-%d", action, time.Now().UnixMilli())
+
+	var expiresAt int64
+	switch duration {
+	case "5m":
+		expiresAt = time.Now().Add(5 * time.Minute).Unix()
+		name = fmt.Sprintf("%s (5m)", name)
+	case "30m":
+		expiresAt = time.Now().Add(30 * time.Minute).Unix()
+		name = fmt.Sprintf("%s (30m)", name)
+	case "1h":
+		expiresAt = time.Now().Add(1 * time.Hour).Unix()
+		name = fmt.Sprintf("%s (1h)", name)
+	}
+
 	resp, err := a.client.AddRule(context.Background(), &pb.Rule{
+		Id:           ruleID,
 		Name:         name,
 		Enabled:      true,
 		Action:       pbAction,
-		Duration:     pb.Duration_DURATION_ALWAYS,
+		Duration:     pbDuration,
 		OperatorType: operator,
 		Operand:      operand,
+		ExpiresAt:    expiresAt,
 	})
 	if err != nil {
 		return err

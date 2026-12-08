@@ -477,6 +477,7 @@ func ruleToProto(r *rules.Rule) *pb.Rule {
 		OperatorType: r.Operator,
 		Operand:      r.Operand,
 		Priority:     int32(r.Priority),
+		ExpiresAt:    r.ExpiresAt,
 	}
 }
 
@@ -485,13 +486,22 @@ func protoToRule(r *pb.Rule) *rules.Rule {
 	if r.Action == pb.Action_ACTION_ALLOW {
 		action = "allow"
 	}
+	dur := "always"
+	switch r.Duration {
+	case pb.Duration_DURATION_SESSION:
+		dur = "session"
+	case pb.Duration_DURATION_ONCE:
+		dur = "once"
+	}
 	return &rules.Rule{
-		ID:       r.Id,
-		Name:     r.Name,
-		Enabled:  r.Enabled,
-		Action:   action,
-		Operator: r.OperatorType,
-		Operand:  r.Operand,
-		Priority: int(r.Priority),
+		ID:        r.Id,
+		Name:      r.Name,
+		Enabled:   r.Enabled,
+		Action:    action,
+		Duration:  dur,
+		Operator:  r.OperatorType,
+		Operand:   r.Operand,
+		Priority:  int(r.Priority),
+		ExpiresAt: r.ExpiresAt,
 	}
 }

@@ -14,6 +14,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed appicon.png
+var appIcon []byte
+
 var daemonAddr = flag.String("daemon", "localhost:50051", "daemon gRPC address")
 
 func main() {
@@ -38,6 +41,7 @@ func main() {
 			application,
 		},
 		Linux: &linux.Options{
+			Icon:        appIcon,
 			ProgramName: "LibreSnitch",
 		},
 	})
