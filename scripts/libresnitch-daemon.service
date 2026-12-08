@@ -1,12 +1,15 @@
 [Unit]
 Description=LibreSnitch Application Firewall Daemon
 After=network.target
+Wants=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/libresnitch-daemon
+ExecStart=/usr/local/bin/libresnitch-daemon --queue-num 100 --default-action allow
+ExecStopPost=/bin/sh -c 'iptables -D OUTPUT -j LIBRESNITCH 2>/dev/null; iptables -F LIBRESNITCH 2>/dev/null; iptables -X LIBRESNITCH 2>/dev/null; ip6tables -D OUTPUT -j LIBRESNITCH 2>/dev/null; ip6tables -F LIBRESNITCH 2>/dev/null; ip6tables -X LIBRESNITCH 2>/dev/null; true'
 Restart=on-failure
 RestartSec=5
+LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target

@@ -75,8 +75,17 @@ install: all
 	install -Dm644 scripts/libresnitch-ui.desktop /usr/share/applications/libresnitch-ui.desktop
 	install -Dm644 assets/icon.svg /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
 	install -dm755 /etc/libresnitch/rules
+	@echo ""
+	@echo "Installed. To enable on boot:"
+	@echo "  sudo systemctl daemon-reload"
+	@echo "  sudo systemctl enable --now libresnitch-daemon"
+	@echo ""
+	@echo "To auto-start the UI on login:"
+	@echo "  cp scripts/libresnitch-ui-autostart.desktop ~/.config/autostart/"
 
 uninstall:
+	-systemctl stop libresnitch-daemon 2>/dev/null
+	-systemctl disable libresnitch-daemon 2>/dev/null
 	rm -f /usr/local/bin/$(DAEMON_BIN) /usr/local/bin/$(UI_BIN)
 	rm -f /etc/systemd/system/libresnitch-daemon.service
 	rm -f /usr/share/applications/libresnitch-ui.desktop
