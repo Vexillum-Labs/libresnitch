@@ -68,7 +68,7 @@ lint:
 		echo "Unformatted files:"; echo "$$unformatted"; exit 1; \
 	fi
 
-install: all
+install:
 	install -Dm755 $(BUILD_DIR)/$(DAEMON_BIN) /usr/local/bin/$(DAEMON_BIN)
 	install -Dm755 $(BUILD_DIR)/$(UI_BIN) /usr/local/bin/$(UI_BIN)
 	install -Dm644 scripts/libresnitch-daemon.service /etc/systemd/system/libresnitch-daemon.service
