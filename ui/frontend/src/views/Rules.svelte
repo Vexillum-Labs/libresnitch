@@ -4,6 +4,7 @@
   let rules: any[] = $state([]);
   let loading = $state(true);
   let showForm = $state(false);
+  let searchQuery = $state("");
   let formName = $state("");
   let formAction = $state("allow");
   let formOperator = $state("process_path");
@@ -62,6 +63,16 @@
     }
   }
 
+  let filteredRules = $derived.by(() => {
+    if (!searchQuery) return rules;
+    const q = searchQuery.toLowerCase();
+    return rules.filter((r: any) =>
+      (r.name ?? "").toLowerCase().includes(q) ||
+      (r.operand ?? "").toLowerCase().includes(q) ||
+      (r.operator ?? "").toLowerCase().includes(q)
+    );
+  });
+
   if (typeof window !== "undefined") {
     loadRules();
   }
@@ -70,13 +81,21 @@
 <div class="rules">
   <div class="header">
     <h2>Firewall Rules</h2>
-    <div class="header-actions">
+    <div class="header-right">
+      <span class="count">{filteredRules.length} of {rules.length}</span>
       <button class="add-btn" onclick={() => (showForm = !showForm)}>
         {showForm ? "Cancel" : "+ Add Rule"}
       </button>
       <button class="refresh" onclick={loadRules}>Refresh</button>
     </div>
   </div>
+
+  <input
+    class="search"
+    type="text"
+    placeholder="Filter by name, operand, or match type..."
+    bind:value={searchQuery}
+  />
 
   {#if showForm}
     <div class="form-card">
@@ -122,9 +141,9 @@
 
   {#if loading}
     <div class="empty">Loading rules...</div>
-  {:else if rules.length === 0}
+  {:else if filteredRules.length === 0}
     <div class="empty">
-      No rules configured yet. Rules are created when you allow or deny connections, or use the form above.
+      {rules.length === 0 ? "No rules configured yet. Rules are created when you allow or deny connections, or use the form above." : "No rules match your filter."}
     </div>
   {:else}
     <table>
@@ -139,7 +158,7 @@
         </tr>
       </thead>
       <tbody>
-        {#each rules as rule (rule.id)}
+        {#each filteredRules as rule (rule.id)}
           <tr class:disabled={!rule.enabled}>
             <td>{rule.name}</td>
             <td>
@@ -177,9 +196,36 @@
     font-weight: 600;
   }
 
-  .header-actions {
+  .header-right {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
+  }
+
+  .count {
+    font-size: 0.8rem;
+    color: #8b949e;
+    margin-right: 0.5rem;
+  }
+
+  .search {
+    width: 100%;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.45rem 0.75rem;
+    color: #e1e4e8;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+  }
+
+  .search:focus {
+    outline: none;
+    border-color: #58a6ff;
+  }
+
+  .search::placeholder {
+    color: #484f58;
   }
 
   .add-btn {
@@ -243,12 +289,26 @@
 
   .form-field input,
   .form-field select {
-    background: #0d1117;
+    background: #161b22;
     border: 1px solid #30363d;
     border-radius: 6px;
     padding: 0.4rem 0.6rem;
     color: #e1e4e8;
     font-size: 0.85rem;
+  }
+
+  .form-field select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b949e' d='M3 5l3 3 3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 24px;
+  }
+
+  .form-field select option {
+    background: #161b22;
+    color: #e1e4e8;
   }
 
   .form-field input:focus,

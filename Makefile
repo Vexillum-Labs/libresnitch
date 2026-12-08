@@ -74,6 +74,7 @@ install:
 	install -Dm644 scripts/libresnitch-daemon.service /etc/systemd/system/libresnitch-daemon.service
 	install -Dm644 scripts/libresnitch-ui.desktop /usr/share/applications/libresnitch-ui.desktop
 	install -Dm644 assets/icon.svg /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
+	install -Dm644 ui/appicon.png /usr/share/icons/hicolor/512x512/apps/libresnitch.png
 	install -dm755 /etc/libresnitch/rules
 	@echo ""
 	@echo "Installed. To enable on boot:"
@@ -90,4 +91,5 @@ uninstall:
 	rm -f /etc/systemd/system/libresnitch-daemon.service
 	rm -f /usr/share/applications/libresnitch-ui.desktop
 	rm -f /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
+	rm -f /usr/share/icons/hicolor/512x512/apps/libresnitch.png
 	systemctl daemon-reload

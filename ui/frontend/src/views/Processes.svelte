@@ -10,6 +10,7 @@
 
   let processes: Map<string, Process> = $state(new Map());
   let expanded: string | null = $state(null);
+  let searchQuery = $state("");
 
   function addConnection(conn: any) {
     const key = conn.process?.path ?? conn.process?.comm ?? "unknown";
@@ -65,14 +66,34 @@
   }
 
   function sortedProcesses(): [string, Process][] {
-    return [...processes.entries()].sort(
+    let entries = [...processes.entries()];
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      entries = entries.filter(([key, proc]) =>
+        proc.comm.toLowerCase().includes(q) ||
+        proc.path.toLowerCase().includes(q) ||
+        String(proc.pid).includes(q) ||
+        proc.connections.some(c => (c.dst_host || c.dst_ip || "").toLowerCase().includes(q))
+      );
+    }
+    return entries.sort(
       (a, b) => b[1].connections.length - a[1].connections.length
     );
   }
 </script>
 
 <div class="processes">
-  <h2>Processes</h2>
+  <div class="header">
+    <h2>Processes</h2>
+    <span class="count">{sortedProcesses().length} of {processes.size}</span>
+  </div>
+
+  <input
+    class="search"
+    type="text"
+    placeholder="Filter by process name, path, PID, or destination..."
+    bind:value={searchQuery}
+  />
 
   {#if processes.size === 0}
     <div class="empty">
@@ -107,9 +128,41 @@
 </div>
 
 <style>
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
   h2 {
-    margin: 0 0 1rem;
+    margin: 0;
     font-weight: 600;
+  }
+
+  .count {
+    font-size: 0.8rem;
+    color: #8b949e;
+  }
+
+  .search {
+    width: 100%;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.45rem 0.75rem;
+    color: #e1e4e8;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+  }
+
+  .search:focus {
+    outline: none;
+    border-color: #58a6ff;
+  }
+
+  .search::placeholder {
+    color: #484f58;
   }
 
   .empty {

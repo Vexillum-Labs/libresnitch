@@ -39,6 +39,17 @@
   let portCounts: Map<string, number> = new Map();
   let hourBuckets: Map<string, { a: number; b: number }> = new Map();
 
+  // extra widgets
+  let countryCounts: Map<string, number> = new Map();
+  let topCountries: [string, number][] = $state([]);
+  let protocolCounts: Map<string, number> = new Map();
+  let topProtocols: [string, number][] = $state([]);
+  let dnsQueries: any[] = $state([]);
+  let blockedAttempts: any[] = $state([]);
+  let connRateBuckets: number[] = $state(new Array(30).fill(0));
+  let connRateMinute = -1;
+  let maxRate = $derived(Math.max(1, ...connRateBuckets));
+
   const PORT_NAMES: Record<string, string> = {
     "443": "443 HTTPS", "80": "80 HTTP", "53": "53 DNS",
     "22": "22 SSH", "993": "993 IMAPS", "587": "587 SMTP",
@@ -112,6 +123,39 @@
     else bucket.a++;
     hourBuckets.set(hour, bucket);
     rebuildTimeline();
+
+    // protocol tracking
+    const proto = (conn.protocol || "TCP").toUpperCase();
+    protocolCounts.set(proto, (protocolCounts.get(proto) || 0) + 1);
+    topProtocols = [...protocolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
+
+    // country tracking (from dst_host TLD heuristic or geo data)
+    if (conn.country) {
+      countryCounts.set(conn.country, (countryCounts.get(conn.country) || 0) + 1);
+      topCountries = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+    }
+
+    // DNS queries (port 53 or 853)
+    const dstPort = Number(conn.dst_port);
+    if (dstPort === 53 || dstPort === 853) {
+      dnsQueries = [{ host: dest, process: proc, port: dstPort, time: conn.timestamp_ms }, ...dnsQueries.slice(0, 7)];
+    }
+
+    // blocked attempts log
+    if (isBlocked) {
+      blockedAttempts = [conn, ...blockedAttempts.slice(0, 7)];
+    }
+
+    // connection rate (per 10-second buckets, last 5 minutes)
+    const nowSec = Math.floor(Date.now() / 10000);
+    if (connRateMinute === -1) connRateMinute = nowSec;
+    if (nowSec !== connRateMinute) {
+      const shift = Math.min(nowSec - connRateMinute, 30);
+      connRateBuckets = [...connRateBuckets.slice(shift), ...new Array(shift).fill(0)];
+      connRateMinute = nowSec;
+    }
+    connRateBuckets[29]++;
+    connRateBuckets = [...connRateBuckets];
   }
 
   function rebuildTimeline() {
@@ -293,7 +337,7 @@
             <div class="activity-item">
               <span class="activity-dot" class:allowed={!isBlocked} class:denied={isBlocked}></span>
               <span class="activity-process">{conn.process?.comm ?? "?"}</span>
-              <span class="activity-arrow">→</span>
+              <span class="activity-arrow">&rarr;</span>
               <span class="activity-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
               {#if conn.timestamp_ms}
                 <span class="activity-time">{new Date(conn.timestamp_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
@@ -323,6 +367,67 @@
           <span class="summary-label">Block Rate</span>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="extra-row">
+    <div class="panel">
+      <span class="panel-title">Connection Rate</span>
+      <div class="rate-chart">
+        {#each connRateBuckets as val, i}
+          <div class="rate-bar" style:height="{Math.max(2, (val / maxRate) * 100)}%" style:background={val > 0 ? "#89b4fa" : "#313244"} title="{val} conn/10s"></div>
+        {/each}
+      </div>
+      <div class="rate-label">{connRateBuckets[29]} conn/10s &mdash; last 5 min</div>
+    </div>
+    <div class="panel">
+      <BarChart title="Protocols" items={topProtocols} />
+    </div>
+    <div class="panel">
+      <BarChart title="Top Countries" items={topCountries} />
+    </div>
+  </div>
+
+  <div class="bottom-row">
+    <div class="panel activity-panel">
+      <span class="panel-title">Blocked Attempts</span>
+      {#if blockedAttempts.length === 0}
+        <div class="empty-hint">No blocked connections yet</div>
+      {:else}
+        <div class="activity-list">
+          {#each blockedAttempts as conn}
+            <div class="activity-item">
+              <span class="activity-dot denied"></span>
+              <span class="activity-process">{conn.process?.comm ?? "?"}</span>
+              <span class="activity-arrow">&rarr;</span>
+              <span class="activity-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
+              {#if conn.timestamp_ms}
+                <span class="activity-time">{new Date(conn.timestamp_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+    <div class="panel activity-panel">
+      <span class="panel-title">DNS Queries</span>
+      {#if dnsQueries.length === 0}
+        <div class="empty-hint">No DNS traffic observed yet</div>
+      {:else}
+        <div class="activity-list">
+          {#each dnsQueries as q}
+            <div class="activity-item">
+              <span class="activity-dot" style:background="#89dceb"></span>
+              <span class="activity-process">{q.process}</span>
+              <span class="activity-arrow">&rarr;</span>
+              <span class="activity-dest">{q.host}:{q.port}</span>
+              {#if q.time}
+                <span class="activity-time">{new Date(q.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
     </div>
   </div>
 </div>
@@ -549,11 +654,40 @@
     margin-top: 2px;
   }
 
+  .extra-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .rate-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 60px;
+    padding: 4px 0;
+  }
+
+  .rate-bar {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    min-height: 2px;
+    transition: height 0.3s;
+  }
+
+  .rate-label {
+    font-size: 0.65rem;
+    color: #585b70;
+    text-align: center;
+    margin-top: 4px;
+  }
+
   @media (max-width: 900px) {
     .stat-row { grid-template-columns: repeat(2, 1fr); }
     .map-charts-row { grid-template-columns: 1fr; }
     .map-section { min-height: 280px; }
     .bars-row { grid-template-columns: 1fr; }
     .bottom-row { grid-template-columns: 1fr; }
+    .extra-row { grid-template-columns: 1fr; }
   }
 </style>

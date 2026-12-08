@@ -121,7 +121,7 @@
   }
 
   input, select {
-    background: #0d1117;
+    background: #161b22;
     border: 1px solid #30363d;
     border-radius: 6px;
     padding: 0.5rem 0.75rem;
@@ -137,6 +137,17 @@
 
   select {
     cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b949e' d='M3 5l3 3 3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 24px;
+  }
+
+  select option {
+    background: #161b22;
+    color: #e1e4e8;
   }
 
   .hint {
