@@ -25,3 +25,4 @@ ebpf_prog/*.o
 
 # Generated protobuf (committed for builds without protoc)
 # proto/*.pb.go
+.claude/

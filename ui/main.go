@@ -24,6 +24,8 @@ func main() {
 
 	application := app.NewApp(*daemonAddr)
 
+	application.StartSystray(appIcon)
+
 	err := wails.Run(&options.App{
 		Title:             "LibreSnitch",
 		Width:             1024,

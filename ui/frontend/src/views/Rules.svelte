@@ -99,7 +99,7 @@
           <select id="rule-operator" bind:value={formOperator}>
             <option value="process_path">Process path</option>
             <option value="process_name">Process name</option>
-            <option value="dest_host">Destination host</option>
+            <option value="dest_host">Destination host (supports *.domain.com)</option>
             <option value="dest_ip">Destination IP</option>
             <option value="dest_port">Destination port</option>
             <option value="regexp">Regexp</option>

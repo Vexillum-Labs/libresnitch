@@ -29,6 +29,13 @@
   let processPath = $derived(connection.process?.path ?? "");
   let destHost = $derived(connection.dst_host || connection.dst_ip);
   let destPort = $derived(String(connection.dst_port || ""));
+  let wildcardDomain = $derived.by(() => {
+    const h = connection.dst_host || "";
+    const parts = h.split(".");
+    if (parts.length >= 3) return "*." + parts.slice(-2).join(".");
+    if (parts.length === 2 && h.includes(".")) return "*." + h;
+    return "";
+  });
 
   async function handleVerdict(action: string) {
     clearInterval(timer);
@@ -56,6 +63,11 @@
             operator = "dest_port";
             operand = destPort;
             name = `${action === "allow" ? "Allow" : "Deny"} port ${destPort}`;
+            break;
+          case "domain":
+            operator = "dest_host";
+            operand = wildcardDomain;
+            name = `${action === "allow" ? "Allow" : "Deny"} ${wildcardDomain}`;
             break;
           case "process_dest":
             operator = "simple";
@@ -139,6 +151,12 @@
           <input type="radio" bind:group={ruleScope} value="dest" />
           Host: <span class="rule-value">{destHost}</span>
         </label>
+        {#if wildcardDomain}
+          <label class:selected={ruleScope === "domain"}>
+            <input type="radio" bind:group={ruleScope} value="domain" />
+            Domain: <span class="rule-value">{wildcardDomain}</span>
+          </label>
+        {/if}
         <label class:selected={ruleScope === "port"}>
           <input type="radio" bind:group={ruleScope} value="port" />
           Port: <span class="rule-value">{destPort}</span>

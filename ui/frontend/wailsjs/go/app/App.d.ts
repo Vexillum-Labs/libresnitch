@@ -43,6 +43,8 @@ export function SetupTray():Promise<void>;
 
 export function ShowWindow():Promise<void>;
 
+export function StartSystray(arg1:Array<number>):Promise<void>;
+
 export function SubmitVerdict(arg1:number,arg2:string,arg3:string):Promise<void>;
 
 export function ToggleRule(arg1:string):Promise<void>;

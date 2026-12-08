@@ -116,6 +116,11 @@ func (e *Engine) SeedDefaults() {
 			Enabled: true, Action: "allow", Duration: "always",
 			Operator: "dest_port", Operand: "67", Priority: 100,
 		},
+		{
+			ID: "default-allow-libresnitch-ui", Name: "Allow LibreSnitch UI",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "process_path", Operand: "/usr/local/bin/libresnitch-ui", Priority: 200,
+		},
 	}
 	for _, r := range defaults {
 		if _, exists := e.rules[r.ID]; !exists {
@@ -183,6 +188,10 @@ func matchRule(r *Rule, conn *core.Connection) bool {
 	case "dest_ip":
 		return conn.DstIP.String() == r.Operand
 	case "dest_host":
+		if strings.HasPrefix(r.Operand, "*.") {
+			suffix := r.Operand[1:]
+			return strings.HasSuffix(conn.DstHost, suffix) || conn.DstHost == r.Operand[2:]
+		}
 		return conn.DstHost == r.Operand
 	case "process_path":
 		if conn.Process != nil {

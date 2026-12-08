@@ -3,6 +3,7 @@ module github.com/Vexillum-Labs/libresnitch
 go 1.26.0
 
 require (
+	fyne.io/systray v1.12.2
 	github.com/cilium/ebpf v0.22.0
 	github.com/coreos/go-iptables v0.8.0
 	github.com/florianl/go-nfqueue/v2 v2.1.0
