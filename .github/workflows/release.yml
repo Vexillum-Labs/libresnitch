@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Build daemon
+        run: |
+          mkdir -p build
+          cd daemon/cmd && go build -ldflags "-X main.version=${{ github.ref_name }}" -o ../../build/libresnitch-daemon .
+
+      - name: Build UI
+        run: |
+          cd ui && wails build -tags webkit2_41
+          cp build/bin/libresnitch-ui ../build/libresnitch-ui
+
+      - name: Package release
+        run: |
+          cd build
+          tar czf libresnitch-${{ github.ref_name }}-linux-amd64.tar.gz \
+            libresnitch-daemon libresnitch-ui
+          cd ..
+          cp scripts/libresnitch-daemon.service build/
+          cp scripts/libresnitch-ui.desktop build/
+          cp scripts/libresnitch-ui-autostart.desktop build/
+          cp assets/icon.svg build/libresnitch.svg
+          cp ui/appicon.png build/libresnitch.png
+
+      - name: Create install script
+        run: |
+          cat > build/install.sh << 'SCRIPT'
+          #!/bin/bash
+          set -e
+          echo "Installing LibreSnitch..."
+
+          sudo install -Dm755 libresnitch-daemon /usr/local/bin/libresnitch-daemon
+          sudo install -Dm755 libresnitch-ui /usr/local/bin/libresnitch-ui
+          sudo install -Dm644 libresnitch-daemon.service /etc/systemd/system/libresnitch-daemon.service
+          sudo install -Dm644 libresnitch-ui.desktop /usr/share/applications/libresnitch-ui.desktop
+          sudo install -Dm644 libresnitch.svg /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
+          sudo install -Dm644 libresnitch.png /usr/share/icons/hicolor/512x512/apps/libresnitch.png
+          sudo install -dm755 /etc/libresnitch/rules
+          gtk-update-icon-cache -f /usr/share/icons/hicolor/ 2>/dev/null || true
+
+          echo ""
+          echo "Installed. To start:"
+          echo "  sudo systemctl daemon-reload"
+          echo "  sudo systemctl enable --now libresnitch-daemon"
+          echo ""
+          echo "To auto-start the UI on login:"
+          echo "  cp libresnitch-ui-autostart.desktop ~/.config/autostart/"
+          SCRIPT
+          chmod +x build/install.sh
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
+          generate_release_notes: true
+          files: |
+            build/libresnitch-${{ github.ref_name }}-linux-amd64.tar.gz
+            build/libresnitch-daemon
+            build/libresnitch-ui
+            build/libresnitch-daemon.service
+            build/libresnitch-ui.desktop
+            build/libresnitch-ui-autostart.desktop
+            build/libresnitch.svg
+            build/libresnitch.png
+            build/install.sh
