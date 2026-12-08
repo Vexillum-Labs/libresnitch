@@ -29,6 +29,7 @@ const (
 	DaemonUI_GetConnections_FullMethodName = "/libresnitch.DaemonUI/GetConnections"
 	DaemonUI_SetPaused_FullMethodName      = "/libresnitch.DaemonUI/SetPaused"
 	DaemonUI_GetPaused_FullMethodName      = "/libresnitch.DaemonUI/GetPaused"
+	DaemonUI_GetDNSRecords_FullMethodName  = "/libresnitch.DaemonUI/GetDNSRecords"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -45,6 +46,7 @@ type DaemonUIClient interface {
 	GetConnections(ctx context.Context, in *GetConnectionsRequest, opts ...grpc.CallOption) (*ConnectionList, error)
 	SetPaused(ctx context.Context, in *PauseRequest, opts ...grpc.CallOption) (*RuleResponse, error)
 	GetPaused(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*PauseStatus, error)
+	GetDNSRecords(ctx context.Context, in *GetDNSRequest, opts ...grpc.CallOption) (*DNSRecordList, error)
 }
 
 type daemonUIClient struct {
@@ -164,6 +166,16 @@ func (c *daemonUIClient) GetPaused(ctx context.Context, in *Empty, opts ...grpc.
 	return out, nil
 }
 
+func (c *daemonUIClient) GetDNSRecords(ctx context.Context, in *GetDNSRequest, opts ...grpc.CallOption) (*DNSRecordList, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DNSRecordList)
+	err := c.cc.Invoke(ctx, DaemonUI_GetDNSRecords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -178,6 +190,7 @@ type DaemonUIServer interface {
 	GetConnections(context.Context, *GetConnectionsRequest) (*ConnectionList, error)
 	SetPaused(context.Context, *PauseRequest) (*RuleResponse, error)
 	GetPaused(context.Context, *Empty) (*PauseStatus, error)
+	GetDNSRecords(context.Context, *GetDNSRequest) (*DNSRecordList, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -217,6 +230,9 @@ func (UnimplementedDaemonUIServer) SetPaused(context.Context, *PauseRequest) (*R
 }
 func (UnimplementedDaemonUIServer) GetPaused(context.Context, *Empty) (*PauseStatus, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPaused not implemented")
+}
+func (UnimplementedDaemonUIServer) GetDNSRecords(context.Context, *GetDNSRequest) (*DNSRecordList, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDNSRecords not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -412,6 +428,24 @@ func _DaemonUI_GetPaused_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_GetDNSRecords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDNSRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetDNSRecords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetDNSRecords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetDNSRecords(ctx, req.(*GetDNSRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -454,6 +488,10 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPaused",
 			Handler:    _DaemonUI_GetPaused_Handler,
+		},
+		{
+			MethodName: "GetDNSRecords",
+			Handler:    _DaemonUI_GetDNSRecords_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

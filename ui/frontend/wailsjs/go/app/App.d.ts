@@ -17,6 +17,8 @@ export function GeoLookupHosts(arg1:Array<string>):Promise<Record<string, app.Ge
 
 export function GetConnections(arg1:number):Promise<Array<Record<string, any>>>;
 
+export function GetDNSRecords(arg1:number):Promise<Record<string, any>>;
+
 export function GetDaemonStatus():Promise<Record<string, any>>;
 
 export function GetPaused():Promise<boolean>;

@@ -65,6 +65,22 @@
     expanded = expanded === key ? null : key;
   }
 
+  function aggregateConnections(conns: any[]): { protocol: string; dest: string; count: number; pid: string }[] {
+    const map = new Map<string, { protocol: string; dest: string; count: number; pid: string }>();
+    for (const c of conns) {
+      const proto = c.protocol || "TCP";
+      const dest = `${c.dst_host || c.dst_ip}:${c.dst_port}`;
+      const key = `${proto}|${dest}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count++;
+      } else {
+        map.set(key, { protocol: proto, dest, count: 1, pid: String(c.process?.pid ?? "?") });
+      }
+    }
+    return [...map.values()].sort((a, b) => b.count - a.count);
+  }
+
   function sortedProcesses(): [string, Process][] {
     let entries = [...processes.entries()];
     if (searchQuery) {
@@ -111,12 +127,16 @@
           </button>
 
           {#if expanded === key}
+            {@const grouped = aggregateConnections(proc.connections)}
             <div class="conn-list">
-              {#each proc.connections as conn (conn.id)}
+              {#each grouped as g}
                 <div class="conn-row">
-                  <span class="conn-proto">{conn.protocol}</span>
-                  <span class="conn-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
-                  <span class="conn-pid">PID {conn.process?.pid ?? "?"}</span>
+                  <span class="conn-proto">{g.protocol}</span>
+                  <span class="conn-dest">{g.dest}</span>
+                  {#if g.count > 1}
+                    <span class="conn-count">{g.count}</span>
+                  {/if}
+                  <span class="conn-pid">PID {g.pid}</span>
                 </div>
               {/each}
             </div>
@@ -260,6 +280,16 @@
     font-family: "SF Mono", "Fira Code", monospace;
     font-size: 0.75rem;
     flex: 1;
+  }
+
+  .conn-count {
+    background: #313244;
+    color: #a6adc8;
+    padding: 0.05rem 0.4rem;
+    border-radius: 8px;
+    font-size: 0.65rem;
+    min-width: 20px;
+    text-align: center;
   }
 
   .conn-pid {

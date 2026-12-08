@@ -30,6 +30,10 @@ export function GetConnections(arg1) {
   return window['go']['app']['App']['GetConnections'](arg1);
 }
 
+export function GetDNSRecords(arg1) {
+  return window['go']['app']['App']['GetDNSRecords'](arg1);
+}
+
 export function GetDaemonStatus() {
   return window['go']['app']['App']['GetDaemonStatus']();
 }

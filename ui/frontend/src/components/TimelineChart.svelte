@@ -6,9 +6,9 @@
     labels?: string[];
   } = $props();
 
-  const W = 600;
-  const H = 160;
-  const PAD = { top: 28, right: 12, bottom: 22, left: 12 };
+  const W = 500;
+  const H = 200;
+  const PAD = { top: 10, right: 12, bottom: 22, left: 12 };
 
   let maxVal = $derived(Math.max(...allowed, ...blocked, 1));
 
@@ -57,15 +57,6 @@
 
 <div class="timeline-container">
   <svg viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid meet" class="timeline">
-    <!-- title -->
-    <text x={PAD.left} y="16" fill="#cdd6f4" font-size="11" font-weight="bold">{title}</text>
-
-    <!-- legend -->
-    <circle cx={PAD.left + 150} cy="12" r="4" fill="#a6e3a1" />
-    <text x={PAD.left + 158} y="16" fill="#a6adc8" font-size="8">Allowed</text>
-    <circle cx={PAD.left + 210} cy="12" r="4" fill="#f38ba8" />
-    <text x={PAD.left + 218} y="16" fill="#a6adc8" font-size="8">Blocked</text>
-
     <!-- grid lines -->
     {#each [0.25, 0.5, 0.75] as frac}
       <line
@@ -109,10 +100,14 @@
 <style>
   .timeline-container {
     width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
   }
 
   .timeline {
     width: 100%;
-    height: auto;
+    flex: 1;
+    min-height: 0;
   }
 </style>

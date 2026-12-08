@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { getBackend } from "../lib/wails";
+  import { getBackend, getRuntime } from "../lib/wails";
 
   let { connections = [], fullscreen = false, ontogglefullscreen }: {
     connections?: any[];
     fullscreen?: boolean;
     ontogglefullscreen?: () => void;
   } = $props();
+
+  // own connection store — don't rely solely on prop reactivity
+  let ownConnections: any[] = $state([]);
 
   let canvas: HTMLCanvasElement;
   let countries: any[] = [];
@@ -27,6 +30,14 @@
   let particlePhase = 0;
   let hoveredMarker: { x: number; y: number; conns: any[] } | null = $state(null);
 
+  // debug counters (hidden from UI, kept for console)
+  let debugTotal = 0;
+  let debugPublicIPs = 0;
+  let debugPrivateIPs = 0;
+  let debugHosts = 0;
+  let debugLookupOK = 0;
+  let debugLookupFail = 0;
+
   // persistent geo cache: IP or host -> result
   let geoCache: Map<string, { lat: number; lon: number; city: string; country: string }> = new Map();
   let pendingIPs = new Set<string>();
@@ -39,10 +50,10 @@
       const resp = await fetch("/world_map.json");
       countries = await resp.json();
       loaded = true;
-      draw();
+      requestAnimationFrame(() => draw());
     } catch {
       loaded = true;
-      draw();
+      requestAnimationFrame(() => draw());
     }
 
     const api = getBackend();
@@ -54,6 +65,41 @@
           draw();
         }
       } catch {}
+
+      // load history directly
+      try {
+        const conns = await api.GetConnections(500);
+        if (conns && conns.length > 0) {
+          ownConnections = conns;
+          processAllConnections();
+        }
+      } catch {}
+    }
+
+    // subscribe to live events
+    const rt = getRuntime();
+    if (rt) {
+      rt.EventsOn("connection:new", (conn: any) => {
+        ownConnections = [...ownConnections, conn];
+        processNewConnection(conn);
+      });
+      rt.EventsOn("daemon:status", (s: any) => {
+        if (s.connected) {
+          const api2 = getBackend();
+          if (api2) {
+            api2.GetConnections(500).then((conns: any) => {
+              if (conns && conns.length > 0) {
+                ownConnections = conns;
+                processedConnIds.clear();
+                markers = new Map();
+                allowedCount = 0;
+                blockedCount = 0;
+                processAllConnections();
+              }
+            }).catch(() => {});
+          }
+        }
+      });
     }
   }
 
@@ -66,6 +112,10 @@
     return () => {
       obs.disconnect();
       if (animFrame) cancelAnimationFrame(animFrame);
+      const rt2 = getRuntime();
+      if (rt2) {
+        rt2.EventsOff("connection:new");
+      }
     };
   });
 
@@ -89,16 +139,52 @@
       })() || ip.startsWith("fd") || ip.startsWith("fe80");
   }
 
-  $effect(() => {
+  function processNewConnection(conn: any) {
     if (!loaded) return;
+    const ip = conn.dst_ip;
+    const host = conn.dst_host;
+    const connKey = `${conn.id || ""}:${ip || host}:${conn.timestamp_ms || ""}`;
+    if (processedConnIds.has(connKey)) return;
+
+    debugTotal = ownConnections.length;
+
+    const geoByIP = ip ? geoCache.get(ip) : null;
+    const geoByHost = host ? geoCache.get(host) : null;
+    const geo = geoByIP || geoByHost;
+
+    if (geo) {
+      addMarker(conn, geo);
+      processedConnIds.add(connKey);
+    } else if (ip && !isPrivateIP(ip)) {
+      debugPublicIPs++;
+      if (!pendingIPs.has(ip)) {
+        pendingIPs.add(ip);
+        if (!batchTimer) batchTimer = window.setTimeout(flushBatch, 150);
+      }
+    } else if (host && host !== "unknown") {
+      debugHosts++;
+      if (!pendingHosts.has(host)) {
+        pendingHosts.add(host);
+        if (!batchTimer) batchTimer = window.setTimeout(flushBatch, 150);
+      }
+    } else {
+      debugPrivateIPs++;
+    }
+  }
+
+  function processAllConnections() {
+    if (!loaded) return;
+    debugPublicIPs = 0;
+    debugPrivateIPs = 0;
+    debugHosts = 0;
+    debugTotal = ownConnections.length;
     let needsLookup = false;
-    for (const conn of connections) {
+    for (const conn of ownConnections) {
       const ip = conn.dst_ip;
       const host = conn.dst_host;
       const connKey = `${conn.id || ""}:${ip || host}:${conn.timestamp_ms || ""}`;
       if (processedConnIds.has(connKey)) continue;
 
-      // try cache by IP first, then by hostname
       const geoByIP = ip ? geoCache.get(ip) : null;
       const geoByHost = host ? geoCache.get(host) : null;
       const geo = geoByIP || geoByHost;
@@ -107,22 +193,26 @@
         addMarker(conn, geo);
         processedConnIds.add(connKey);
       } else if (ip && !isPrivateIP(ip)) {
+        debugPublicIPs++;
         if (!pendingIPs.has(ip)) {
           pendingIPs.add(ip);
           needsLookup = true;
         }
-      } else if (host) {
+      } else if (host && host !== "unknown") {
+        debugHosts++;
         if (!pendingHosts.has(host)) {
           pendingHosts.add(host);
           needsLookup = true;
         }
+      } else {
+        debugPrivateIPs++;
       }
     }
     if (needsLookup && !batchTimer) {
       batchTimer = window.setTimeout(flushBatch, 150);
     }
     draw();
-  });
+  }
 
   function addMarker(conn: any, geo: { lat: number; lon: number; city: string; country: string }) {
     conn._country = geo.country;
@@ -165,8 +255,10 @@
       try {
         const results = await api.GeoLookupBatch(ipBatch);
         if (results) {
+          let count = 0;
           for (const [ip, geo] of Object.entries(results)) {
             if (geo) {
+              count++;
               geoCache.set(ip, {
                 lat: geo.lat as number,
                 lon: geo.lon as number,
@@ -175,11 +267,18 @@
               });
             }
           }
+          debugLookupOK += count;
+          debugLookupFail += ipBatch.length - count;
+        } else {
+          debugLookupFail += ipBatch.length;
         }
-      } catch {}
+      } catch (e) {
+        debugLookupFail += ipBatch.length;
+        console.warn("[WorldMap] IP batch lookup failed:", e);
+      }
     }
 
-    // lookup hostnames (for connections with private IPs)
+    // lookup hostnames (for connections with private IPs — resolves DNS then looks up IP)
     const hostBatch = [...pendingHosts].slice(0, 100);
     for (const h of hostBatch) pendingHosts.delete(h);
     if (hostBatch.length > 0) {
@@ -197,11 +296,13 @@
             }
           }
         }
-      } catch {}
+      } catch (e) {
+        console.warn("[WorldMap] Host batch lookup failed:", e);
+      }
     }
 
     // process connections with newly cached results
-    for (const conn of connections) {
+    for (const conn of ownConnections) {
       const ip = conn.dst_ip;
       const host = conn.dst_host;
       const connKey = `${conn.id || ""}:${ip || host}:${conn.timestamp_ms || ""}`;
@@ -406,7 +507,7 @@
 
     // stats panel
     ctx.fillStyle = "rgba(24,24,37,0.88)";
-    roundRect(ctx, 12, h - 60, 180, 50, 6); ctx.fill();
+    roundRect(ctx, 12, h - 60, 190, 50, 6); ctx.fill();
     ctx.font = "600 9px sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = "#cdd6f4";
@@ -419,12 +520,21 @@
     // marker tooltip
     if (hoveredMarker && hoveredMarker.conns.length > 0) {
       const tt = hoveredMarker;
-      const lines = tt.conns.slice(0, 5).map((c: any) =>
-        `${c.process} → ${c.dst}:${c.ip ? "" : ""} (${c.action})`
+      // aggregate by process+destination
+      const aggMap = new Map<string, { process: string; dst: string; action: string; count: number }>();
+      for (const c of tt.conns) {
+        const key = `${c.process}|${c.dst}`;
+        const existing = aggMap.get(key);
+        if (existing) { existing.count++; }
+        else { aggMap.set(key, { process: c.process, dst: c.dst, action: c.action, count: 1 }); }
+      }
+      const agg = [...aggMap.values()].sort((a, b) => b.count - a.count);
+      const lines = agg.slice(0, 5).map(a =>
+        `${a.process} → ${a.dst}${a.count > 1 ? ` (${a.count})` : ""}`
       );
-      if (tt.conns.length > 5) lines.push(`...and ${tt.conns.length - 5} more`);
+      if (agg.length > 5) lines.push(`...and ${agg.length - 5} more`);
       const loc = tt.conns[0]?.city ? `${tt.conns[0].city}, ${tt.conns[0].country}` : tt.conns[0]?.country || "";
-      if (loc) lines.unshift(loc);
+      if (loc) lines.unshift(`${loc} — ${tt.conns.length} connections`);
 
       ctx.font = "600 9px sans-serif";
       const lineH = 14;
@@ -576,8 +686,21 @@
   }
 
   function clamp() {
-    centerLon = Math.max(-180, Math.min(180, centerLon));
-    centerLat = Math.max(-85, Math.min(85, centerLat));
+    const latSpan = 180 / zoom;
+    const halfLat = latSpan / 2;
+    const minLat = -90 + halfLat;
+    const maxLat = 90 - halfLat;
+    centerLat = Math.max(Math.min(minLat, maxLat), Math.min(Math.max(minLat, maxLat), centerLat));
+
+    const lonSpan = 360 / zoom;
+    const halfLon = lonSpan / 2;
+    const minLon = -180 + halfLon;
+    const maxLon = 180 - halfLon;
+    if (minLon < maxLon) {
+      centerLon = Math.max(minLon, Math.min(maxLon, centerLon));
+    } else {
+      centerLon = 0;
+    }
   }
 </script>
 

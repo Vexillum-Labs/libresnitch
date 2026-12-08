@@ -32,9 +32,13 @@ declare global {
             defaultAction: string,
             promptTimeout: number
           ): Promise<void>;
+          GetDNSRecords(limit: number): Promise<Record<string, unknown>>;
           GeoLookup(ip: string): Promise<Record<string, unknown> | null>;
           GeoLookupBatch(
             ips: string[]
+          ): Promise<Record<string, Record<string, unknown>>>;
+          GeoLookupHosts(
+            hosts: string[]
           ): Promise<Record<string, Record<string, unknown>>>;
           GeoLookupHome(): Promise<Record<string, unknown>>;
         };

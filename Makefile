@@ -76,6 +76,7 @@ install:
 	install -Dm644 assets/icon.svg /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
 	install -Dm644 ui/appicon.png /usr/share/icons/hicolor/512x512/apps/libresnitch.png
 	install -dm755 /etc/libresnitch/rules
+	-gtk-update-icon-cache -f /usr/share/icons/hicolor/ 2>/dev/null
 	@echo ""
 	@echo "Installed. To enable on boot:"
 	@echo "  sudo systemctl daemon-reload"

@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
+	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
@@ -29,6 +30,7 @@ type Server struct {
 
 	ruleEngine     *rules.Engine
 	stats          *statistics.Stats
+	dnsTracker     *dns.Tracker
 	startTime      time.Time
 	grpcServer     *grpc.Server
 	version        string
@@ -49,10 +51,11 @@ type Server struct {
 	paused   bool
 }
 
-func New(ruleEngine *rules.Engine, stats *statistics.Stats, version string, defaultVerdict core.Verdict) *Server {
+func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, version string, defaultVerdict core.Verdict) *Server {
 	return &Server{
 		ruleEngine:      ruleEngine,
 		stats:           stats,
+		dnsTracker:      dnsTracker,
 		startTime:       time.Now(),
 		version:         version,
 		defaultVerdict:  defaultVerdict,
@@ -479,6 +482,31 @@ func ruleToProto(r *rules.Rule) *pb.Rule {
 		Priority:     int32(r.Priority),
 		ExpiresAt:    r.ExpiresAt,
 	}
+}
+
+func (s *Server) GetDNSRecords(_ context.Context, req *pb.GetDNSRequest) (*pb.DNSRecordList, error) {
+	limit := int(req.Limit)
+	if limit <= 0 {
+		limit = 100
+	}
+	records := s.dnsTracker.GetHistory(limit)
+	out := make([]*pb.DNSRecord, len(records))
+	for i, r := range records {
+		out[i] = &pb.DNSRecord{
+			Domain:      r.Domain,
+			Ips:         r.IPs,
+			QueryType:   r.QueryType,
+			Process:     r.Process,
+			ProcessPath: r.ProcPath,
+			TimestampMs: r.Timestamp.UnixMilli(),
+			Ttl:         r.TTL,
+		}
+	}
+	return &pb.DNSRecordList{
+		Records:            out,
+		TotalQueries:       s.dnsTracker.TotalQueries(),
+		ActiveCacheEntries: uint64(s.dnsTracker.Len()),
+	}, nil
 }
 
 func protoToRule(r *pb.Rule) *rules.Rule {

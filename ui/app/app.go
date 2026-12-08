@@ -383,6 +383,35 @@ func (a *App) GetConnections(limit int) ([]map[string]any, error) {
 	return out, nil
 }
 
+func (a *App) GetDNSRecords(limit int) (map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.GetDNSRecords(context.Background(), &pb.GetDNSRequest{
+		Limit: uint32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	records := make([]map[string]any, len(resp.Records))
+	for i, r := range resp.Records {
+		records[i] = map[string]any{
+			"domain":       r.Domain,
+			"ips":          r.Ips,
+			"query_type":   r.QueryType,
+			"process":      r.Process,
+			"process_path": r.ProcessPath,
+			"timestamp_ms": r.TimestampMs,
+			"ttl":          r.Ttl,
+		}
+	}
+	return map[string]any{
+		"records":              records,
+		"total_queries":        resp.TotalQueries,
+		"active_cache_entries": resp.ActiveCacheEntries,
+	}, nil
+}
+
 type UISettings struct {
 	DaemonAddr    string `json:"daemon_addr"`
 	DefaultAction string `json:"default_action"`

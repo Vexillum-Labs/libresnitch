@@ -85,7 +85,7 @@ func main() {
 		defVerdict = core.VerdictAllow
 	}
 
-	srv := server.New(ruleEngine, stats, version, defVerdict)
+	srv := server.New(ruleEngine, stats, dnsTracker, version, defVerdict)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)

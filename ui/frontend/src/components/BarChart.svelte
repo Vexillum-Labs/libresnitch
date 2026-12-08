@@ -35,13 +35,13 @@
   .bar-chart {
     display: flex;
     flex-direction: column;
-    gap: 6px;
   }
 
   .chart-title {
     font-size: 0.75rem;
     font-weight: 700;
     color: #cdd6f4;
+    margin-bottom: 10px;
   }
 
   .empty {

@@ -165,7 +165,7 @@
     const labels: string[] = [];
     const allowed: number[] = [];
     const blocked: number[] = [];
-    for (let i = 23; i >= 0; i--) {
+    for (let i = 5; i >= 0; i--) {
       const dt = new Date(now.getTime() - i * 3600000);
       const key = dt.toISOString().slice(0, 13);
       const bucket = hourBuckets.get(key);
@@ -347,8 +347,16 @@
     </div>
   </div>
 {:else if mapFullscreen}
-  <div class="map-fullscreen">
-    <WorldMap connections={allConnections} fullscreen={true} ontogglefullscreen={() => mapFullscreen = false} />
+  <div class="panel-fullscreen">
+    <div class="panel-fullscreen-inner map-fullscreen-inner">
+      <div class="panel-fullscreen-header">
+        <span class="panel-title">Network Map &mdash; {allConnections.length} connections</span>
+        <button class="close-btn" onclick={() => mapFullscreen = false}>&times;</button>
+      </div>
+      <div class="map-fullscreen-body">
+        <WorldMap connections={allConnections} fullscreen={true} ontogglefullscreen={() => mapFullscreen = false} />
+      </div>
+    </div>
   </div>
 {:else}
 <div class="dashboard">
@@ -377,13 +385,22 @@
 
   <div class="map-charts-row">
     <div class="panel map-panel">
-      <span class="panel-title">Network Map</span>
+      <div class="panel-header">
+        <span class="panel-title">Network Map</span>
+      </div>
       <div class="map-section">
         <WorldMap connections={allConnections} fullscreen={false} ontogglefullscreen={() => mapFullscreen = true} />
       </div>
     </div>
     <div class="side-charts">
       <div class="panel timeline-wrap">
+        <div class="panel-header">
+          <span class="panel-title">Connection Activity</span>
+          <div class="timeline-legend">
+            <span class="legend-dot" style:background="#a6e3a1"></span> Allowed
+            <span class="legend-dot" style:background="#f38ba8"></span> Blocked
+          </div>
+        </div>
         <TimelineChart allowed={timelineAllowed} blocked={timelineBlocked} labels={timelineLabels} />
       </div>
       <div class="panel donut-wrap">
@@ -430,7 +447,9 @@
       {/if}
     </div>
     <div class="panel summary-panel">
-      <span class="panel-title">Summary</span>
+      <div class="panel-header">
+        <span class="panel-title">Summary</span>
+      </div>
       <div class="summary-grid">
         <div class="summary-item">
           <span class="summary-value" style:color="#89b4fa">{uniqueApps}</span>
@@ -454,7 +473,9 @@
 
   <div class="extra-row">
     <div class="panel">
-      <span class="panel-title">Connection Rate</span>
+      <div class="panel-header">
+        <span class="panel-title">Connection Rate</span>
+      </div>
       <div class="rate-chart">
         {#each connRateBuckets as val, i}
           <div class="rate-bar" style:height="{Math.max(2, (val / maxRate) * 100)}%" style:background={val > 0 ? "#89b4fa" : "#313244"} title="{val} conn/10s"></div>
@@ -588,7 +609,7 @@
     background: #1e1e2e;
     border: 1px solid #313244;
     border-radius: 8px;
-    padding: 10px;
+    padding: 12px;
   }
 
   .panel-title {
@@ -596,17 +617,14 @@
     font-size: 0.75rem;
     font-weight: 700;
     color: #cdd6f4;
-    margin-bottom: 8px;
+    margin: 0;
   }
 
   .panel-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-  }
-
-  .panel-header .panel-title {
-    margin-bottom: 0;
+    margin-bottom: 10px;
   }
 
   .expand-btn {
@@ -623,13 +641,6 @@
   .expand-btn:hover {
     color: #cdd6f4;
     border-color: #45475a;
-  }
-
-  .map-fullscreen {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    background: #0f1117;
   }
 
   .panel-fullscreen {
@@ -686,6 +697,19 @@
     flex: 1;
   }
 
+  .map-fullscreen-inner {
+    width: 94%;
+    max-width: 1400px;
+    max-height: 92vh;
+  }
+
+  .map-fullscreen-body {
+    flex: 1;
+    min-height: 500px;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+  }
+
   .map-charts-row {
     display: grid;
     grid-template-columns: 3fr 2fr;
@@ -695,11 +719,14 @@
 
   .map-panel {
     padding: 10px 10px 0;
+    display: flex;
+    flex-direction: column;
   }
 
   .map-section {
     border-radius: 6px;
     overflow: hidden;
+    flex: 1;
     min-height: 390px;
   }
 
@@ -712,6 +739,8 @@
   .timeline-wrap {
     flex: 1;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
 
   .donut-wrap {
@@ -726,10 +755,24 @@
     gap: 10px;
   }
 
+  .bars-row > .panel {
+    min-height: 150px;
+  }
+
   .bottom-row {
     display: grid;
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: 1fr 1fr;
     gap: 10px;
+  }
+
+  .bottom-row > .panel {
+    min-height: 180px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bottom-row > .panel .activity-scroll {
+    flex: 1;
   }
 
   .activity-scroll {
@@ -810,24 +853,33 @@
     padding: 1rem 0;
   }
 
+  .summary-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
   .summary-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    gap: 10px;
+    flex: 1;
   }
 
   .summary-item {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 10px 8px;
+    justify-content: center;
+    padding: 16px 8px;
     background: #181825;
-    border-radius: 6px;
+    border-radius: 8px;
+    min-height: 80px;
   }
 
   .summary-value {
-    font-size: 1.5rem;
+    font-size: 1.8rem;
     font-weight: 700;
+    line-height: 1.2;
   }
 
   .summary-label {
@@ -835,13 +887,35 @@
     color: #585b70;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    margin-top: 2px;
+    margin-top: 4px;
   }
 
   .extra-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
+  }
+
+  .extra-row > .panel {
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .timeline-legend {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.6rem;
+    color: #a6adc8;
+  }
+
+  .legend-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-left: 6px;
   }
 
   .rate-chart {

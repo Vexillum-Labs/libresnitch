@@ -38,7 +38,8 @@ func isPrivateIP(ip string) bool {
 
 func (a *App) GeoLookupHosts(hosts []string) map[string]*GeoResult {
 	results := make(map[string]*GeoResult)
-	var uncached []string
+	var resolvedIPs []string
+	hostToIP := make(map[string]string)
 
 	geoCacheMu.RLock()
 	for _, h := range hosts {
@@ -47,73 +48,46 @@ func (a *App) GeoLookupHosts(hosts []string) map[string]*GeoResult {
 		}
 		if r, ok := geoCache[h]; ok {
 			results[h] = r
-		} else {
-			uncached = append(uncached, h)
+			continue
 		}
+		addrs, err := net.LookupHost(h)
+		if err != nil || len(addrs) == 0 {
+			log.Printf("[geo] DNS resolve failed for %s: %v", h, err)
+			continue
+		}
+		ip := addrs[0]
+		if isPrivateIP(ip) {
+			continue
+		}
+		if r, ok := geoCache[ip]; ok {
+			results[h] = r
+			geoCacheMu.RUnlock()
+			geoCacheMu.Lock()
+			geoCache[h] = r
+			geoCacheMu.Unlock()
+			geoCacheMu.RLock()
+			continue
+		}
+		hostToIP[h] = ip
+		resolvedIPs = append(resolvedIPs, ip)
 	}
 	geoCacheMu.RUnlock()
 
-	if len(uncached) == 0 {
+	if len(resolvedIPs) == 0 {
 		return results
 	}
 
-	for i := 0; i < len(uncached); i += 100 {
-		end := i + 100
-		if end > len(uncached) {
-			end = len(uncached)
-		}
-		chunk := uncached[i:end]
+	log.Printf("[geo] host batch: resolved %d hostnames to IPs, looking up", len(resolvedIPs))
+	ipResults := a.GeoLookupBatch(resolvedIPs)
 
-		type batchReq struct {
-			Query  string `json:"query"`
-			Fields string `json:"fields"`
+	geoCacheMu.Lock()
+	for host, ip := range hostToIP {
+		if r, ok := ipResults[ip]; ok {
+			geoCache[host] = r
+			results[host] = r
 		}
-		batch := make([]batchReq, len(chunk))
-		for j, h := range chunk {
-			batch[j] = batchReq{Query: h, Fields: "status,lat,lon,city,country,countryCode,query"}
-		}
-
-		body, _ := json.Marshal(batch)
-		log.Printf("[geo] host batch lookup: %d hosts", len(chunk))
-		resp, err := geoClient.Post("http://ip-api.com/batch", "application/json", strings.NewReader(string(body)))
-		if err != nil {
-			log.Printf("[geo] host batch error: %v", err)
-			continue
-		}
-
-		var items []struct {
-			Status      string  `json:"status"`
-			Query       string  `json:"query"`
-			Lat         float64 `json:"lat"`
-			Lon         float64 `json:"lon"`
-			City        string  `json:"city"`
-			Country     string  `json:"country"`
-			CountryCode string  `json:"countryCode"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
-			log.Printf("[geo] host batch decode error: %v", err)
-			resp.Body.Close()
-			continue
-		}
-		resp.Body.Close()
-
-		log.Printf("[geo] host batch got %d results", len(items))
-		geoCacheMu.Lock()
-		for _, item := range items {
-			if item.Status == "success" {
-				r := &GeoResult{
-					Lat:         item.Lat,
-					Lon:         item.Lon,
-					City:        item.City,
-					Country:     item.Country,
-					CountryCode: item.CountryCode,
-				}
-				geoCache[item.Query] = r
-				results[item.Query] = r
-			}
-		}
-		geoCacheMu.Unlock()
 	}
+	geoCacheMu.Unlock()
 
 	return results
 }

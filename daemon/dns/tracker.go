@@ -13,10 +13,26 @@ type Record struct {
 	ExpiresAt time.Time
 }
 
+type QueryRecord struct {
+	Domain    string
+	IPs       []string
+	QueryType string
+	Process   string
+	ProcPath  string
+	TTL       uint32
+	Timestamp time.Time
+}
+
+const maxQueryHistory = 500
+
 type Tracker struct {
 	mu      sync.RWMutex
 	domains map[string]*Record // IP -> domain record
 	done    chan struct{}
+
+	queryMu      sync.RWMutex
+	queryHistory []QueryRecord
+	totalQueries uint64
 }
 
 func NewTracker() *Tracker {
@@ -46,16 +62,69 @@ func (t *Tracker) Resolve(ip string) string {
 
 func (t *Tracker) Track(domain string, ips []string, ttl uint32) {
 	t.mu.Lock()
-	defer t.mu.Unlock()
-
 	ttlDur := time.Duration(ttl) * time.Second
 	if ttlDur < minTTL {
 		ttlDur = minTTL
 	}
-
 	rec := &Record{Domain: domain, IPs: ips, ExpiresAt: time.Now().Add(ttlDur)}
 	for _, ip := range ips {
 		t.domains[ip] = rec
+	}
+	t.mu.Unlock()
+
+	t.queryMu.Lock()
+	t.totalQueries++
+	t.queryHistory = append(t.queryHistory, QueryRecord{
+		Domain:    domain,
+		IPs:       ips,
+		QueryType: "A",
+		TTL:       ttl,
+		Timestamp: time.Now(),
+	})
+	if len(t.queryHistory) > maxQueryHistory {
+		t.queryHistory = t.queryHistory[len(t.queryHistory)-maxQueryHistory:]
+	}
+	t.queryMu.Unlock()
+}
+
+func (t *Tracker) SetQueryProcess(domain, process, procPath string) {
+	t.queryMu.Lock()
+	defer t.queryMu.Unlock()
+	for i := len(t.queryHistory) - 1; i >= 0; i-- {
+		if t.queryHistory[i].Domain == domain && t.queryHistory[i].Process == "" {
+			t.queryHistory[i].Process = process
+			t.queryHistory[i].ProcPath = procPath
+			break
+		}
+	}
+}
+
+func (t *Tracker) GetHistory(limit int) []QueryRecord {
+	t.queryMu.RLock()
+	defer t.queryMu.RUnlock()
+	if limit <= 0 || limit > len(t.queryHistory) {
+		limit = len(t.queryHistory)
+	}
+	start := len(t.queryHistory) - limit
+	out := make([]QueryRecord, limit)
+	copy(out, t.queryHistory[start:])
+	return out
+}
+
+func (t *Tracker) TotalQueries() uint64 {
+	t.queryMu.RLock()
+	defer t.queryMu.RUnlock()
+	return t.totalQueries
+}
+
+func (t *Tracker) SetQueryType(domain, queryType string) {
+	t.queryMu.Lock()
+	defer t.queryMu.Unlock()
+	for i := len(t.queryHistory) - 1; i >= 0; i-- {
+		if t.queryHistory[i].Domain == domain {
+			t.queryHistory[i].QueryType = queryType
+			return
+		}
 	}
 }
 

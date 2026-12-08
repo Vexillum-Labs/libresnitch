@@ -58,8 +58,8 @@
     font-size: 0.75rem;
     font-weight: 700;
     color: #cdd6f4;
-    margin-bottom: 4px;
-    align-self: center;
+    margin-bottom: 10px;
+    align-self: flex-start;
   }
 
   .donut {

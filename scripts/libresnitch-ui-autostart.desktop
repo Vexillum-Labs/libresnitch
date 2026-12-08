@@ -2,7 +2,7 @@
 Name=LibreSnitch UI
 Comment=Application-level firewall UI
 Exec=/usr/local/bin/libresnitch-ui
-Icon=/usr/share/icons/hicolor/scalable/apps/libresnitch.svg
+Icon=libresnitch
 Terminal=false
 Type=Application
 X-GNOME-Autostart-enabled=true

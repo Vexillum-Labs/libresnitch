@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
+	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
 
 func TestRecordAndGetConnections(t *testing.T) {
-	s := New(rules.NewEngine(), statistics.New(), "test", core.VerdictDeny)
+	s := New(rules.NewEngine(), statistics.New(), dns.NewTracker(), "test", core.VerdictDeny)
 
 	for i := 0; i < 5; i++ {
 		conn := &core.Connection{
@@ -43,7 +44,7 @@ func TestRecordAndGetConnections(t *testing.T) {
 }
 
 func TestHistoryLimit(t *testing.T) {
-	s := New(rules.NewEngine(), statistics.New(), "test", core.VerdictDeny)
+	s := New(rules.NewEngine(), statistics.New(), dns.NewTracker(), "test", core.VerdictDeny)
 
 	for i := 0; i < maxHistory+50; i++ {
 		s.RecordConnection(&core.Connection{
@@ -62,7 +63,7 @@ func TestHistoryLimit(t *testing.T) {
 }
 
 func TestGetConnectionsZeroLimit(t *testing.T) {
-	s := New(rules.NewEngine(), statistics.New(), "test", core.VerdictDeny)
+	s := New(rules.NewEngine(), statistics.New(), dns.NewTracker(), "test", core.VerdictDeny)
 
 	s.RecordConnection(&core.Connection{
 		ID:    1,

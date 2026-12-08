@@ -15,6 +15,7 @@ service DaemonUI {
   rpc GetConnections(GetConnectionsRequest) returns (ConnectionList);
   rpc SetPaused(PauseRequest) returns (RuleResponse);
   rpc GetPaused(Empty) returns (PauseStatus);
+  rpc GetDNSRecords(GetDNSRequest) returns (DNSRecordList);
 }
 
 message SubscribeRequest {}
@@ -132,4 +133,24 @@ message GetConnectionsRequest {
 
 message ConnectionList {
   repeated ConnectionRecord records = 1;
+}
+
+message GetDNSRequest {
+  uint32 limit = 1;
+}
+
+message DNSRecord {
+  string domain = 1;
+  repeated string ips = 2;
+  string query_type = 3;
+  string process = 4;
+  string process_path = 5;
+  int64 timestamp_ms = 6;
+  uint32 ttl = 7;
+}
+
+message DNSRecordList {
+  repeated DNSRecord records = 1;
+  uint64 total_queries = 2;
+  uint64 active_cache_entries = 3;
 }
