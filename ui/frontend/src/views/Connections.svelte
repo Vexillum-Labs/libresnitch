@@ -85,7 +85,9 @@
         rebuildStats();
       }
       fetchCount++;
-    } catch {}
+    } catch (e) {
+      console.error("fetchConnections failed:", e);
+    }
   }
 
   let searchTimeout: ReturnType<typeof setTimeout>;
@@ -132,6 +134,17 @@
     setTimeout(() => exportMessage = "", 5000);
   }
 
+  function waitForBackend(): Promise<any> {
+    const api = getBackend();
+    if (api) return Promise.resolve(api);
+    return new Promise((resolve) => {
+      const iv = setInterval(() => {
+        const a = getBackend();
+        if (a) { clearInterval(iv); resolve(a); }
+      }, 200);
+    });
+  }
+
   if (typeof window !== "undefined") {
     const rt = getRuntime();
     if (rt) {
@@ -140,17 +153,10 @@
         rebuildStats();
         fetchCount++;
       });
-
-      rt.EventsOn("stats:update", () => {
-        if (fetchCount === 0) fetchConnections();
-      });
     }
 
-    fetchConnections();
-    const iv = setInterval(() => {
-      if (fetchCount > 0) { clearInterval(iv); return; }
-      fetchConnections();
-    }, 2000);
+    // Wait for backend before first fetch
+    waitForBackend().then(() => fetchConnections());
     // Periodic refresh to keep the list current
     setInterval(fetchConnections, 5000);
   }
