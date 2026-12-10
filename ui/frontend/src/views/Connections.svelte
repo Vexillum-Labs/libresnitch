@@ -87,9 +87,6 @@
       if (records) {
         connections = [...records];
         rebuildStats();
-        appLog.info("Connections", `Loaded ${records.length} connections`);
-      } else {
-        appLog.warn("Connections", "GetConnections returned null");
       }
       fetchCount++;
     } catch (e: any) {
@@ -165,7 +162,9 @@
         connections = [conn, ...connections.slice(0, pageSize - 1)];
         rebuildStats();
         fetchCount++;
+        appLog.info("Connections", `Live: ${conn.process?.comm ?? "?"} → ${conn.dst_host || conn.dst_ip}:${conn.dst_port}`);
       });
+      appLog.info("Connections", "Event listeners registered");
 
       rt.EventsOn("daemon:status", (s: any) => {
         if (s.connected) fetchConnections();
