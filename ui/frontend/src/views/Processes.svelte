@@ -46,14 +46,16 @@
   }
 
   function addConnection(conn: any) {
-    const key = conn.process?.path ?? conn.process?.comm ?? "unknown";
+    const comm = conn.process?.comm || "unknown";
+    const path = conn.process?.path || "unknown";
+    const key = path !== "unknown" ? path : comm;
     const existing = processes.get(key);
     if (existing) {
-      existing.connections = [conn, ...existing.connections.slice(0, 99)];
+      existing.connections = [conn, ...existing.connections.slice(0, 999)];
     } else {
       processes.set(key, {
-        comm: conn.process?.comm ?? "unknown",
-        path: conn.process?.path ?? "—",
+        comm,
+        path: conn.process?.path || "—",
         pid: conn.process?.pid ?? 0,
         connections: [conn],
       });
@@ -74,7 +76,7 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const records = await api.GetConnections(500);
+      const records = await api.GetConnections(5000);
       if (records && records.length > 0) {
         for (const rec of records) {
           const conn: any = rec.connection ?? rec;
