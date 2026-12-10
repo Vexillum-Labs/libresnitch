@@ -448,8 +448,6 @@ func (s *Server) getConnectionsFromDB(req *pb.GetConnectionsRequest) (*pb.Connec
 		Limit:    int(req.Limit),
 		Offset:   int(req.Offset),
 	}
-	// Limit 0 = no limit (fetch all from DB)
-
 
 	rows, total, err := s.database.QueryConnections(f)
 	if err != nil {

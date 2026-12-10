@@ -217,7 +217,7 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const conns = await api.GetConnections(0);
+      const conns = await api.GetConnections(50000);
       if (conns) {
         for (const c of conns) trackConnection(c);
       }
@@ -399,9 +399,14 @@
 {:else}
 <div class="dashboard">
   {#if !connected && !dashLoaded}
-    <div class="dash-loading">
-      <div class="spinner"></div>
+    <div class="dash-overlay">
+      <div class="dash-spinner"></div>
       <p>Connecting to daemon...</p>
+    </div>
+  {:else if connected && !dashLoaded}
+    <div class="dash-overlay">
+      <div class="dash-spinner"></div>
+      <p>Loading data...</p>
     </div>
   {/if}
   <div class="title-row">
@@ -581,30 +586,34 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    position: relative;
   }
 
-  .dash-loading {
+  .dash-overlay {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 32px;
+    gap: 14px;
+    background: #1e1e2e;
+    z-index: 10;
     color: #a6adc8;
   }
 
-  .dash-loading .spinner {
-    width: 32px;
-    height: 32px;
-    border: 3px solid #21262d;
-    border-top-color: #58a6ff;
+  .dash-spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid #313244;
+    border-top-color: #89b4fa;
     border-radius: 50%;
     animation: dash-spin 0.8s linear infinite;
   }
 
-  .dash-loading p {
+  .dash-overlay p {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: 0.95rem;
   }
 
   .title-row {

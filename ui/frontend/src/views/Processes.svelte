@@ -76,7 +76,7 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const records = await api.GetConnections(0);
+      const records = await api.GetConnections(50000);
       if (records && records.length > 0) {
         for (const rec of records) {
           const conn: any = rec.connection ?? rec;

@@ -174,25 +174,19 @@ func (d *DB) QueryConnections(f *ConnectionFilter) ([]ConnectionRow, int64, erro
 		return nil, 0, err
 	}
 
+	limit := 50000
+	if f.Limit > 0 {
+		limit = f.Limit
+	}
 	offset := 0
 	if f.Offset > 0 {
 		offset = f.Offset
 	}
 
-	var query string
-	if f.Limit > 0 {
-		query = "SELECT id, protocol, src_ip, src_port, dst_ip, dst_port, dst_host, " +
-			"process_name, process_path, process_pid, cmdline, verdict, rule_name, timestamp_ms " +
-			"FROM connections" + where + " ORDER BY timestamp_ms DESC LIMIT ? OFFSET ?"
-		args = append(args, f.Limit, offset)
-	} else {
-		query = "SELECT id, protocol, src_ip, src_port, dst_ip, dst_port, dst_host, " +
-			"process_name, process_path, process_pid, cmdline, verdict, rule_name, timestamp_ms " +
-			"FROM connections" + where + " ORDER BY timestamp_ms DESC"
-		if offset > 0 {
-			query += fmt.Sprintf(" LIMIT -1 OFFSET %d", offset)
-		}
-	}
+	query := "SELECT id, protocol, src_ip, src_port, dst_ip, dst_port, dst_host, " +
+		"process_name, process_path, process_pid, cmdline, verdict, rule_name, timestamp_ms " +
+		"FROM connections" + where + " ORDER BY timestamp_ms DESC LIMIT ? OFFSET ?"
+	args = append(args, limit, offset)
 
 	rows, err := d.db.Query(query, args...)
 	if err != nil {
