@@ -19,7 +19,7 @@ import (
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
 
-const maxHistory = 500
+const maxHistory = 10000
 
 type connectionRecord struct {
 	conn      *core.Connection
@@ -449,7 +449,7 @@ func (s *Server) getConnectionsFromDB(req *pb.GetConnectionsRequest) (*pb.Connec
 		Offset:   int(req.Offset),
 	}
 	if f.Limit <= 0 {
-		f.Limit = 500
+		f.Limit = 5000
 	}
 
 	rows, total, err := s.database.QueryConnections(f)
