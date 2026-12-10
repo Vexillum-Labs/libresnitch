@@ -263,10 +263,20 @@
   }
 
   let dashLoaded = $state(false);
+  let historyLoaded = false;
 
   if (typeof window !== "undefined") {
-    fetchStats().then(() => { if (connected) dashLoaded = true; });
-    loadHistory();
+    waitForBackend().then(() => {
+      fetchStats().then(() => {
+        if (connected) {
+          dashLoaded = true;
+          if (!historyLoaded) {
+            historyLoaded = true;
+            loadHistory();
+          }
+        }
+      });
+    });
     setInterval(fetchStats, 2000);
     setInterval(rebuildCountries, 5000);
     setInterval(rebuildTimeline, 10000);
@@ -285,7 +295,10 @@
         connected = s.connected;
         if (s.connected) {
           dashLoaded = true;
-          loadHistory();
+          if (!historyLoaded) {
+            historyLoaded = true;
+            loadHistory();
+          }
         }
       });
 
@@ -306,7 +319,6 @@
         };
         syncUptime(stats.uptime);
         updateSparklines();
-        loadHistory();
       });
 
       rt.EventsOn("daemon:info", (info: any) => {

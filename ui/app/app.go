@@ -99,15 +99,19 @@ func (a *App) connect() error {
 func (a *App) subscribeEvents() {
 	stream, err := a.client.Subscribe(context.Background(), &pb.SubscribeRequest{})
 	if err != nil {
+		fmt.Println("[UI] Subscribe failed:", err)
 		return
 	}
+	fmt.Println("[UI] Event stream started")
 
 	for {
 		evt, err := stream.Recv()
 		if err == io.EOF {
+			fmt.Println("[UI] Event stream EOF")
 			return
 		}
 		if err != nil {
+			fmt.Println("[UI] Event stream error:", err)
 			return
 		}
 
