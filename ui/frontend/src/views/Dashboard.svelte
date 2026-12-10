@@ -218,25 +218,87 @@
     try {
       const api = await waitForBackend();
       const conns = await api.GetConnections(50000);
-      if (conns) {
-        for (const c of conns) trackConnection(c);
+      if (conns && conns.length > 0) {
+        batchLoadConnections(conns);
       }
-      // Separately fetch blocked connections to ensure we have them
-      // even if they're outside the most recent 5000
+      historyLoaded = true;
       if (blockedAttempts.length === 0 && stats.denied > 0) {
         try {
           const blocked = await api.GetConnectionsFiltered(100, 0, "", "", "", 0, "deny", "", "", 0, 0);
           if (blocked && blocked.length > 0) {
-            for (const c of blocked) {
-              const isDupe = blockedAttempts.some((b: any) => b.id === c.id);
-              if (!isDupe) trackConnection(c);
-            }
+            const newBlocked = blocked.filter((c: any) => !blockedAttempts.some((b: any) => b.id === c.id));
+            if (newBlocked.length > 0) batchLoadConnections(newBlocked);
           }
         } catch {}
       }
     } catch (e) {
       console.error("Dashboard loadHistory failed:", e);
+      historyLoaded = true;
     }
+  }
+
+  function batchLoadConnections(conns: any[]) {
+    const localAppCounts = new Map(appCounts);
+    const localDestCounts = new Map(destCounts);
+    const localPortCounts = new Map(portCounts);
+    const localProtocolCounts = new Map(protocolCounts);
+    const localHourBuckets = new Map(hourBuckets);
+    const localBlocked: any[] = [...blockedAttempts];
+    const localDns: any[] = [...dnsQueries];
+    const localAll: any[] = [...allConnections];
+    const localRecent: any[] = [...recentActivity];
+
+    for (const conn of conns) {
+      localAll.push(conn);
+
+      const proc = conn.process?.comm || conn.process?.path || "unknown";
+      localAppCounts.set(proc, (localAppCounts.get(proc) || 0) + 1);
+
+      const dest = conn.dst_host || conn.dst_ip || "unknown";
+      localDestCounts.set(dest, (localDestCounts.get(dest) || 0) + 1);
+
+      const port = String(conn.dst_port || "?");
+      const portLabel = PORT_NAMES[port] || port;
+      localPortCounts.set(portLabel, (localPortCounts.get(portLabel) || 0) + 1);
+
+      const connTime = conn.timestamp_ms ? new Date(conn.timestamp_ms) : new Date();
+      const bucketKey = Math.floor(connTime.getTime() / 300000).toString();
+      const bucket = localHourBuckets.get(bucketKey) || { a: 0, b: 0 };
+      const isBlocked = conn.verdict?.toLowerCase().includes("deny") || conn.verdict?.toLowerCase().includes("drop");
+      if (isBlocked) bucket.b++;
+      else bucket.a++;
+      localHourBuckets.set(bucketKey, bucket);
+
+      const proto = (conn.protocol || "TCP").toUpperCase();
+      localProtocolCounts.set(proto, (localProtocolCounts.get(proto) || 0) + 1);
+
+      const dstPort = Number(conn.dst_port);
+      if (dstPort === 53 || dstPort === 853) {
+        localDns.push({ host: dest, process: proc, port: dstPort, time: conn.timestamp_ms });
+      }
+
+      if (isBlocked) localBlocked.push(conn);
+    }
+
+    // Set reactive state once
+    allConnections = localAll;
+    recentActivity = conns.slice(-100).reverse();
+    appCounts = localAppCounts;
+    destCounts = localDestCounts;
+    portCounts = localPortCounts;
+    protocolCounts = localProtocolCounts;
+    hourBuckets = localHourBuckets;
+
+    topApps = [...localAppCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+    uniqueApps = localAppCounts.size;
+    topDests = [...localDestCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+    uniqueDests = localDestCounts.size;
+    topPorts = [...localPortCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+    topProtocols = [...localProtocolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
+    blockedAttempts = localBlocked.slice(-100);
+    dnsQueries = localDns.slice(-100);
+
+    rebuildTimeline();
   }
 
   function rebuildCountries() {
@@ -263,7 +325,7 @@
   }
 
   let dashLoaded = $state(false);
-  let historyLoaded = false;
+  let historyLoaded = $state(false);
 
   if (typeof window !== "undefined") {
     waitForBackend().then(() => {
@@ -443,23 +505,43 @@
             <span class="legend-dot" style:background="#f38ba8"></span> Blocked
           </div>
         </div>
-        <TimelineChart allowed={timelineAllowed} blocked={timelineBlocked} labels={timelineLabels} />
+        {#if !historyLoaded}
+          <div class="panel-loading"><span class="mini-spinner"></span> Loading activity...</div>
+        {:else}
+          <TimelineChart allowed={timelineAllowed} blocked={timelineBlocked} labels={timelineLabels} />
+        {/if}
       </div>
       <div class="panel donut-wrap">
-        <DonutChart allowed={stats.allowed} blocked={stats.denied} />
+        {#if !historyLoaded}
+          <div class="panel-loading"><span class="mini-spinner"></span> Loading data...</div>
+        {:else}
+          <DonutChart allowed={stats.allowed} blocked={stats.denied} />
+        {/if}
       </div>
     </div>
   </div>
 
   <div class="bars-row">
     <div class="panel">
-      <BarChart title="Top Applications" items={topApps} />
+      {#if !historyLoaded}
+        <div class="panel-loading"><span class="mini-spinner"></span> Loading applications...</div>
+      {:else}
+        <BarChart title="Top Applications" items={topApps} />
+      {/if}
     </div>
     <div class="panel">
-      <BarChart title="Top Destinations" items={topDests} />
+      {#if !historyLoaded}
+        <div class="panel-loading"><span class="mini-spinner"></span> Loading destinations...</div>
+      {:else}
+        <BarChart title="Top Destinations" items={topDests} />
+      {/if}
     </div>
     <div class="panel">
-      <BarChart title="Top Ports" items={topPorts} />
+      {#if !historyLoaded}
+        <div class="panel-loading"><span class="mini-spinner"></span> Loading ports...</div>
+      {:else}
+        <BarChart title="Top Ports" items={topPorts} />
+      {/if}
     </div>
   </div>
 
@@ -469,8 +551,10 @@
         <span class="panel-title">Recent Activity</span>
         <button class="expand-btn" onclick={() => expandedPanel = "activity"} title="Expand">{recentActivity.length} &middot; &#x26F6;</button>
       </div>
-      {#if recentActivity.length === 0}
+      {#if !historyLoaded}
         <div class="empty-hint"><span class="mini-spinner"></span> Loading activity...</div>
+      {:else if recentActivity.length === 0}
+        <div class="empty-hint">No activity yet</div>
       {:else}
         <div class="activity-scroll">
           {#each recentActivity.slice(0, 10) as conn}
@@ -518,18 +602,30 @@
       <div class="panel-header">
         <span class="panel-title">Connection Rate</span>
       </div>
-      <div class="rate-chart">
-        {#each connRateBuckets as val, i}
-          <div class="rate-bar" style:height="{Math.max(2, (val / maxRate) * 100)}%" style:background={val > 0 ? "#89b4fa" : "#313244"} title="{val} conn/10s"></div>
-        {/each}
-      </div>
-      <div class="rate-label">{connRateBuckets[29]} conn/10s &mdash; last 5 min</div>
+      {#if !historyLoaded}
+        <div class="panel-loading"><span class="mini-spinner"></span> Loading rate data...</div>
+      {:else}
+        <div class="rate-chart">
+          {#each connRateBuckets as val, i}
+            <div class="rate-bar" style:height="{Math.max(2, (val / maxRate) * 100)}%" style:background={val > 0 ? "#89b4fa" : "#313244"} title="{val} conn/10s"></div>
+          {/each}
+        </div>
+        <div class="rate-label">{connRateBuckets[29]} conn/10s &mdash; last 5 min</div>
+      {/if}
     </div>
     <div class="panel">
-      <BarChart title="Protocols" items={topProtocols} />
+      {#if !historyLoaded}
+        <div class="panel-loading"><span class="mini-spinner"></span> Loading protocols...</div>
+      {:else}
+        <BarChart title="Protocols" items={topProtocols} />
+      {/if}
     </div>
     <div class="panel">
-      <BarChart title="Top Countries" items={topCountries} />
+      {#if !historyLoaded}
+        <div class="panel-loading"><span class="mini-spinner"></span> Loading countries...</div>
+      {:else}
+        <BarChart title="Top Countries" items={topCountries} />
+      {/if}
     </div>
   </div>
 
@@ -539,7 +635,9 @@
         <span class="panel-title">Blocked Attempts</span>
         <button class="expand-btn" onclick={() => expandedPanel = "blocked"} title="Expand">{blockedAttempts.length} &middot; &#x26F6;</button>
       </div>
-      {#if blockedAttempts.length === 0}
+      {#if !historyLoaded}
+        <div class="empty-hint"><span class="mini-spinner"></span> Loading blocked attempts...</div>
+      {:else if blockedAttempts.length === 0}
         <div class="empty-hint">No blocked connections yet</div>
       {:else}
         <div class="activity-scroll">
@@ -562,7 +660,9 @@
         <span class="panel-title">DNS Queries</span>
         <button class="expand-btn" onclick={() => expandedPanel = "dns"} title="Expand">{dnsQueries.length} &middot; &#x26F6;</button>
       </div>
-      {#if dnsQueries.length === 0}
+      {#if !historyLoaded}
+        <div class="empty-hint"><span class="mini-spinner"></span> Loading DNS queries...</div>
+      {:else if dnsQueries.length === 0}
         <div class="empty-hint">No DNS traffic observed yet</div>
       {:else}
         <div class="activity-scroll">
@@ -878,6 +978,17 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  .panel-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 2rem 0;
+    color: #585b70;
+    font-size: 0.8rem;
+    flex: 1;
   }
 
   .mini-spinner {

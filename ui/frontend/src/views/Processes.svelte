@@ -78,12 +78,26 @@
       const api = await waitForBackend();
       const records = await api.GetConnections(50000);
       if (records && records.length > 0) {
+        const localProcs = new Map(processes);
         for (const rec of records) {
           const conn: any = rec.connection ?? rec;
           if ((rec as any).verdict) conn.verdict = (rec as any).verdict;
-          addConnection(conn);
+          const comm = conn.process?.comm || "unknown";
+          const path = conn.process?.path || "unknown";
+          const key = path !== "unknown" ? path : comm;
+          const existing = localProcs.get(key);
+          if (existing) {
+            existing.connections.push(conn);
+          } else {
+            localProcs.set(key, {
+              comm,
+              path: conn.process?.path || "—",
+              pid: conn.process?.pid ?? 0,
+              connections: [conn],
+            });
+          }
         }
-        processes = new Map(processes);
+        processes = localProcs;
         rebuildStats();
       }
     } catch (e) {
