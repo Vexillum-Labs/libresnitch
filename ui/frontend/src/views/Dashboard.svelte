@@ -262,11 +262,11 @@
     uptimeSynced = true;
   }
 
-  let dashLoaded = false;
+  let dashLoaded = $state(false);
 
   if (typeof window !== "undefined") {
-    fetchStats();
-    loadHistory().then(() => { dashLoaded = true; });
+    fetchStats().then(() => { if (connected) dashLoaded = true; });
+    loadHistory();
     setInterval(fetchStats, 2000);
     setInterval(rebuildCountries, 5000);
     setInterval(rebuildTimeline, 10000);
@@ -283,7 +283,10 @@
     if (rt) {
       rt.EventsOn("daemon:status", (s: any) => {
         connected = s.connected;
-        if (s.connected) loadHistory();
+        if (s.connected) {
+          dashLoaded = true;
+          loadHistory();
+        }
       });
 
       rt.EventsOn("connection:new", (conn: any) => {
@@ -293,6 +296,7 @@
 
       rt.EventsOn("stats:update", (s: any) => {
         connected = true;
+        dashLoaded = true;
         stats = {
           total: s.total ?? 0,
           allowed: s.allowed ?? 0,
@@ -302,9 +306,7 @@
         };
         syncUptime(stats.uptime);
         updateSparklines();
-        if (!dashLoaded) {
-          loadHistory().then(() => { dashLoaded = true; });
-        }
+        loadHistory();
       });
 
       rt.EventsOn("daemon:info", (info: any) => {
@@ -397,18 +399,13 @@
     </div>
   </div>
 {:else}
+{#if !dashLoaded}
+<div class="dash-loading-screen">
+  <div class="dash-spinner"></div>
+  <p>{connected ? 'Loading data...' : 'Connecting to daemon...'}</p>
+</div>
+{:else}
 <div class="dashboard">
-  {#if !connected && !dashLoaded}
-    <div class="dash-overlay">
-      <div class="dash-spinner"></div>
-      <p>Connecting to daemon...</p>
-    </div>
-  {:else if connected && !dashLoaded}
-    <div class="dash-overlay">
-      <div class="dash-spinner"></div>
-      <p>Loading data...</p>
-    </div>
-  {/if}
   <div class="title-row">
     <h2>Dashboard</h2>
     <span class="status-dot" class:online={connected && !paused} class:paused={connected && paused}
@@ -580,40 +577,38 @@
   </div>
 </div>
 {/if}
+{/if}
 
 <style>
-  .dashboard {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    position: relative;
-  }
-
-  .dash-overlay {
-    position: absolute;
-    inset: 0;
+  .dash-loading-screen {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    background: #1e1e2e;
-    z-index: 10;
+    flex: 1;
+    gap: 16px;
     color: #a6adc8;
+    min-height: 300px;
   }
 
   .dash-spinner {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     border: 3px solid #313244;
     border-top-color: #89b4fa;
     border-radius: 50%;
     animation: dash-spin 0.8s linear infinite;
   }
 
-  .dash-overlay p {
+  .dash-loading-screen p {
     margin: 0;
     font-size: 0.95rem;
+  }
+
+  .dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .title-row {

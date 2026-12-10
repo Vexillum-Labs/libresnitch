@@ -49,7 +49,9 @@ func (a *App) Shutdown(ctx context.Context) {
 
 func (a *App) connectLoop() {
 	for {
+		fmt.Println("[UI] Connecting to daemon at", a.daemonAddr)
 		if err := a.connect(); err != nil {
+			fmt.Println("[UI] Connection failed:", err)
 			a.setConnected(false)
 			runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
 				"connected": false,
@@ -59,12 +61,14 @@ func (a *App) connectLoop() {
 			continue
 		}
 
+		fmt.Println("[UI] Connected to daemon")
 		a.setConnected(true)
 		runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
 			"connected": true,
 		})
 
 		a.subscribeEvents()
+		fmt.Println("[UI] Event stream ended, reconnecting...")
 		a.setConnected(false)
 		time.Sleep(2 * time.Second)
 	}
