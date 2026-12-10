@@ -373,14 +373,23 @@ func (a *App) ToggleRule(id string) error {
 }
 
 func (a *App) GetConnections(limit int) ([]map[string]any, error) {
-	return a.GetConnectionsFiltered(limit, 0, "", "", "", 0, "", "", "", 0, 0)
+	fmt.Printf("[UI] GetConnections(%d) called, connected=%v\n", limit, a.IsConnected())
+	result, err := a.GetConnectionsFiltered(limit, 0, "", "", "", 0, "", "", "", 0, 0)
+	if err != nil {
+		fmt.Printf("[UI] GetConnections(%d) error: %v\n", limit, err)
+	} else {
+		fmt.Printf("[UI] GetConnections(%d) returned %d records\n", limit, len(result))
+	}
+	return result, err
 }
 
 func (a *App) GetConnectionsFiltered(limit, offset int, process, dstHost, dstIP string, dstPort int, verdict, protocol, search string, sinceMs, untilMs int64) ([]map[string]any, error) {
 	if !a.IsConnected() {
 		return nil, fmt.Errorf("not connected to daemon")
 	}
-	resp, err := a.client.GetConnections(context.Background(), &pb.GetConnectionsRequest{
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	resp, err := a.client.GetConnections(ctx, &pb.GetConnectionsRequest{
 		Limit:          uint32(limit),
 		Offset:         uint32(offset),
 		Process:        process,

@@ -67,7 +67,10 @@
 
   async function fetchConnections() {
     const api = getBackend();
-    if (!api) return;
+    if (!api) {
+      appLog.warn("Connections", "Backend not available yet");
+      return;
+    }
     try {
       const hasFilters = verdictFilter !== "all" || protocolFilter !== "" || searchQuery !== "" || currentPage > 0;
       let records: any[] | null = null;
@@ -84,6 +87,9 @@
       if (records) {
         connections = [...records];
         rebuildStats();
+        appLog.info("Connections", `Loaded ${records.length} connections`);
+      } else {
+        appLog.warn("Connections", "GetConnections returned null");
       }
       fetchCount++;
     } catch (e: any) {
@@ -148,8 +154,13 @@
   }
 
   if (typeof window !== "undefined") {
-    const rt = getRuntime();
-    if (rt) {
+    let eventsReady = false;
+    const tryRegisterEvents = () => {
+      if (eventsReady) return true;
+      const rt = getRuntime();
+      if (!rt) return false;
+      eventsReady = true;
+
       rt.EventsOn("connection:new", (conn: any) => {
         connections = [conn, ...connections.slice(0, pageSize - 1)];
         rebuildStats();
@@ -159,11 +170,16 @@
       rt.EventsOn("daemon:status", (s: any) => {
         if (s.connected) fetchConnections();
       });
+      return true;
+    };
+    if (!tryRegisterEvents()) {
+      const iv = setInterval(() => { if (tryRegisterEvents()) clearInterval(iv); }, 100);
     }
 
-    // Wait for backend before first fetch
-    waitForBackend().then(() => fetchConnections());
-    // Periodic refresh to keep the list current
+    // Stagger initial fetch to avoid competing with Dashboard/Processes
+    waitForBackend().then(() => {
+      setTimeout(() => fetchConnections(), 500);
+    });
     setInterval(fetchConnections, 5000);
   }
 </script>

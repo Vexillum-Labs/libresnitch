@@ -32,25 +32,45 @@
   }
 
   if (typeof window !== "undefined") {
-    const rt = getRuntime();
-    if (rt) {
-      registerEvents(rt);
-    } else {
-      const iv = setInterval(() => {
-        const r = getRuntime();
-        if (r) { clearInterval(iv); registerEvents(r); }
-      }, 200);
+    // Poll for runtime availability
+    const tryRuntime = () => {
+      const rt = getRuntime();
+      if (rt) {
+        registerEvents(rt);
+        return true;
+      }
+      return false;
+    };
+    if (!tryRuntime()) {
+      const iv = setInterval(() => { if (tryRuntime()) clearInterval(iv); }, 100);
     }
 
-    // Also poll daemon status directly as fallback
-    setInterval(async () => {
+    // Poll daemon status via backend as fallback
+    const pollStatus = async () => {
       const api = getBackend();
       if (!api) return;
       try {
-        const s = await api.IsConnected();
-        if (s) connected = true;
+        const status = await api.GetDaemonStatus();
+        if (status?.connected) {
+          connected = true;
+          if (status.paused !== undefined) paused = status.paused as boolean;
+          stats = {
+            total: (status.total as number) ?? 0,
+            allowed: (status.allowed as number) ?? 0,
+            denied: (status.denied as number) ?? 0,
+          };
+        }
       } catch {}
-    }, 3000);
+    };
+    // Initial poll after backend is ready
+    const waitBackend = setInterval(() => {
+      const api = getBackend();
+      if (api) {
+        clearInterval(waitBackend);
+        pollStatus();
+        setInterval(pollStatus, 3000);
+      }
+    }, 200);
   }
 </script>
 
