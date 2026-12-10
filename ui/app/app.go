@@ -81,6 +81,7 @@ func (a *App) connect() error {
 	conn, err := grpc.DialContext(ctx, a.daemonAddr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithBlock(),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(64*1024*1024)),
 	)
 	if err != nil {
 		return fmt.Errorf("connect to daemon: %w", err)

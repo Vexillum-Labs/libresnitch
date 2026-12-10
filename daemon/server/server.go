@@ -77,7 +77,7 @@ func (s *Server) Start(address string) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 
-	s.grpcServer = grpc.NewServer()
+	s.grpcServer = grpc.NewServer(grpc.MaxSendMsgSize(64 * 1024 * 1024))
 	pb.RegisterDaemonUIServer(s.grpcServer, s)
 
 	go s.grpcServer.Serve(lis)
