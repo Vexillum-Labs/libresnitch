@@ -6,9 +6,11 @@
   import Settings from "./views/Settings.svelte";
   import DNS from "./views/DNS.svelte";
   import SQLConsole from "./views/SQLConsole.svelte";
+  import Logs from "./views/Logs.svelte";
   import Prompt from "./components/Prompt.svelte";
   import StatusBar from "./components/StatusBar.svelte";
   import { getBackend, getRuntime } from "./lib/wails";
+  import { appLog } from "./lib/logs";
 
   let currentView = $state("dashboard");
   let pendingConnection: any = $state(null);
@@ -16,14 +18,29 @@
   let paused = $state(false);
   let sidebarCollapsed = $state(false);
 
+  appLog.info("App", "LibreSnitch UI starting");
+
   const rt = getRuntime();
   if (rt) {
     rt.EventsOn("connection:prompt", (conn: any) => {
       pendingConnection = conn;
+      appLog.info("Prompt", `Connection prompt: ${conn.process?.comm ?? "?"} → ${conn.dst_host || conn.dst_ip}:${conn.dst_port}`);
     });
     rt.EventsOn("daemon:info", (info: any) => {
       if (info.paused !== undefined) paused = info.paused;
     });
+    rt.EventsOn("daemon:status", (s: any) => {
+      if (s.connected) {
+        appLog.info("Daemon", "Connected to daemon");
+      } else {
+        appLog.warn("Daemon", `Disconnected${s.error ? ": " + s.error : ""}`);
+      }
+    });
+    rt.EventsOn("stats:update", () => {
+      // silent
+    });
+  } else {
+    appLog.error("App", "Wails runtime not available");
   }
 
   function handleVerdict(action: string, duration: string) {
@@ -166,6 +183,14 @@
           <span class="nav-label">SQL Console</span>
         </button>
       </li>
+      <li class:active={currentView === "logs"}>
+        <button type="button" onclick={() => (currentView = "logs")} title="Logs">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="2" width="14" height="16" rx="1.5" /><line x1="6" y1="6" x2="14" y2="6" /><line x1="6" y1="10" x2="14" y2="10" /><line x1="6" y1="14" x2="10" y2="14" />
+          </svg>
+          <span class="nav-label">Logs</span>
+        </button>
+      </li>
       <li class:active={currentView === "settings"}>
         <button type="button" onclick={() => (currentView = "settings")} title="Settings">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -190,6 +215,7 @@
       <div class="view view-no-scroll" class:active={currentView === "processes"}><Processes /></div>
       <div class="view" class:active={currentView === "rules"}><Rules /></div>
       <div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>
+      <div class="view view-no-scroll" class:active={currentView === "logs"}><Logs /></div>
       <div class="view" class:active={currentView === "settings"}><Settings /></div>
     </section>
     <StatusBar />
@@ -197,10 +223,14 @@
 </main>
 
 <style>
-  :global(body) {
+  :global(html), :global(body) {
     margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #0f1117;
+    background: #1e1e2e;
     color: #e1e4e8;
   }
 
@@ -210,7 +240,9 @@
 
   main {
     display: flex;
+    width: 100%;
     height: 100vh;
+    overflow: hidden;
   }
 
   .sidebar {
