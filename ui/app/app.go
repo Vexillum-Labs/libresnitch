@@ -157,19 +157,15 @@ func (a *App) subscribeEvents() {
 func (a *App) bringToFront() {
 	runtime.WindowUnminimise(a.ctx)
 	runtime.WindowShow(a.ctx)
+	// Brief always-on-top flash to raise the window, then immediately clear it
 	runtime.WindowSetAlwaysOnTop(a.ctx, true)
-	time.Sleep(50 * time.Millisecond)
-	runtime.WindowHide(a.ctx)
-	time.Sleep(50 * time.Millisecond)
-	runtime.WindowShow(a.ctx)
-	runtime.WindowSetAlwaysOnTop(a.ctx, true)
+	time.Sleep(100 * time.Millisecond)
+	runtime.WindowSetAlwaysOnTop(a.ctx, false)
 
-	// Use wmctrl/xdotool as fallback to force focus on Linux
+	// Use wmctrl/xdotool to activate (raise + focus) without pinning on top
 	go func() {
-		time.Sleep(100 * time.Millisecond)
-		// Try wmctrl first
+		time.Sleep(50 * time.Millisecond)
 		if err := exec.Command("wmctrl", "-a", "LibreSnitch").Run(); err != nil {
-			// Fall back to xdotool
 			exec.Command("xdotool", "search", "--name", "LibreSnitch", "windowactivate", "--sync").Run()
 		}
 	}()
@@ -265,8 +261,6 @@ func (a *App) SubmitVerdict(connectionID uint64, action string, duration string)
 	if !a.IsConnected() {
 		return fmt.Errorf("not connected to daemon")
 	}
-
-	runtime.WindowSetAlwaysOnTop(a.ctx, false)
 
 	pbAction := pb.Action_ACTION_DENY
 	if action == "allow" {
