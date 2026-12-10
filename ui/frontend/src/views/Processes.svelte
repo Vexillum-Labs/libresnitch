@@ -6,7 +6,11 @@
     path: string;
     pid: number;
     connections: any[];
+    firstSeen: number;
+    lastSeen: number;
   };
+
+  const ACTIVE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
 
   let processes: Map<string, Process> = $state(new Map());
   let expanded: string | null = $state(null);
@@ -49,15 +53,21 @@
     const comm = conn.process?.comm || "unknown";
     const path = conn.process?.path || "unknown";
     const key = path !== "unknown" ? path : comm;
+    const ts = conn.timestamp_ms || Date.now();
     const existing = processes.get(key);
     if (existing) {
       existing.connections = [conn, ...existing.connections];
+      if (ts < existing.firstSeen) existing.firstSeen = ts;
+      if (ts > existing.lastSeen) existing.lastSeen = ts;
+      if (conn.process?.pid) existing.pid = conn.process.pid;
     } else {
       processes.set(key, {
         comm,
         path: conn.process?.path || "—",
         pid: conn.process?.pid ?? 0,
         connections: [conn],
+        firstSeen: ts,
+        lastSeen: ts,
       });
     }
   }
@@ -85,15 +95,21 @@
           const comm = conn.process?.comm || "unknown";
           const path = conn.process?.path || "unknown";
           const key = path !== "unknown" ? path : comm;
+          const ts = conn.timestamp_ms || Date.now();
           const existing = localProcs.get(key);
           if (existing) {
             existing.connections.push(conn);
+            if (ts < existing.firstSeen) existing.firstSeen = ts;
+            if (ts > existing.lastSeen) existing.lastSeen = ts;
+            if (conn.process?.pid) existing.pid = conn.process.pid;
           } else {
             localProcs.set(key, {
               comm,
               path: conn.process?.path || "—",
               pid: conn.process?.pid ?? 0,
               connections: [conn],
+              firstSeen: ts,
+              lastSeen: ts,
             });
           }
         }
@@ -138,6 +154,49 @@
   }
 
   let exportMessage = $state("");
+  let now = $state(Date.now());
+  if (typeof window !== "undefined") {
+    setInterval(() => { now = Date.now(); }, 10000);
+  }
+
+  function isActive(proc: Process): boolean {
+    return (now - proc.lastSeen) < ACTIVE_THRESHOLD_MS;
+  }
+
+  function timeAgo(ms: number): string {
+    const diff = Math.max(0, now - ms);
+    const sec = Math.floor(diff / 1000);
+    if (sec < 60) return `${sec}s ago`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min}m ago`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24) return `${hr}h ${min % 60}m ago`;
+    const days = Math.floor(hr / 24);
+    return `${days}d ago`;
+  }
+
+  function formatTime(ms: number): string {
+    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  }
+
+  function formatDate(ms: number): string {
+    return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" }) + " " + formatTime(ms);
+  }
+
+  function buildSparkline(conns: any[], bucketCount: number = 20): number[] {
+    if (conns.length === 0) return new Array(bucketCount).fill(0);
+    const times = conns.map(c => c.timestamp_ms || 0).filter(t => t > 0);
+    if (times.length === 0) return new Array(bucketCount).fill(0);
+    const minT = Math.min(...times);
+    const maxT = Math.max(...times, now);
+    const range = Math.max(maxT - minT, 1);
+    const buckets = new Array(bucketCount).fill(0);
+    for (const t of times) {
+      const idx = Math.min(Math.floor(((t - minT) / range) * bucketCount), bucketCount - 1);
+      buckets[idx]++;
+    }
+    return buckets;
+  }
 
   function toggle(key: string) {
     expanded = expanded === key ? null : key;
@@ -238,12 +297,33 @@
       {:else}
         <div class="process-list">
           {#each sortedProcesses() as [key, proc] (key)}
+            {@const active = isActive(proc)}
+            {@const sparkData = buildSparkline(proc.connections)}
+            {@const sparkMax = Math.max(1, ...sparkData)}
             <div class="process-group">
               <div class="process-header" role="button" tabindex="0" onclick={() => toggle(key)} onkeydown={(e) => { if (e.key === 'Enter') toggle(key); }}>
                 <span class="expand">{expanded === key ? "▼" : "▶"}</span>
-                <span class="process-name">{proc.comm}</span>
-                <span class="process-count">{proc.connections.length}</span>
-                <span class="process-path">{proc.path}</span>
+                <span class="status-dot" class:active class:inactive={!active} title={active ? "Active" : "Inactive"}></span>
+                <div class="process-info">
+                  <div class="process-top-row">
+                    <span class="process-name">{proc.comm}</span>
+                    <span class="process-count">{proc.connections.length}</span>
+                    <span class="process-pid">PID {proc.pid}</span>
+                  </div>
+                  <div class="process-meta">
+                    <span class="process-path">{proc.path}</span>
+                    <span class="process-times">
+                      {timeAgo(proc.lastSeen)}
+                      <span class="time-sep">·</span>
+                      First: {formatDate(proc.firstSeen)}
+                    </span>
+                  </div>
+                </div>
+                <div class="sparkline" title="Connection activity over time">
+                  {#each sparkData as val}
+                    <div class="spark-bar" style:height="{Math.max(2, (val / sparkMax) * 100)}%" style:background={val > 0 ? (active ? "#a6e3a1" : "#585b70") : "#21262d"}></div>
+                  {/each}
+                </div>
                 <button class="pcap-btn" title="Export PCAP for this process" onclick={(e) => { e.stopPropagation(); exportProcessPCAP(proc.comm); }}>PCAP</button>
               </div>
 
@@ -498,9 +578,9 @@
   .process-header {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
     width: 100%;
-    padding: 0.65rem 0.75rem;
+    padding: 0.5rem 0.75rem;
     background: none;
     color: #e1e4e8;
     cursor: pointer;
@@ -516,11 +596,41 @@
     color: #8b949e;
     font-size: 0.7rem;
     width: 12px;
+    flex-shrink: 0;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .status-dot.active {
+    background: #a6e3a1;
+    box-shadow: 0 0 4px rgba(166, 227, 161, 0.4);
+  }
+
+  .status-dot.inactive {
+    background: #585b70;
+  }
+
+  .process-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .process-top-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .process-name {
     font-weight: 600;
-    min-width: 120px;
   }
 
   .process-count {
@@ -533,13 +643,53 @@
     text-align: center;
   }
 
-  .process-path {
-    color: #8b949e;
+  .process-pid {
+    color: #585b70;
+    font-size: 0.65rem;
     font-family: "SF Mono", "Fira Code", monospace;
-    font-size: 0.75rem;
+  }
+
+  .process-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.7rem;
+  }
+
+  .process-path {
+    color: #6c7086;
+    font-family: "SF Mono", "Fira Code", monospace;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    max-width: 300px;
+  }
+
+  .process-times {
+    color: #585b70;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .time-sep {
+    margin: 0 2px;
+    color: #45475a;
+  }
+
+  .sparkline {
+    display: flex;
+    align-items: flex-end;
+    gap: 1px;
+    width: 80px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .spark-bar {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 1px;
+    transition: height 0.2s;
   }
 
   .conn-list {
