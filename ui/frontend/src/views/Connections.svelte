@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getBackend, getRuntime } from "../lib/wails";
+  import { appLog } from "../lib/logs";
 
   let connections: any[] = $state([]);
   let searchQuery = $state("");
@@ -85,8 +86,9 @@
         rebuildStats();
       }
       fetchCount++;
-    } catch (e) {
+    } catch (e: any) {
       console.error("fetchConnections failed:", e);
+      appLog.error("Connections", `Fetch failed: ${e?.message ?? e}`);
     }
   }
 

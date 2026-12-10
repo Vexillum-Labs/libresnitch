@@ -83,12 +83,18 @@
   }
 
   .controls select {
-    background: #1e1e2e;
+    background: #313244;
     color: #cdd6f4;
-    border: 1px solid #313244;
+    border: 1px solid #45475a;
     border-radius: 4px;
     padding: 4px 8px;
     font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .controls select option {
+    background: #313244;
+    color: #cdd6f4;
   }
 
   .count {

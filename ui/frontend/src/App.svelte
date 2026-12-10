@@ -66,6 +66,11 @@
     if (api) api.Quit();
   }
 
+  function openURL(url: string) {
+    const r = getRuntime();
+    if (r) r.BrowserOpenURL(url);
+  }
+
   $effect(() => {
     if (!logoMenuOpen) return;
     function closeMenu(e: MouseEvent) {
@@ -122,7 +127,9 @@
           <div class="menu-divider"></div>
           <div class="menu-about">
             <span class="about-name">LibreSnitch</span>
-            <span class="about-ver">v0.1.0 &middot; GPL-3.0</span>
+            <a class="about-link" href="https://github.com/Vexillum-Labs/libresnitch/releases" target="_blank" onclick={(e) => { e.stopPropagation(); openURL("https://github.com/Vexillum-Labs/libresnitch/releases"); e.preventDefault(); }}>
+              v0.1.0 &middot; GPL-3.0
+            </a>
           </div>
           <div class="menu-divider"></div>
           <button class="menu-item danger" onclick={quit}>
@@ -249,7 +256,7 @@
     width: 220px;
     background: #161b22;
     border-right: 1px solid #21262d;
-    padding: 1rem 0;
+    padding: 0;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -418,6 +425,18 @@
   .about-ver {
     font-size: 0.65rem;
     color: #585b70;
+  }
+
+  .about-link {
+    font-size: 0.65rem;
+    color: #58a6ff;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .about-link:hover {
+    text-decoration: underline;
+    color: #79c0ff;
   }
 
   ul {

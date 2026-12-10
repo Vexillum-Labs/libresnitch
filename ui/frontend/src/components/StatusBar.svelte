@@ -1,12 +1,15 @@
 <script lang="ts">
-  import { getRuntime } from "../lib/wails";
+  import { getRuntime, getBackend } from "../lib/wails";
 
   let connected = $state(false);
   let paused = $state(false);
   let stats = $state({ total: 0, allowed: 0, denied: 0 });
+  let eventsRegistered = false;
 
-  const rt = getRuntime();
-  if (rt) {
+  function registerEvents(rt: any) {
+    if (eventsRegistered) return;
+    eventsRegistered = true;
+
     rt.EventsOn("daemon:status", (s: any) => {
       connected = s.connected;
     });
@@ -26,6 +29,28 @@
         paused = info.paused;
       }
     });
+  }
+
+  if (typeof window !== "undefined") {
+    const rt = getRuntime();
+    if (rt) {
+      registerEvents(rt);
+    } else {
+      const iv = setInterval(() => {
+        const r = getRuntime();
+        if (r) { clearInterval(iv); registerEvents(r); }
+      }, 200);
+    }
+
+    // Also poll daemon status directly as fallback
+    setInterval(async () => {
+      const api = getBackend();
+      if (!api) return;
+      try {
+        const s = await api.IsConnected();
+        if (s) connected = true;
+      } catch {}
+    }, 3000);
   }
 </script>
 
