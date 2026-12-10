@@ -6,10 +6,13 @@
     processPath: string;
     host: string;
     ip: string;
+    ips: string[];
     port: number;
     protocol: string;
+    queryType: string;
     verdict: string;
     timestamp: number;
+    ttl: number;
   };
 
   let entries: DNSEntry[] = $state([]);
@@ -20,8 +23,11 @@
   let topHosts: [string, number][] = $state([]);
   let processCounts: Map<string, number> = new Map();
   let topProcesses: [string, number][] = $state([]);
+  let queryTypeCounts: Map<string, number> = new Map();
+  let topQueryTypes: [string, number][] = $state([]);
   let totalQueries = $state(0);
   let uniqueHosts = $state(0);
+  let now = $state(Date.now());
 
   function addEntry(conn: any) {
     const port = Number(conn.dst_port);
@@ -32,10 +38,13 @@
       processPath: conn.process?.path ?? "",
       host: conn.dst_host || conn.dst_ip || "unknown",
       ip: conn.dst_ip || "",
+      ips: [conn.dst_ip || ""],
       port,
       protocol: conn.protocol || "UDP",
+      queryType: port === 853 ? "DoT" : "A",
       verdict: conn.verdict || "",
       timestamp: conn.timestamp_ms || Date.now(),
+      ttl: 0,
     };
 
     entries = [entry, ...entries.slice(0, 499)];
@@ -47,6 +56,9 @@
 
     processCounts.set(entry.process, (processCounts.get(entry.process) || 0) + 1);
     topProcesses = [...processCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
+
+    queryTypeCounts.set(entry.queryType, (queryTypeCounts.get(entry.queryType) || 0) + 1);
+    topQueryTypes = [...queryTypeCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
   }
 
   let filteredEntries = $derived.by(() => {
@@ -89,6 +101,7 @@
         entries = [];
         hostCounts.clear();
         processCounts.clear();
+        queryTypeCounts.clear();
         totalQueries = Number(resp.total_queries) || 0;
         for (const r of resp.records as any[]) {
           const entry: DNSEntry = {
@@ -96,22 +109,26 @@
             processPath: r.process_path || "",
             host: r.domain || "unknown",
             ip: (r.ips as string[])?.[0] || "",
-            port: r.query_type === "AAAA" ? 53 : 53,
-            protocol: r.query_type || "A",
+            ips: (r.ips as string[]) || [],
+            port: 53,
+            protocol: "UDP",
+            queryType: r.query_type || "A",
             verdict: "",
             timestamp: r.timestamp_ms || Date.now(),
+            ttl: r.ttl || 0,
           };
           entries.push(entry);
           hostCounts.set(entry.host, (hostCounts.get(entry.host) || 0) + 1);
           if (entry.process) processCounts.set(entry.process, (processCounts.get(entry.process) || 0) + 1);
+          queryTypeCounts.set(entry.queryType, (queryTypeCounts.get(entry.queryType) || 0) + 1);
         }
         entries = [...entries];
         topHosts = [...hostCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
         uniqueHosts = hostCounts.size;
         topProcesses = [...processCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
+        topQueryTypes = [...queryTypeCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
       }
     } catch {
-      // fall back to connection-based detection
       try {
         const conns = await api.GetConnections(1000);
         if (conns) {
@@ -133,21 +150,48 @@
   function nextPage() { currentPage++; loadHistory(); }
   function prevPage() { if (currentPage > 0) { currentPage--; loadHistory(); } }
 
+  function timeAgo(ms: number): string {
+    const diff = Math.max(0, now - ms);
+    const sec = Math.floor(diff / 1000);
+    if (sec < 60) return `${sec}s ago`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min}m ago`;
+    const hr = Math.floor(min / 60);
+    return `${hr}h ${min % 60}m ago`;
+  }
+
+  function buildSparkline(bucketCount: number = 20): number[] {
+    if (entries.length === 0) return new Array(bucketCount).fill(0);
+    const times = entries.map(e => e.timestamp).filter(t => t > 0);
+    if (times.length === 0) return new Array(bucketCount).fill(0);
+    const minT = Math.min(...times);
+    const maxT = Math.max(...times, now);
+    const range = Math.max(maxT - minT, 1);
+    const buckets = new Array(bucketCount).fill(0);
+    for (const t of times) {
+      const idx = Math.min(Math.floor(((t - minT) / range) * bucketCount), bucketCount - 1);
+      buckets[idx]++;
+    }
+    return buckets;
+  }
+
+  let sparklineData = $derived(buildSparkline());
+  let sparklineMax = $derived(Math.max(1, ...sparklineData));
+
   let dnsLoaded = false;
   let dnsRetries = $state(0);
   let dnsStatus = $state("Connecting to daemon...");
 
   if (typeof window !== "undefined") {
+    setInterval(() => { now = Date.now(); }, 10000);
+
     loadHistory().then(() => { if (entries.length > 0) dnsLoaded = true; else dnsStatus = "Loading DNS records..."; });
 
-    const rt = getRuntime();
-    if (rt) {
-      rt.EventsOn("connection:new", (conn: any) => {
-        addEntry(conn);
-      });
-      rt.EventsOn("daemon:status", (s: any) => {
-        if (s.connected) loadHistory();
-      });
+    const tryRegisterEvents = () => {
+      const rt = getRuntime();
+      if (!rt) return false;
+      rt.EventsOn("connection:new", (conn: any) => { addEntry(conn); });
+      rt.EventsOn("daemon:status", (s: any) => { if (s.connected) loadHistory(); });
       rt.EventsOn("stats:update", () => {
         if (!dnsLoaded) {
           dnsRetries++;
@@ -158,6 +202,10 @@
           });
         }
       });
+      return true;
+    };
+    if (!tryRegisterEvents()) {
+      const iv = setInterval(() => { if (tryRegisterEvents()) clearInterval(iv); }, 100);
     }
   }
 </script>
@@ -175,7 +223,7 @@
     </div>
     <div class="stat-card">
       <span class="stat-value">{uniqueHosts}</span>
-      <span class="stat-label">Unique Resolvers</span>
+      <span class="stat-label">Unique Domains</span>
     </div>
     <div class="stat-card">
       <span class="stat-value">{entries.filter(e => e.port === 53).length}</span>
@@ -187,6 +235,16 @@
     </div>
   </div>
 
+  <div class="sparkline-panel">
+    <span class="sparkline-title">Query Activity</span>
+    <div class="sparkline-chart">
+      {#each sparklineData as val}
+        {@const pct = Math.max(2, (val / sparklineMax) * 100)}
+        <div class="spark-bar" style:height="{pct}%" style:background={val > 0 ? "#89dceb" : "#21262d"}></div>
+      {/each}
+    </div>
+  </div>
+
   <div class="toolbar">
     <input
       class="search"
@@ -195,11 +253,11 @@
       bind:value={searchQuery}
       oninput={onSearchChange}
     />
-    <select class="filter-select" bind:value={filterType}>
-      <option value="all">All</option>
-      <option value="dns">DNS (53)</option>
-      <option value="dot">DoT (853)</option>
-    </select>
+    <div class="filter-btns">
+      <button class="filter-btn" class:active={filterType === "all"} onclick={() => { filterType = "all"; currentPage = 0; loadHistory(); }}>All</button>
+      <button class="filter-btn" class:active={filterType === "dns"} onclick={() => { filterType = "dns"; currentPage = 0; loadHistory(); }}>DNS (53)</button>
+      <button class="filter-btn dot" class:active={filterType === "dot"} onclick={() => { filterType = "dot"; currentPage = 0; loadHistory(); }}>DoT (853)</button>
+    </div>
   </div>
 
   <div class="content-row">
@@ -222,21 +280,27 @@
             <tr>
               <th>Time</th>
               <th>Process</th>
-              <th>Destination</th>
-              <th>Port</th>
-              <th>Protocol</th>
+              <th>Domain</th>
+              <th>Resolved IPs</th>
+              <th>Type</th>
+              <th>TTL</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
             {#each filteredEntries as entry}
               {@const isBlocked = entry.verdict?.toLowerCase().includes("deny")}
+              {@const age = timeAgo(entry.timestamp)}
               <tr>
-                <td class="time-col">{new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</td>
+                <td class="time-col" title={new Date(entry.timestamp).toLocaleString()}>
+                  <div>{new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</div>
+                  <div class="time-ago">{age}</div>
+                </td>
                 <td class="process-col" title={entry.processPath}>{entry.process}</td>
                 <td class="dest-col">{entry.host}</td>
-                <td class="port-col">{entry.port === 853 ? "853 DoT" : "53 DNS"}</td>
-                <td class="proto-col">{entry.protocol}</td>
+                <td class="ip-col">{entry.ips.length > 0 ? entry.ips.slice(0, 2).join(", ") : "—"}{entry.ips.length > 2 ? ` +${entry.ips.length - 2}` : ""}</td>
+                <td class="type-col">{entry.queryType}</td>
+                <td class="ttl-col">{entry.ttl > 0 ? `${entry.ttl}s` : "—"}</td>
                 <td>
                   <span class="verdict-badge" class:allowed={!isBlocked} class:denied={isBlocked}>
                     {isBlocked ? "Blocked" : "Allowed"}
@@ -258,7 +322,7 @@
 
     <div class="side-panel">
       <div class="side-card">
-        <span class="side-title">Top DNS Resolvers</span>
+        <span class="side-title">Top Domains</span>
         {#each topHosts as [host, count]}
           <div class="side-row">
             <span class="side-label">{host}</span>
@@ -278,6 +342,18 @@
           </div>
         {/each}
         {#if topProcesses.length === 0}
+          <div class="side-empty">No data</div>
+        {/if}
+      </div>
+      <div class="side-card">
+        <span class="side-title">Query Types</span>
+        {#each topQueryTypes as [qt, count]}
+          <div class="side-row">
+            <span class="side-label">{qt}</span>
+            <span class="side-count">{count}</span>
+          </div>
+        {/each}
+        {#if topQueryTypes.length === 0}
           <div class="side-empty">No data</div>
         {/if}
       </div>
@@ -301,7 +377,7 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
   }
 
   .stat-card {
@@ -326,10 +402,42 @@
     letter-spacing: 0.03em;
   }
 
+  .sparkline-panel {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 0.75rem;
+  }
+
+  .sparkline-title {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #585b70;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .sparkline-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 32px;
+  }
+
+  .spark-bar {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 1px;
+    transition: height 0.2s;
+  }
+
   .toolbar {
     display: flex;
     gap: 0.75rem;
     margin-bottom: 1rem;
+    align-items: center;
   }
 
   .search {
@@ -345,23 +453,30 @@
   .search:focus { outline: none; border-color: #58a6ff; }
   .search::placeholder { color: #484f58; }
 
-  .filter-select {
-    background: #161b22;
-    border: 1px solid #30363d;
+  .filter-btns {
+    display: flex;
+    gap: 2px;
+    background: #1e1e2e;
     border-radius: 6px;
-    padding: 0.45rem 0.75rem;
-    color: #e1e4e8;
-    font-size: 0.85rem;
-    cursor: pointer;
-    -webkit-appearance: none;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b949e' d='M3 5l3 3 3-3'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 8px center;
-    padding-right: 24px;
+    padding: 2px;
+    border: 1px solid #313244;
   }
 
-  .filter-select option { background: #161b22; color: #e1e4e8; }
+  .filter-btn {
+    background: transparent;
+    color: #6c7086;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .filter-btn:hover { background: #313244; color: #cdd6f4; }
+  .filter-btn.active { background: #45475a; color: #cdd6f4; }
+  .filter-btn.dot.active { background: #89dceb33; color: #89dceb; }
 
   .content-row {
     display: grid;
@@ -452,10 +567,12 @@
   tr:hover td { background: #161b22; }
 
   .time-col { color: #585b70; font-size: 0.75rem; white-space: nowrap; }
+  .time-ago { font-size: 0.6rem; color: #45475a; }
   .process-col { color: #89b4fa; font-weight: 600; }
   .dest-col { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.75rem; }
-  .port-col { color: #89dceb; font-size: 0.75rem; }
-  .proto-col { color: #8b949e; font-size: 0.75rem; }
+  .ip-col { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.7rem; color: #a6adc8; }
+  .type-col { color: #89dceb; font-size: 0.75rem; font-weight: 600; }
+  .ttl-col { color: #585b70; font-size: 0.75rem; }
 
   .verdict-badge {
     display: inline-block;

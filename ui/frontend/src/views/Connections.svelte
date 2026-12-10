@@ -22,6 +22,17 @@
   let totalAllowed = $state(0);
   let totalDenied = $state(0);
   let uniqueDests = $state(0);
+  let now = $state(Date.now());
+
+  function timeAgo(ms: number): string {
+    const diff = Math.max(0, now - ms);
+    const sec = Math.floor(diff / 1000);
+    if (sec < 60) return `${sec}s ago`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min}m ago`;
+    const hr = Math.floor(min / 60);
+    return `${hr}h ${min % 60}m ago`;
+  }
 
   function rebuildStats() {
     destCounts.clear();
@@ -151,6 +162,8 @@
   }
 
   if (typeof window !== "undefined") {
+    setInterval(() => { now = Date.now(); }, 10000);
+
     let eventsReady = false;
     const tryRegisterEvents = () => {
       if (eventsReady) return true;
@@ -162,9 +175,7 @@
         connections = [conn, ...connections.slice(0, pageSize - 1)];
         rebuildStats();
         fetchCount++;
-        appLog.info("Connections", `Live: ${conn.process?.comm ?? "?"} → ${conn.dst_host || conn.dst_ip}:${conn.dst_port}`);
       });
-      appLog.info("Connections", "Event listeners registered");
 
       rt.EventsOn("daemon:status", (s: any) => {
         if (s.connected) fetchConnections();
@@ -175,7 +186,6 @@
       const iv = setInterval(() => { if (tryRegisterEvents()) clearInterval(iv); }, 100);
     }
 
-    // Stagger initial fetch to avoid competing with Dashboard/Processes
     waitForBackend().then(() => {
       setTimeout(() => fetchConnections(), 500);
     });
@@ -216,16 +226,16 @@
       bind:value={searchQuery}
       oninput={onSearchChange}
     />
-    <select class="verdict-select" bind:value={verdictFilter} onchange={onFilterChange}>
-      <option value="all">All verdicts</option>
-      <option value="allowed">Allowed</option>
-      <option value="denied">Denied</option>
-    </select>
-    <select class="verdict-select" bind:value={protocolFilter} onchange={onFilterChange}>
-      <option value="">All protocols</option>
-      <option value="TCP">TCP</option>
-      <option value="UDP">UDP</option>
-    </select>
+    <div class="filter-btns">
+      <button class="filter-btn" class:active={verdictFilter === "all"} onclick={() => { verdictFilter = "all"; onFilterChange(); }}>All</button>
+      <button class="filter-btn allowed" class:active={verdictFilter === "allowed"} onclick={() => { verdictFilter = "allowed"; onFilterChange(); }}>Allowed</button>
+      <button class="filter-btn denied" class:active={verdictFilter === "denied"} onclick={() => { verdictFilter = "denied"; onFilterChange(); }}>Denied</button>
+    </div>
+    <div class="filter-btns">
+      <button class="filter-btn" class:active={protocolFilter === ""} onclick={() => { protocolFilter = ""; onFilterChange(); }}>All</button>
+      <button class="filter-btn" class:active={protocolFilter === "TCP"} onclick={() => { protocolFilter = "TCP"; onFilterChange(); }}>TCP</button>
+      <button class="filter-btn" class:active={protocolFilter === "UDP"} onclick={() => { protocolFilter = "UDP"; onFilterChange(); }}>UDP</button>
+    </div>
     <button class="export-btn" onclick={exportPCAP} disabled={exporting}>
       {exporting ? "Exporting..." : "Export PCAP"}
     </button>
@@ -240,6 +250,7 @@
         <table>
           <thead>
             <tr>
+              <th>Time</th>
               <th>Protocol</th>
               <th>Process</th>
               <th>Destination</th>
@@ -252,6 +263,14 @@
           <tbody>
             {#each filtered as conn (conn.id ?? Math.random())}
               <tr class="conn-row" class:expanded={expandedId === conn.id} onclick={() => expandedId = expandedId === conn.id ? null : conn.id}>
+                <td class="time-col">
+                  {#if conn.timestamp_ms}
+                    <div>{new Date(conn.timestamp_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</div>
+                    <div class="time-ago">{timeAgo(conn.timestamp_ms)}</div>
+                  {:else}
+                    <div>—</div>
+                  {/if}
+                </td>
                 <td class="proto">{conn.protocol}</td>
                 <td class="process">{conn.process?.comm ?? "?"}</td>
                 <td class="dest">{conn.dst_host || conn.dst_ip}</td>
@@ -273,7 +292,7 @@
               </tr>
               {#if expandedId === conn.id}
                 <tr class="detail-row">
-                  <td colspan="7">
+                  <td colspan="8">
                     <div class="detail-grid">
                       <div class="detail-section">
                         <h4>Connection</h4>
@@ -510,31 +529,34 @@
     color: #484f58;
   }
 
-  .verdict-select {
-    background: #161b22;
-    border: 1px solid #30363d;
+  .filter-btns {
+    display: flex;
+    gap: 2px;
+    background: #1e1e2e;
     border-radius: 6px;
-    padding: 0.45rem 0.75rem;
-    color: #e1e4e8;
-    font-size: 0.85rem;
+    padding: 2px;
+    border: 1px solid #313244;
+  }
+
+  .filter-btn {
+    background: transparent;
+    color: #6c7086;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
     cursor: pointer;
-    -webkit-appearance: none;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b949e' d='M3 5l3 3 3-3'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 8px center;
-    padding-right: 24px;
+    font-weight: 500;
+    white-space: nowrap;
   }
 
-  .verdict-select:focus {
-    outline: none;
-    border-color: #58a6ff;
-  }
+  .filter-btn:hover { background: #313244; color: #cdd6f4; }
+  .filter-btn.active { background: #45475a; color: #cdd6f4; }
+  .filter-btn.allowed.active { background: #a6e3a133; color: #a6e3a1; }
+  .filter-btn.denied.active { background: #f38ba833; color: #f38ba8; }
 
-  .verdict-select option {
-    background: #161b22;
-    color: #e1e4e8;
-  }
+  .time-col { color: #585b70; font-size: 0.75rem; white-space: nowrap; }
+  .time-ago { font-size: 0.6rem; color: #45475a; }
 
   .empty {
     background: #161b22;

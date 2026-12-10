@@ -29,12 +29,12 @@
   <div class="header">
     <h2>Application Logs</h2>
     <div class="controls">
-      <select bind:value={levelFilter}>
-        <option value="all">All</option>
-        <option value="info">Info</option>
-        <option value="warn">Warning</option>
-        <option value="error">Error</option>
-      </select>
+      <div class="filter-btns">
+        <button class="filter-btn" class:active={levelFilter === "all"} onclick={() => levelFilter = "all"}>All</button>
+        <button class="filter-btn" class:active={levelFilter === "info"} onclick={() => levelFilter = "info"}>Info</button>
+        <button class="filter-btn warn" class:active={levelFilter === "warn"} onclick={() => levelFilter = "warn"}>Warn</button>
+        <button class="filter-btn err" class:active={levelFilter === "error"} onclick={() => levelFilter = "error"}>Error</button>
+      </div>
       <span class="count">{filtered.length} entries</span>
       <button class="clear-btn" onclick={() => appLog.clear()}>Clear</button>
     </div>
@@ -82,20 +82,30 @@
     gap: 10px;
   }
 
-  .controls select {
-    background: #313244;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
-    border-radius: 4px;
-    padding: 4px 8px;
-    font-size: 0.8rem;
-    cursor: pointer;
+  .filter-btns {
+    display: flex;
+    gap: 2px;
+    background: #1e1e2e;
+    border-radius: 6px;
+    padding: 2px;
+    border: 1px solid #313244;
   }
 
-  .controls select option {
-    background: #313244;
-    color: #cdd6f4;
+  .filter-btn {
+    background: transparent;
+    color: #6c7086;
+    border: none;
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-weight: 500;
   }
+
+  .filter-btn:hover { background: #313244; color: #cdd6f4; }
+  .filter-btn.active { background: #45475a; color: #cdd6f4; }
+  .filter-btn.warn.active { background: #f9e2af33; color: #f9e2af; }
+  .filter-btn.err.active { background: #f38ba833; color: #f38ba8; }
 
   .count {
     font-size: 0.8rem;
