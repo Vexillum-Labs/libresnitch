@@ -217,9 +217,22 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const conns = await api.GetConnections(500);
+      const conns = await api.GetConnections(5000);
       if (conns) {
         for (const c of conns) trackConnection(c);
+      }
+      // Separately fetch blocked connections to ensure we have them
+      // even if they're outside the most recent 5000
+      if (blockedAttempts.length === 0 && stats.denied > 0) {
+        try {
+          const blocked = await api.GetConnectionsFiltered(100, 0, "", "", "", 0, "deny", "", "", 0, 0);
+          if (blocked && blocked.length > 0) {
+            for (const c of blocked) {
+              const isDupe = blockedAttempts.some((b: any) => b.id === c.id);
+              if (!isDupe) trackConnection(c);
+            }
+          }
+        } catch {}
       }
     } catch (e) {
       console.error("Dashboard loadHistory failed:", e);
@@ -256,6 +269,7 @@
     loadHistory().then(() => { dashLoaded = true; });
     setInterval(fetchStats, 2000);
     setInterval(rebuildCountries, 5000);
+    setInterval(rebuildTimeline, 10000);
     (function tickUptime() {
       if (uptimeSynced) {
         const elapsed = Math.floor((Date.now() - lastUptimeSync) / 1000);

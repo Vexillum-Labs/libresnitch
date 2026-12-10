@@ -51,7 +51,7 @@
     const key = path !== "unknown" ? path : comm;
     const existing = processes.get(key);
     if (existing) {
-      existing.connections = [conn, ...existing.connections.slice(0, 999)];
+      existing.connections = [conn, ...existing.connections];
     } else {
       processes.set(key, {
         comm,

@@ -151,6 +151,8 @@
       if (fetchCount > 0) { clearInterval(iv); return; }
       fetchConnections();
     }, 2000);
+    // Periodic refresh to keep the list current
+    setInterval(fetchConnections, 5000);
   }
 </script>
 
