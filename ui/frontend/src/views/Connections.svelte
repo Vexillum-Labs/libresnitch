@@ -153,6 +153,10 @@
         rebuildStats();
         fetchCount++;
       });
+
+      rt.EventsOn("daemon:status", (s: any) => {
+        if (s.connected) fetchConnections();
+      });
     }
 
     // Wait for backend before first fetch

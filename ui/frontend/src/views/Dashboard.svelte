@@ -217,7 +217,7 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const conns = await api.GetConnections(5000);
+      const conns = await api.GetConnections(0);
       if (conns) {
         for (const c of conns) trackConnection(c);
       }
@@ -398,6 +398,12 @@
   </div>
 {:else}
 <div class="dashboard">
+  {#if !connected && !dashLoaded}
+    <div class="dash-loading">
+      <div class="spinner"></div>
+      <p>Connecting to daemon...</p>
+    </div>
+  {/if}
   <div class="title-row">
     <h2>Dashboard</h2>
     <span class="status-dot" class:online={connected && !paused} class:paused={connected && paused}
@@ -575,6 +581,30 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  .dash-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 32px;
+    color: #a6adc8;
+  }
+
+  .dash-loading .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #21262d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: dash-spin 0.8s linear infinite;
+  }
+
+  .dash-loading p {
+    margin: 0;
+    font-size: 0.9rem;
   }
 
   .title-row {
