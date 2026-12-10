@@ -10,6 +10,10 @@ export function BuildMenu() {
   return window['go']['app']['App']['BuildMenu']();
 }
 
+export function ExportPCAP(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10) {
+  return window['go']['app']['App']['ExportPCAP'](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
+}
+
 export function GeoLookup(arg1) {
   return window['go']['app']['App']['GeoLookup'](arg1);
 }
@@ -30,8 +34,20 @@ export function GetConnections(arg1) {
   return window['go']['app']['App']['GetConnections'](arg1);
 }
 
+export function GetConnectionsFiltered(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11) {
+  return window['go']['app']['App']['GetConnectionsFiltered'](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11);
+}
+
+export function GetDBStats() {
+  return window['go']['app']['App']['GetDBStats']();
+}
+
 export function GetDNSRecords(arg1) {
   return window['go']['app']['App']['GetDNSRecords'](arg1);
+}
+
+export function GetDNSRecordsFiltered(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
+  return window['go']['app']['App']['GetDNSRecordsFiltered'](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
 }
 
 export function GetDaemonStatus() {
@@ -66,6 +82,10 @@ export function LoadSettings() {
   return window['go']['app']['App']['LoadSettings']();
 }
 
+export function QuerySQL(arg1, arg2) {
+  return window['go']['app']['App']['QuerySQL'](arg1, arg2);
+}
+
 export function Quit() {
   return window['go']['app']['App']['Quit']();
 }
@@ -76,6 +96,10 @@ export function RemoveRule(arg1) {
 
 export function SaveSettings(arg1, arg2, arg3) {
   return window['go']['app']['App']['SaveSettings'](arg1, arg2, arg3);
+}
+
+export function SetDBMaxSize(arg1) {
+  return window['go']['app']['App']['SetDBMaxSize'](arg1);
 }
 
 export function SetPaused(arg1) {

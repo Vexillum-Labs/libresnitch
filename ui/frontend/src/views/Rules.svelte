@@ -53,7 +53,7 @@
     const backend = getBackend();
     if (!backend) return;
     try {
-      await backend.AddRule(formName, formAction, formOperator, formOperand);
+      await backend.AddRule(formName, formAction, formOperator, formOperand, "always");
       formName = "";
       formOperand = "";
       showForm = false;

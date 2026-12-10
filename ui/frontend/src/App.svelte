@@ -5,6 +5,7 @@
   import Rules from "./views/Rules.svelte";
   import Settings from "./views/Settings.svelte";
   import DNS from "./views/DNS.svelte";
+  import SQLConsole from "./views/SQLConsole.svelte";
   import Prompt from "./components/Prompt.svelte";
   import StatusBar from "./components/StatusBar.svelte";
   import { getBackend, getRuntime } from "./lib/wails";
@@ -13,6 +14,7 @@
   let pendingConnection: any = $state(null);
   let logoMenuOpen = $state(false);
   let paused = $state(false);
+  let sidebarCollapsed = $state(false);
 
   const rt = getRuntime();
   if (rt) {
@@ -68,7 +70,7 @@
     <Prompt connection={pendingConnection} onverdict={handleVerdict} />
   {/if}
 
-  <nav class="sidebar">
+  <nav class="sidebar" class:collapsed={sidebarCollapsed}>
     <div class="logo-area">
       <button class="logo-btn" onclick={() => logoMenuOpen = !logoMenuOpen}>
         <img src="/icon.svg" alt="LibreSnitch" class="logo-icon" />
@@ -115,71 +117,80 @@
     </div>
     <ul>
       <li class:active={currentView === "dashboard"}>
-        <button type="button" onclick={() => (currentView = "dashboard")}>
+        <button type="button" onclick={() => (currentView = "dashboard")} title="Dashboard">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <rect x="2" y="2" width="7" height="7" rx="1.5" /><rect x="11" y="2" width="7" height="4" rx="1.5" /><rect x="2" y="11" width="7" height="4" rx="1.5" /><rect x="11" y="8" width="7" height="10" rx="1.5" />
           </svg>
-          Dashboard
+          <span class="nav-label">Dashboard</span>
         </button>
       </li>
       <li class:active={currentView === "connections"}>
-        <button type="button" onclick={() => (currentView = "connections")}>
+        <button type="button" onclick={() => (currentView = "connections")} title="Connections">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="4" cy="10" r="2" /><circle cx="16" cy="4" r="2" /><circle cx="16" cy="16" r="2" /><line x1="6" y1="9" x2="14" y2="5" /><line x1="6" y1="11" x2="14" y2="15" />
           </svg>
-          Connections
+          <span class="nav-label">Connections</span>
         </button>
       </li>
       <li class:active={currentView === "dns"}>
-        <button type="button" onclick={() => (currentView = "dns")}>
+        <button type="button" onclick={() => (currentView = "dns")} title="DNS">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="10" cy="10" r="7.5" /><ellipse cx="10" cy="10" rx="3" ry="7.5" /><line x1="2.5" y1="10" x2="17.5" y2="10" /><line x1="10" y1="2.5" x2="10" y2="17.5" />
           </svg>
-          DNS
+          <span class="nav-label">DNS</span>
         </button>
       </li>
       <li class:active={currentView === "processes"}>
-        <button type="button" onclick={() => (currentView = "processes")}>
+        <button type="button" onclick={() => (currentView = "processes")} title="Processes">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="14" height="14" rx="2" /><line x1="3" y1="7" x2="17" y2="7" /><line x1="7" y1="7" x2="7" y2="17" />
           </svg>
-          Processes
+          <span class="nav-label">Processes</span>
         </button>
       </li>
       <li class:active={currentView === "rules"}>
-        <button type="button" onclick={() => (currentView = "rules")}>
+        <button type="button" onclick={() => (currentView = "rules")} title="Rules">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10 2 L17 6 L17 11 C17 15 13 18 10 19 C7 18 3 15 3 11 L3 6 Z" /><polyline points="7 10 9 12 13 8" />
           </svg>
-          Rules
+          <span class="nav-label">Rules</span>
+        </button>
+      </li>
+      <li class:active={currentView === "sql"}>
+        <button type="button" onclick={() => (currentView = "sql")} title="SQL Console">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="10" cy="5" rx="7.5" ry="3" />
+            <path d="M2.5 5v5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5" />
+            <path d="M2.5 10v5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-5" />
+          </svg>
+          <span class="nav-label">SQL Console</span>
         </button>
       </li>
       <li class:active={currentView === "settings"}>
-        <button type="button" onclick={() => (currentView = "settings")}>
+        <button type="button" onclick={() => (currentView = "settings")} title="Settings">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="10" cy="10" r="3" /><path d="M10 1.5 L11.5 4 L14.5 3 L14 6 L17 7.5 L15 10 L17 12.5 L14 14 L14.5 17 L11.5 16 L10 18.5 L8.5 16 L5.5 17 L6 14 L3 12.5 L5 10 L3 7.5 L6 6 L5.5 3 L8.5 4 Z" />
           </svg>
-          Settings
+          <span class="nav-label">Settings</span>
         </button>
       </li>
     </ul>
+    <button class="collapse-toggle" onclick={() => sidebarCollapsed = !sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="collapse-icon" class:flipped={sidebarCollapsed}>
+        <path d="M10 3L5 8l5 5" />
+      </svg>
+    </button>
   </nav>
 
   <div class="main-panel">
-    <section class="content">
-      {#if currentView === "dashboard"}
-        <Dashboard />
-      {:else if currentView === "connections"}
-        <Connections />
-      {:else if currentView === "dns"}
-        <DNS />
-      {:else if currentView === "processes"}
-        <Processes />
-      {:else if currentView === "rules"}
-        <Rules />
-      {:else if currentView === "settings"}
-        <Settings />
-      {/if}
+    <section class="content" class:no-pad={currentView === "sql"}>
+      <div class="view" class:active={currentView === "dashboard"}><Dashboard /></div>
+      <div class="view view-no-scroll" class:active={currentView === "connections"}><Connections /></div>
+      <div class="view view-no-scroll" class:active={currentView === "dns"}><DNS /></div>
+      <div class="view view-no-scroll" class:active={currentView === "processes"}><Processes /></div>
+      <div class="view" class:active={currentView === "rules"}><Rules /></div>
+      <div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>
+      <div class="view" class:active={currentView === "settings"}><Settings /></div>
     </section>
     <StatusBar />
   </div>
@@ -210,6 +221,38 @@
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
+    transition: width 0.2s ease;
+  }
+
+  .sidebar.collapsed {
+    width: 56px;
+  }
+
+  .sidebar.collapsed .logo-btn {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .sidebar.collapsed .logo-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .sidebar.collapsed .logo-text,
+  .sidebar.collapsed .logo-chevron,
+  .sidebar.collapsed .nav-label {
+    display: none;
+  }
+
+  .sidebar.collapsed li button {
+    justify-content: center;
+    padding: 0.6rem;
+  }
+
+  .sidebar.collapsed .logo-menu {
+    left: 56px;
+    top: 0;
+    right: auto;
+    min-width: 200px;
   }
 
   .logo-area {
@@ -399,24 +442,111 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .content {
     flex: 1;
     padding: 1.5rem;
-    overflow-y: auto;
+    overflow: auto;
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
   }
 
-  .content > :global(*) {
+  .content.no-pad {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .view {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .view.active {
+    display: flex;
+  }
+
+  .view.view-no-scroll {
+    overflow: hidden;
+  }
+
+  .view > :global(*) {
     flex-shrink: 0;
   }
 
-  .content > :global(.dns-view) {
+  .view.view-no-scroll > :global(*) {
     flex: 1;
     flex-shrink: 1;
     min-height: 0;
+  }
+
+  .nav-label {
+    transition: opacity 0.15s;
+  }
+
+  .collapse-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: auto 0.75rem 0.5rem;
+    padding: 0.4rem;
+    background: none;
+    border: 1px solid #21262d;
+    border-radius: 6px;
+    color: #585b70;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .collapse-toggle:hover {
+    color: #cdd6f4;
+    background: #21262d;
+  }
+
+  .collapse-icon {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.2s;
+  }
+
+  .collapse-icon.flipped {
+    transform: rotate(180deg);
+  }
+
+  @media (max-width: 640px) {
+    .sidebar {
+      width: 56px;
+    }
+    .sidebar .logo-text,
+    .sidebar .logo-chevron,
+    .sidebar .nav-label {
+      display: none;
+    }
+    .sidebar .logo-btn {
+      padding: 0.75rem 0.5rem;
+    }
+    .sidebar .logo-icon {
+      width: 36px;
+      height: 36px;
+    }
+    .sidebar li button {
+      justify-content: center;
+      padding: 0.6rem;
+    }
+    .collapse-toggle {
+      display: none;
+    }
+    .content {
+      padding: 0.75rem;
+    }
   }
 </style>

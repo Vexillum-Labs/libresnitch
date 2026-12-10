@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
+	"github.com/Vexillum-Labs/libresnitch/daemon/db"
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
 	ebpftracker "github.com/Vexillum-Labs/libresnitch/daemon/ebpf"
 	"github.com/Vexillum-Labs/libresnitch/daemon/firewall"
@@ -80,12 +81,26 @@ func main() {
 
 	stats := statistics.New()
 
+	var database *db.DB
+	dbPath := cfg.DBPath
+	if dbPath == "" {
+		dbPath = "/var/lib/libresnitch/libresnitch.db"
+	}
+	database, err = db.Open(dbPath, cfg.DBMaxSizeMB)
+	if err != nil {
+		log.Warn("SQLite database failed (running without persistence): %v", err)
+	} else {
+		defer database.Close()
+		database.StartPruneLoop(5 * time.Minute)
+		log.Info("database opened at %s (max %d MB)", dbPath, cfg.DBMaxSizeMB)
+	}
+
 	defVerdict := core.VerdictDeny
 	if *defaultAction == "allow" {
 		defVerdict = core.VerdictAllow
 	}
 
-	srv := server.New(ruleEngine, stats, dnsTracker, version, defVerdict)
+	srv := server.New(ruleEngine, stats, dnsTracker, database, version, defVerdict)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)
@@ -118,6 +133,10 @@ func main() {
 	}()
 
 	log.Info("firewall active, intercepting connections on queue %d", qn)
+
+	dnsTracker.SetOnTrack(func(domain string, ips []string, queryType string, process, procPath string, ttl uint32) {
+		srv.RecordDNS(domain, ips, queryType, process, procPath, ttl)
+	})
 
 	srv.StartStatsBroadcast(2 * time.Second)
 

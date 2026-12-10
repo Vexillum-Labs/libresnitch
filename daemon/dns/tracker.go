@@ -25,6 +25,8 @@ type QueryRecord struct {
 
 const maxQueryHistory = 500
 
+type TrackCallback func(domain string, ips []string, queryType string, process, procPath string, ttl uint32)
+
 type Tracker struct {
 	mu      sync.RWMutex
 	domains map[string]*Record // IP -> domain record
@@ -33,6 +35,8 @@ type Tracker struct {
 	queryMu      sync.RWMutex
 	queryHistory []QueryRecord
 	totalQueries uint64
+
+	onTrack TrackCallback
 }
 
 func NewTracker() *Tracker {
@@ -42,6 +46,10 @@ func NewTracker() *Tracker {
 	}
 	go t.cleanupLoop()
 	return t
+}
+
+func (t *Tracker) SetOnTrack(cb TrackCallback) {
+	t.onTrack = cb
 }
 
 func (t *Tracker) Stop() {
@@ -85,6 +93,10 @@ func (t *Tracker) Track(domain string, ips []string, ttl uint32) {
 		t.queryHistory = t.queryHistory[len(t.queryHistory)-maxQueryHistory:]
 	}
 	t.queryMu.Unlock()
+
+	if t.onTrack != nil {
+		t.onTrack(domain, ips, "A", "", "", ttl)
+	}
 }
 
 func (t *Tracker) SetQueryProcess(domain, process, procPath string) {

@@ -75,8 +75,17 @@ install:
 	install -Dm644 scripts/libresnitch-ui.desktop /usr/share/applications/libresnitch-ui.desktop
 	install -Dm644 assets/icon.svg /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
 	install -Dm644 ui/appicon.png /usr/share/icons/hicolor/512x512/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-256.png /usr/share/icons/hicolor/256x256/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-128.png /usr/share/icons/hicolor/128x128/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-64.png /usr/share/icons/hicolor/64x64/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-48.png /usr/share/icons/hicolor/48x48/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-32.png /usr/share/icons/hicolor/32x32/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-24.png /usr/share/icons/hicolor/24x24/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-22.png /usr/share/icons/hicolor/22x22/apps/libresnitch.png
+	install -Dm644 assets/icons/libresnitch-16.png /usr/share/icons/hicolor/16x16/apps/libresnitch.png
 	install -dm755 /etc/libresnitch/rules
 	-gtk-update-icon-cache -f /usr/share/icons/hicolor/ 2>/dev/null
+	-xdg-icon-resource forceupdate 2>/dev/null
 	@echo ""
 	@echo "Installed. To enable on boot:"
 	@echo "  sudo systemctl daemon-reload"
@@ -93,4 +102,13 @@ uninstall:
 	rm -f /usr/share/applications/libresnitch-ui.desktop
 	rm -f /usr/share/icons/hicolor/scalable/apps/libresnitch.svg
 	rm -f /usr/share/icons/hicolor/512x512/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/256x256/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/128x128/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/64x64/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/48x48/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/32x32/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/24x24/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/22x22/apps/libresnitch.png
+	rm -f /usr/share/icons/hicolor/16x16/apps/libresnitch.png
+	-gtk-update-icon-cache -f /usr/share/icons/hicolor/ 2>/dev/null
 	systemctl daemon-reload

@@ -7,6 +7,8 @@ export function AddRule(arg1:string,arg2:string,arg3:string,arg4:string,arg5:str
 
 export function BuildMenu():Promise<menu.Menu>;
 
+export function ExportPCAP(arg1:string,arg2:string,arg3:string,arg4:number,arg5:string,arg6:string,arg7:string,arg8:number,arg9:number,arg10:number):Promise<Record<string, any>>;
+
 export function GeoLookup(arg1:string):Promise<app.GeoResult>;
 
 export function GeoLookupBatch(arg1:Array<string>):Promise<Record<string, app.GeoResult>>;
@@ -17,7 +19,13 @@ export function GeoLookupHosts(arg1:Array<string>):Promise<Record<string, app.Ge
 
 export function GetConnections(arg1:number):Promise<Array<Record<string, any>>>;
 
+export function GetConnectionsFiltered(arg1:number,arg2:number,arg3:string,arg4:string,arg5:string,arg6:number,arg7:string,arg8:string,arg9:string,arg10:number,arg11:number):Promise<Array<Record<string, any>>>;
+
+export function GetDBStats():Promise<Record<string, any>>;
+
 export function GetDNSRecords(arg1:number):Promise<Record<string, any>>;
+
+export function GetDNSRecordsFiltered(arg1:number,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string,arg7:number,arg8:number):Promise<Record<string, any>>;
 
 export function GetDaemonStatus():Promise<Record<string, any>>;
 
@@ -35,11 +43,15 @@ export function IsConnected():Promise<boolean>;
 
 export function LoadSettings():Promise<Record<string, any>>;
 
+export function QuerySQL(arg1:string,arg2:number):Promise<Record<string, any>>;
+
 export function Quit():Promise<void>;
 
 export function RemoveRule(arg1:string):Promise<void>;
 
 export function SaveSettings(arg1:string,arg2:string,arg3:number):Promise<void>;
+
+export function SetDBMaxSize(arg1:number):Promise<void>;
 
 export function SetPaused(arg1:boolean):Promise<void>;
 

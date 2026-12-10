@@ -12,33 +12,44 @@
 
   let maxVal = $derived(Math.max(...allowed, ...blocked, 1));
 
-  function areaPath(data: number[]): string {
+  function smoothLine(data: number[]): string {
     if (data.length < 2) return "";
     const cw = W - PAD.left - PAD.right;
     const ch = H - PAD.top - PAD.bottom;
     const step = cw / (data.length - 1);
+    const pts = data.map((v, i) => ({
+      x: PAD.left + i * step,
+      y: PAD.top + ch - (v / maxVal) * ch,
+    }));
 
-    const line = data.map((v, i) => {
-      const x = PAD.left + i * step;
-      const y = PAD.top + ch - (v / maxVal) * ch;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(" ");
+    const yMin = PAD.top;
+    const yMax = PAD.top + ch;
+    let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const t = 0.3;
+      const cp1x = p1.x + (p2.x - p0.x) * t;
+      const cp1y = Math.min(yMax, Math.max(yMin, p1.y + (p2.y - p0.y) * t));
+      const cp2x = p2.x - (p3.x - p1.x) * t;
+      const cp2y = Math.min(yMax, Math.max(yMin, p2.y - (p3.y - p1.y) * t));
+      d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }
 
-    const lastX = PAD.left + (data.length - 1) * step;
+  function areaPath(data: number[]): string {
+    const line = smoothLine(data);
+    if (!line) return "";
+    const cw = W - PAD.left - PAD.right;
+    const lastX = PAD.left + (data.length - 1) * (cw / (data.length - 1));
     return `${line} L${lastX.toFixed(1)},${H - PAD.bottom} L${PAD.left},${H - PAD.bottom} Z`;
   }
 
   function linePath(data: number[]): string {
-    if (data.length < 2) return "";
-    const cw = W - PAD.left - PAD.right;
-    const ch = H - PAD.top - PAD.bottom;
-    const step = cw / (data.length - 1);
-
-    return data.map((v, i) => {
-      const x = PAD.left + i * step;
-      const y = PAD.top + ch - (v / maxVal) * ch;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(" ");
+    return smoothLine(data);
   }
 
   let labelPositions = $derived.by(() => {

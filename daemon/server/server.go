@@ -1,15 +1,18 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
 	"google.golang.org/grpc"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
+	"github.com/Vexillum-Labs/libresnitch/daemon/db"
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
@@ -31,6 +34,7 @@ type Server struct {
 	ruleEngine     *rules.Engine
 	stats          *statistics.Stats
 	dnsTracker     *dns.Tracker
+	database       *db.DB
 	startTime      time.Time
 	grpcServer     *grpc.Server
 	version        string
@@ -51,11 +55,12 @@ type Server struct {
 	paused   bool
 }
 
-func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, version string, defaultVerdict core.Verdict) *Server {
+func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
 	return &Server{
 		ruleEngine:      ruleEngine,
 		stats:           stats,
 		dnsTracker:      dnsTracker,
+		database:        database,
 		startTime:       time.Now(),
 		version:         version,
 		defaultVerdict:  defaultVerdict,
@@ -367,8 +372,6 @@ func (s *Server) GetStatistics(_ context.Context, _ *pb.StatsRequest) (*pb.Stati
 
 func (s *Server) RecordConnection(conn *core.Connection, verdict core.Verdict, ruleName string) {
 	s.historyMu.Lock()
-	defer s.historyMu.Unlock()
-
 	rec := connectionRecord{
 		conn:      conn,
 		verdict:   verdict,
@@ -379,9 +382,111 @@ func (s *Server) RecordConnection(conn *core.Connection, verdict core.Verdict, r
 		s.history = s.history[1:]
 	}
 	s.history = append(s.history, rec)
+	s.historyMu.Unlock()
+
+	if s.database != nil {
+		verdictStr := "deny"
+		if verdict == core.VerdictAllow {
+			verdictStr = "allow"
+		}
+		procName := ""
+		procPath := ""
+		cmdline := ""
+		var pid int32
+		if conn.Process != nil {
+			procName = conn.Process.Comm
+			procPath = conn.Process.Path
+			cmdline = conn.Process.CmdLine
+			pid = conn.Process.PID
+		}
+		s.database.InsertConnection(&db.ConnectionRow{
+			Protocol:    conn.Protocol.String(),
+			SrcIP:       conn.SrcIP.String(),
+			SrcPort:     conn.SrcPort,
+			DstIP:       conn.DstIP.String(),
+			DstPort:     conn.DstPort,
+			DstHost:     conn.DstHost,
+			ProcessName: procName,
+			ProcessPath: procPath,
+			ProcessPID:  pid,
+			Cmdline:     cmdline,
+			Verdict:     verdictStr,
+			RuleName:    ruleName,
+			TimestampMS: time.Now().UnixMilli(),
+		})
+	}
 }
 
 func (s *Server) GetConnections(_ context.Context, req *pb.GetConnectionsRequest) (*pb.ConnectionList, error) {
+	if s.database != nil {
+		return s.getConnectionsFromDB(req)
+	}
+	return s.getConnectionsFromMemory(req)
+}
+
+func (s *Server) getConnectionsFromDB(req *pb.GetConnectionsRequest) (*pb.ConnectionList, error) {
+	verdictFilter := ""
+	if req.VerdictFilter != "" {
+		v := strings.ToLower(req.VerdictFilter)
+		if v == "allowed" || v == "allow" {
+			verdictFilter = "allow"
+		} else if v == "denied" || v == "deny" {
+			verdictFilter = "deny"
+		}
+	}
+
+	f := &db.ConnectionFilter{
+		Process:  req.Process,
+		DstHost:  req.DstHost,
+		DstIP:    req.DstIp,
+		DstPort:  int(req.DstPort),
+		Verdict:  verdictFilter,
+		Protocol: req.ProtocolFilter,
+		Search:   req.Search,
+		Since:    req.SinceMs,
+		Until:    req.UntilMs,
+		Limit:    int(req.Limit),
+		Offset:   int(req.Offset),
+	}
+	if f.Limit <= 0 {
+		f.Limit = 500
+	}
+
+	rows, total, err := s.database.QueryConnections(f)
+	if err != nil {
+		return nil, fmt.Errorf("query connections: %w", err)
+	}
+
+	records := make([]*pb.ConnectionRecord, len(rows))
+	for i, r := range rows {
+		action := pb.Action_ACTION_DENY
+		if r.Verdict == "allow" {
+			action = pb.Action_ACTION_ALLOW
+		}
+		records[i] = &pb.ConnectionRecord{
+			Connection: &pb.Connection{
+				Protocol: r.Protocol,
+				SrcIp:    r.SrcIP,
+				SrcPort:  uint32(r.SrcPort),
+				DstIp:    r.DstIP,
+				DstPort:  uint32(r.DstPort),
+				DstHost:  r.DstHost,
+				Process: &pb.ProcessInfo{
+					Pid:     r.ProcessPID,
+					Comm:    r.ProcessName,
+					Path:    r.ProcessPath,
+					Cmdline: r.Cmdline,
+				},
+			},
+			Verdict:     action,
+			RuleName:    r.RuleName,
+			TimestampMs: r.TimestampMS,
+		}
+	}
+	return &pb.ConnectionList{Records: records, TotalCount: total}, nil
+}
+
+func (s *Server) getConnectionsFromMemory(req *pb.GetConnectionsRequest) (*pb.ConnectionList, error) {
 	s.historyMu.RLock()
 	defer s.historyMu.RUnlock()
 
@@ -404,15 +509,23 @@ func (s *Server) GetConnections(_ context.Context, req *pb.GetConnectionsRequest
 			TimestampMs: rec.timestamp.UnixMilli(),
 		}
 	}
-	return &pb.ConnectionList{Records: records}, nil
+	return &pb.ConnectionList{Records: records, TotalCount: int64(len(s.history))}, nil
 }
 
 func (s *Server) StartStatsBroadcast(interval time.Duration) {
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
+		snapshotCounter := 0
 		for range ticker.C {
 			s.broadcastStats()
+			snapshotCounter++
+			if s.database != nil && snapshotCounter%15 == 0 {
+				s.database.InsertStatsSnapshot(
+					s.stats.Total(), s.stats.Allowed(), s.stats.Denied(),
+					uint64(len(s.ruleEngine.All())),
+				)
+			}
 		}
 	}()
 }
@@ -485,6 +598,57 @@ func ruleToProto(r *rules.Rule) *pb.Rule {
 }
 
 func (s *Server) GetDNSRecords(_ context.Context, req *pb.GetDNSRequest) (*pb.DNSRecordList, error) {
+	if s.database != nil {
+		return s.getDNSFromDB(req)
+	}
+	return s.getDNSFromMemory(req)
+}
+
+func (s *Server) getDNSFromDB(req *pb.GetDNSRequest) (*pb.DNSRecordList, error) {
+	f := &db.DNSFilter{
+		Domain:  req.Domain,
+		Process: req.Process,
+		IP:      req.Ip,
+		Search:  req.Search,
+		Since:   req.SinceMs,
+		Until:   req.UntilMs,
+		Limit:   int(req.Limit),
+		Offset:  int(req.Offset),
+	}
+	if f.Limit <= 0 {
+		f.Limit = 100
+	}
+
+	rows, total, err := s.database.QueryDNS(f)
+	if err != nil {
+		return nil, fmt.Errorf("query dns: %w", err)
+	}
+
+	out := make([]*pb.DNSRecord, len(rows))
+	for i, r := range rows {
+		ips := strings.Split(r.IPs, ",")
+		if len(ips) == 1 && ips[0] == "" {
+			ips = nil
+		}
+		out[i] = &pb.DNSRecord{
+			Domain:      r.Domain,
+			Ips:         ips,
+			QueryType:   r.QueryType,
+			Process:     r.Process,
+			ProcessPath: r.ProcessPath,
+			TimestampMs: r.TimestampMS,
+			Ttl:         r.TTL,
+		}
+	}
+	return &pb.DNSRecordList{
+		Records:            out,
+		TotalQueries:       s.dnsTracker.TotalQueries(),
+		ActiveCacheEntries: uint64(s.dnsTracker.Len()),
+		TotalCount:         total,
+	}, nil
+}
+
+func (s *Server) getDNSFromMemory(req *pb.GetDNSRequest) (*pb.DNSRecordList, error) {
 	limit := int(req.Limit)
 	if limit <= 0 {
 		limit = 100
@@ -506,6 +670,116 @@ func (s *Server) GetDNSRecords(_ context.Context, req *pb.GetDNSRequest) (*pb.DN
 		Records:            out,
 		TotalQueries:       s.dnsTracker.TotalQueries(),
 		ActiveCacheEntries: uint64(s.dnsTracker.Len()),
+		TotalCount:         int64(len(records)),
+	}, nil
+}
+
+func (s *Server) RecordDNS(domain string, ips []string, queryType string, process, procPath string, ttl uint32) {
+	if s.database == nil {
+		return
+	}
+	s.database.InsertDNS(&db.DNSRow{
+		Domain:      domain,
+		IPs:         strings.Join(ips, ","),
+		QueryType:   queryType,
+		Process:     process,
+		ProcessPath: procPath,
+		TTL:         ttl,
+		TimestampMS: time.Now().UnixMilli(),
+	})
+}
+
+func (s *Server) ExportPCAP(_ context.Context, req *pb.ExportPCAPRequest) (*pb.ExportPCAPResponse, error) {
+	if s.database == nil {
+		return &pb.ExportPCAPResponse{}, fmt.Errorf("database not configured")
+	}
+
+	verdictFilter := ""
+	if req.VerdictFilter != "" {
+		v := strings.ToLower(req.VerdictFilter)
+		if v == "allowed" || v == "allow" {
+			verdictFilter = "allow"
+		} else if v == "denied" || v == "deny" {
+			verdictFilter = "deny"
+		}
+	}
+
+	f := &db.ConnectionFilter{
+		Process:  req.Process,
+		DstHost:  req.DstHost,
+		DstIP:    req.DstIp,
+		DstPort:  int(req.DstPort),
+		Verdict:  verdictFilter,
+		Protocol: req.ProtocolFilter,
+		Search:   req.Search,
+		Since:    req.SinceMs,
+		Until:    req.UntilMs,
+		Limit:    int(req.MaxPackets),
+	}
+	if f.Limit <= 0 {
+		f.Limit = 10000
+	}
+
+	rows, err := s.database.ExportConnectionsForPCAP(f)
+	if err != nil {
+		return nil, fmt.Errorf("export pcap: %w", err)
+	}
+
+	var buf bytes.Buffer
+	if err := db.WritePCAP(&buf, rows); err != nil {
+		return nil, fmt.Errorf("write pcap: %w", err)
+	}
+
+	return &pb.ExportPCAPResponse{
+		PcapData:    buf.Bytes(),
+		PacketCount: int32(len(rows)),
+	}, nil
+}
+
+func (s *Server) GetDBStats(_ context.Context, _ *pb.Empty) (*pb.DBStatsResponse, error) {
+	if s.database == nil {
+		return &pb.DBStatsResponse{}, nil
+	}
+
+	totalConns, _ := s.database.TotalConnections()
+	totalDNS, _ := s.database.TotalDNSQueries()
+
+	return &pb.DBStatsResponse{
+		SizeMb:           s.database.DBSizeMB(),
+		MaxSizeMb:        int32(s.database.MaxSizeMB()),
+		TotalConnections: totalConns,
+		TotalDnsQueries:  totalDNS,
+	}, nil
+}
+
+func (s *Server) SetDBMaxSize(_ context.Context, req *pb.DBMaxSizeRequest) (*pb.RuleResponse, error) {
+	if s.database == nil {
+		return &pb.RuleResponse{Ok: false, Message: "database not available"}, nil
+	}
+	s.database.SetMaxSizeMB(int(req.MaxSizeMb))
+	return &pb.RuleResponse{Ok: true, Message: fmt.Sprintf("max size set to %d MB", req.MaxSizeMb)}, nil
+}
+
+func (s *Server) QuerySQL(_ context.Context, req *pb.SQLRequest) (*pb.SQLResponse, error) {
+	if s.database == nil {
+		return &pb.SQLResponse{Error: "database not available"}, nil
+	}
+
+	maxRows := int(req.MaxRows)
+	result, err := s.database.QueryRaw(req.Query, maxRows)
+	if err != nil {
+		return &pb.SQLResponse{Error: err.Error()}, nil
+	}
+
+	rows := make([]*pb.SQLRow, len(result.Rows))
+	for i, r := range result.Rows {
+		rows[i] = &pb.SQLRow{Values: r}
+	}
+
+	return &pb.SQLResponse{
+		Columns:  result.Columns,
+		Rows:     rows,
+		RowCount: int32(len(rows)),
 	}, nil
 }
 

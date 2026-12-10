@@ -12,10 +12,16 @@
     });
 
     rt.EventsOn("stats:update", (s: any) => {
+      connected = true;
       stats = { total: s.total, allowed: s.allowed, denied: s.denied };
     });
 
+    rt.EventsOn("connection:new", () => {
+      connected = true;
+    });
+
     rt.EventsOn("daemon:info", (info: any) => {
+      connected = true;
       if (info.paused !== undefined) {
         paused = info.paused;
       }

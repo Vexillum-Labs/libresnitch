@@ -3,6 +3,8 @@ package main
 import (
 	"embed"
 	"flag"
+	"os"
+	"strings"
 
 	"github.com/Vexillum-Labs/libresnitch/ui/app"
 	"github.com/wailsapp/wails/v2"
@@ -17,23 +19,35 @@ var assets embed.FS
 //go:embed appicon.png
 var appIcon []byte
 
+//go:embed trayicon.png
+var trayIcon []byte
+
 var daemonAddr = flag.String("daemon", "localhost:50051", "daemon gRPC address")
 
 func main() {
 	flag.Parse()
 
+	// Force dark window decorations to match the app
+	theme := os.Getenv("GTK_THEME")
+	if theme == "" {
+		theme = "Adwaita"
+	}
+	if i := strings.Index(theme, ":"); i >= 0 {
+		theme = theme[:i]
+	}
+	os.Setenv("GTK_THEME", theme+":dark")
+
 	application := app.NewApp(*daemonAddr)
 
-	application.StartSystray(appIcon)
+	application.StartSystray(trayIcon)
 
 	err := wails.Run(&options.App{
 		Title:             "LibreSnitch",
 		Width:             1024,
 		Height:            768,
-		MinWidth:          800,
-		MinHeight:         600,
+		MinWidth:          520,
+		MinHeight:         400,
 		HideWindowOnClose: true,
-		Menu:              application.BuildMenu(),
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

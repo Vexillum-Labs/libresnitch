@@ -7,6 +7,12 @@ declare global {
           GetDaemonStatus(): Promise<Record<string, unknown>>;
           GetRules(): Promise<Record<string, unknown>[]>;
           GetConnections(limit: number): Promise<Record<string, unknown>[]>;
+          GetConnectionsFiltered(
+            limit: number, offset: number,
+            process: string, dstHost: string, dstIP: string, dstPort: number,
+            verdict: string, protocol: string, search: string,
+            sinceMs: number, untilMs: number
+          ): Promise<Record<string, unknown>[]>;
           SubmitVerdict(
             connectionID: number,
             action: string,
@@ -33,6 +39,19 @@ declare global {
             promptTimeout: number
           ): Promise<void>;
           GetDNSRecords(limit: number): Promise<Record<string, unknown>>;
+          GetDNSRecordsFiltered(
+            limit: number, offset: number,
+            domain: string, process: string, ip: string, search: string,
+            sinceMs: number, untilMs: number
+          ): Promise<Record<string, unknown>>;
+          ExportPCAP(
+            process: string, dstHost: string, dstIP: string, dstPort: number,
+            verdict: string, protocol: string, search: string,
+            sinceMs: number, untilMs: number, maxPackets: number
+          ): Promise<Record<string, unknown>>;
+          GetDBStats(): Promise<Record<string, unknown>>;
+          QuerySQL(query: string, maxRows: number): Promise<Record<string, unknown>>;
+          SetDBMaxSize(sizeMB: number): Promise<void>;
           GeoLookup(ip: string): Promise<Record<string, unknown> | null>;
           GeoLookupBatch(
             ips: string[]

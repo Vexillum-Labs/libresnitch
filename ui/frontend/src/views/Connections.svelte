@@ -4,24 +4,50 @@
   let connections: any[] = $state([]);
   let searchQuery = $state("");
   let verdictFilter = $state("all");
+  let protocolFilter = $state("");
   let expandedId: number | null = $state(null);
+  let totalCount = $state(0);
+  let currentPage = $state(0);
+  let pageSize = 100;
+  let exporting = $state(false);
+  let exportMessage = $state("");
 
-  function matchesFilter(conn: any): boolean {
-    if (verdictFilter === "allowed" && conn.verdict !== "ACTION_ALLOW") return false;
-    if (verdictFilter === "denied" && conn.verdict !== "ACTION_DENY") return false;
-    if (verdictFilter === "pending" && conn.verdict) return false;
+  let destCounts: Map<string, number> = new Map();
+  let topDests: [string, number][] = $state([]);
+  let processCounts: Map<string, number> = new Map();
+  let topProcesses: [string, number][] = $state([]);
+  let protocolCounts: Map<string, number> = new Map();
+  let topProtocols: [string, number][] = $state([]);
+  let totalAllowed = $state(0);
+  let totalDenied = $state(0);
+  let uniqueDests = $state(0);
 
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    const process = (conn.process?.comm ?? "").toLowerCase();
-    const path = (conn.process?.path ?? "").toLowerCase();
-    const dest = (conn.dst_host || conn.dst_ip || "").toLowerCase();
-    const port = String(conn.dst_port ?? "");
-    const pid = String(conn.process?.pid ?? "");
-    return process.includes(q) || path.includes(q) || dest.includes(q) || port.includes(q) || pid.includes(q);
+  function rebuildStats() {
+    destCounts.clear();
+    processCounts.clear();
+    protocolCounts.clear();
+    let allowed = 0, denied = 0;
+    for (const conn of connections) {
+      const dest = conn.dst_host || conn.dst_ip || "unknown";
+      destCounts.set(dest, (destCounts.get(dest) || 0) + 1);
+      const proc = conn.process?.comm || conn.process?.path || "unknown";
+      processCounts.set(proc, (processCounts.get(proc) || 0) + 1);
+      const proto = (conn.protocol || "TCP").toUpperCase();
+      protocolCounts.set(proto, (protocolCounts.get(proto) || 0) + 1);
+      if (conn.verdict === "ACTION_ALLOW") allowed++;
+      else if (conn.verdict === "ACTION_DENY") denied++;
+    }
+    totalAllowed = allowed;
+    totalDenied = denied;
+    uniqueDests = destCounts.size;
+    topDests = [...destCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
+    topProcesses = [...processCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
+    topProtocols = [...protocolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
   }
 
-  let filtered = $derived(connections.filter(matchesFilter));
+  let filtered = $derived(connections);
+  let hasData = $derived(connections.length > 0);
+  let fetchCount = $state(0);
 
   async function createRuleFromConn(conn: any, action: string) {
     const backend = getBackend();
@@ -32,38 +58,99 @@
     const operator = conn.process?.path ? "process_path" : "dest_host";
     const operand = conn.process?.path || dest;
     try {
-      await backend.AddRule(name, action, operator, operand);
+      await backend.AddRule(name, action, operator, operand, "always");
     } catch (e) {
       console.error("create rule:", e);
     }
   }
 
-  async function fetchHistory() {
+  async function fetchConnections() {
     const api = getBackend();
     if (!api) return;
     try {
-      const records = await api.GetConnections(500);
-      if (records && records.length > 0) {
-        connections = records;
+      const hasFilters = verdictFilter !== "all" || protocolFilter !== "" || searchQuery !== "" || currentPage > 0;
+      let records: any[] | null = null;
+      if (hasFilters) {
+        const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
+        records = await api.GetConnectionsFiltered(
+          pageSize, currentPage * pageSize,
+          "", "", "", 0,
+          verdict, protocolFilter, searchQuery, 0, 0
+        );
+      } else {
+        records = await api.GetConnections(pageSize);
       }
-    } catch {
-      // daemon not connected yet
+      if (records) {
+        connections = [...records];
+        rebuildStats();
+      }
+      fetchCount++;
+    } catch {}
+  }
+
+  let searchTimeout: ReturnType<typeof setTimeout>;
+  function onSearchChange() {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      currentPage = 0;
+      fetchConnections();
+    }, 300);
+  }
+
+  function onFilterChange() {
+    currentPage = 0;
+    fetchConnections();
+  }
+
+  function nextPage() {
+    currentPage++;
+    fetchConnections();
+  }
+
+  function prevPage() {
+    if (currentPage > 0) {
+      currentPage--;
+      fetchConnections();
     }
   }
 
-  if (typeof window !== "undefined") {
-    fetchHistory();
+  async function exportPCAP() {
+    const api = getBackend();
+    if (!api) return;
+    exporting = true;
+    exportMessage = "";
+    try {
+      const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
+      const result = await api.ExportPCAP("", "", "", 0, verdict, protocolFilter, searchQuery, 0, 0, 10000);
+      if (result?.file_path) {
+        exportMessage = `Exported ${result.packet_count} packets to ${result.file_path}`;
+      }
+    } catch (e: any) {
+      exportMessage = `Export failed: ${e?.message ?? e}`;
+    }
+    exporting = false;
+    setTimeout(() => exportMessage = "", 5000);
+  }
 
+  if (typeof window !== "undefined") {
     const rt = getRuntime();
     if (rt) {
       rt.EventsOn("connection:new", (conn: any) => {
-        connections = [conn, ...connections.slice(0, 499)];
+        connections = [conn, ...connections.slice(0, pageSize - 1)];
+        rebuildStats();
+        fetchCount++;
       });
 
-      rt.EventsOn("daemon:status", (s: any) => {
-        if (s.connected) fetchHistory();
+      rt.EventsOn("stats:update", () => {
+        if (fetchCount === 0) fetchConnections();
       });
     }
+
+    fetchConnections();
+    const iv = setInterval(() => {
+      if (fetchCount > 0) { clearInterval(iv); return; }
+      fetchConnections();
+    }, 2000);
   }
 </script>
 
@@ -73,100 +160,186 @@
     <span class="count">{filtered.length} of {connections.length}</span>
   </div>
 
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-value" style:color="#89b4fa">{connections.length}</span>
+      <span class="stat-label">Total</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" style:color="#a6e3a1">{totalAllowed}</span>
+      <span class="stat-label">Allowed</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" style:color="#f38ba8">{totalDenied}</span>
+      <span class="stat-label">Denied</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" style:color="#cba6f7">{uniqueDests}</span>
+      <span class="stat-label">Unique Destinations</span>
+    </div>
+  </div>
+
   <div class="toolbar">
     <input
       class="search"
       type="text"
       placeholder="Filter by process, host, IP, port, or PID..."
       bind:value={searchQuery}
+      oninput={onSearchChange}
     />
-    <select class="verdict-select" bind:value={verdictFilter}>
+    <select class="verdict-select" bind:value={verdictFilter} onchange={onFilterChange}>
       <option value="all">All verdicts</option>
       <option value="allowed">Allowed</option>
       <option value="denied">Denied</option>
-      <option value="pending">Pending</option>
     </select>
+    <select class="verdict-select" bind:value={protocolFilter} onchange={onFilterChange}>
+      <option value="">All protocols</option>
+      <option value="TCP">TCP</option>
+      <option value="UDP">UDP</option>
+    </select>
+    <button class="export-btn" onclick={exportPCAP} disabled={exporting}>
+      {exporting ? "Exporting..." : "Export PCAP"}
+    </button>
   </div>
-
-  {#if connections.length === 0}
-    <div class="empty">
-      Waiting for connections from the daemon...
-    </div>
-  {:else if filtered.length === 0}
-    <div class="empty">
-      No connections match your filter.
-    </div>
-  {:else}
-    <table>
-      <thead>
-        <tr>
-          <th>Protocol</th>
-          <th>Process</th>
-          <th>Destination</th>
-          <th>Port</th>
-          <th>Verdict</th>
-          <th>PID</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each filtered as conn (conn.id ?? Math.random())}
-          <tr class="conn-row" class:expanded={expandedId === conn.id} onclick={() => expandedId = expandedId === conn.id ? null : conn.id}>
-            <td class="proto">{conn.protocol}</td>
-            <td class="process">{conn.process?.comm ?? "?"}</td>
-            <td class="dest">{conn.dst_host || conn.dst_ip}</td>
-            <td class="port">{conn.dst_port}</td>
-            <td>
-              {#if conn.verdict}
-                <span class="verdict-badge" class:allowed={conn.verdict === "ACTION_ALLOW"} class:denied={conn.verdict === "ACTION_DENY"}>
-                  {conn.verdict === "ACTION_ALLOW" ? "Allow" : "Deny"}
-                </span>
-              {:else}
-                <span class="verdict-badge pending">Pending</span>
-              {/if}
-            </td>
-            <td class="pid">{conn.process?.pid ?? "?"}</td>
-            <td class="actions">
-              <button class="action-btn allow-btn" title="Create allow rule" onclick={(e) => { e.stopPropagation(); createRuleFromConn(conn, "allow"); }}>+</button>
-              <button class="action-btn deny-btn" title="Create deny rule" onclick={(e) => { e.stopPropagation(); createRuleFromConn(conn, "deny"); }}>-</button>
-            </td>
-          </tr>
-          {#if expandedId === conn.id}
-            <tr class="detail-row">
-              <td colspan="7">
-                <div class="detail-grid">
-                  <div class="detail-section">
-                    <h4>Connection</h4>
-                    <div class="detail-item"><span class="detail-label">Protocol</span><span class="detail-value">{conn.protocol}</span></div>
-                    <div class="detail-item"><span class="detail-label">Source</span><span class="detail-value mono">{conn.src_ip}:{conn.src_port}</span></div>
-                    <div class="detail-item"><span class="detail-label">Destination IP</span><span class="detail-value mono">{conn.dst_ip}</span></div>
-                    <div class="detail-item"><span class="detail-label">Destination Host</span><span class="detail-value mono">{conn.dst_host || "—"}</span></div>
-                    <div class="detail-item"><span class="detail-label">Destination Port</span><span class="detail-value">{conn.dst_port}</span></div>
-                    {#if conn.rule_name}
-                      <div class="detail-item"><span class="detail-label">Matched Rule</span><span class="detail-value">{conn.rule_name}</span></div>
-                    {/if}
-                    {#if conn.timestamp_ms}
-                      <div class="detail-item"><span class="detail-label">Time</span><span class="detail-value">{new Date(conn.timestamp_ms).toLocaleTimeString()}</span></div>
-                    {/if}
-                  </div>
-                  <div class="detail-section">
-                    <h4>Process</h4>
-                    <div class="detail-item"><span class="detail-label">Name</span><span class="detail-value">{conn.process?.comm ?? "unknown"}</span></div>
-                    <div class="detail-item"><span class="detail-label">PID</span><span class="detail-value">{conn.process?.pid ?? "?"}</span></div>
-                    <div class="detail-item"><span class="detail-label">Path</span><span class="detail-value mono">{conn.process?.path || "—"}</span></div>
-                    <div class="detail-item"><span class="detail-label">Command</span><span class="detail-value mono">{conn.process?.cmdline || "—"}</span></div>
-                  </div>
-                </div>
-              </td>
-            </tr>
-          {/if}
-        {/each}
-      </tbody>
-    </table>
+  {#if exportMessage}
+    <div class="export-msg" class:error={exportMessage.includes("failed")}>{exportMessage}</div>
   {/if}
+
+  <div class="content-row">
+    <div class="main-list">
+      {#if hasData}
+        <table>
+          <thead>
+            <tr>
+              <th>Protocol</th>
+              <th>Process</th>
+              <th>Destination</th>
+              <th>Port</th>
+              <th>Verdict</th>
+              <th>PID</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each filtered as conn (conn.id ?? Math.random())}
+              <tr class="conn-row" class:expanded={expandedId === conn.id} onclick={() => expandedId = expandedId === conn.id ? null : conn.id}>
+                <td class="proto">{conn.protocol}</td>
+                <td class="process">{conn.process?.comm ?? "?"}</td>
+                <td class="dest">{conn.dst_host || conn.dst_ip}</td>
+                <td class="port">{conn.dst_port}</td>
+                <td>
+                  {#if conn.verdict}
+                    <span class="verdict-badge" class:allowed={conn.verdict === "ACTION_ALLOW"} class:denied={conn.verdict === "ACTION_DENY"}>
+                      {conn.verdict === "ACTION_ALLOW" ? "Allow" : "Deny"}
+                    </span>
+                  {:else}
+                    <span class="verdict-badge pending">Pending</span>
+                  {/if}
+                </td>
+                <td class="pid">{conn.process?.pid ?? "?"}</td>
+                <td class="actions">
+                  <button class="action-btn allow-btn" title="Create allow rule" onclick={(e) => { e.stopPropagation(); createRuleFromConn(conn, "allow"); }}>+</button>
+                  <button class="action-btn deny-btn" title="Create deny rule" onclick={(e) => { e.stopPropagation(); createRuleFromConn(conn, "deny"); }}>-</button>
+                </td>
+              </tr>
+              {#if expandedId === conn.id}
+                <tr class="detail-row">
+                  <td colspan="7">
+                    <div class="detail-grid">
+                      <div class="detail-section">
+                        <h4>Connection</h4>
+                        <div class="detail-item"><span class="detail-label">Protocol</span><span class="detail-value">{conn.protocol}</span></div>
+                        <div class="detail-item"><span class="detail-label">Source</span><span class="detail-value mono">{conn.src_ip}:{conn.src_port}</span></div>
+                        <div class="detail-item"><span class="detail-label">Destination IP</span><span class="detail-value mono">{conn.dst_ip}</span></div>
+                        <div class="detail-item"><span class="detail-label">Destination Host</span><span class="detail-value mono">{conn.dst_host || "—"}</span></div>
+                        <div class="detail-item"><span class="detail-label">Destination Port</span><span class="detail-value">{conn.dst_port}</span></div>
+                        {#if conn.rule_name}
+                          <div class="detail-item"><span class="detail-label">Matched Rule</span><span class="detail-value">{conn.rule_name}</span></div>
+                        {/if}
+                        {#if conn.timestamp_ms}
+                          <div class="detail-item"><span class="detail-label">Time</span><span class="detail-value">{new Date(conn.timestamp_ms).toLocaleTimeString()}</span></div>
+                        {/if}
+                      </div>
+                      <div class="detail-section">
+                        <h4>Process</h4>
+                        <div class="detail-item"><span class="detail-label">Name</span><span class="detail-value">{conn.process?.comm ?? "unknown"}</span></div>
+                        <div class="detail-item"><span class="detail-label">PID</span><span class="detail-value">{conn.process?.pid ?? "?"}</span></div>
+                        <div class="detail-item"><span class="detail-label">Path</span><span class="detail-value mono">{conn.process?.path || "—"}</span></div>
+                        <div class="detail-item"><span class="detail-label">Command</span><span class="detail-value mono">{conn.process?.cmdline || "—"}</span></div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              {/if}
+            {/each}
+          </tbody>
+        </table>
+      {:else if fetchCount > 0}
+        <div class="empty">No connections match your filter.</div>
+      {:else}
+        <div class="empty loading-state">
+          <div class="spinner"></div>
+          <p class="loading-text">Loading connections...</p>
+          <p class="loading-hint">The daemon is running — data will appear shortly</p>
+        </div>
+      {/if}
+      {#if connections.length >= pageSize || currentPage > 0}
+        <div class="pagination">
+          <button onclick={prevPage} disabled={currentPage === 0}>Previous</button>
+          <span class="page-info">Page {currentPage + 1}</span>
+          <button onclick={nextPage} disabled={connections.length < pageSize}>Next</button>
+        </div>
+      {/if}
+    </div>
+
+    <div class="side-panel">
+      <div class="side-card">
+        <span class="side-title">Top Destinations</span>
+        {#each topDests as [host, count]}
+          <div class="side-row">
+            <span class="side-label">{host}</span>
+            <span class="side-count">{count}</span>
+          </div>
+        {/each}
+        {#if topDests.length === 0}
+          <div class="side-empty">No data</div>
+        {/if}
+      </div>
+      <div class="side-card">
+        <span class="side-title">By Process</span>
+        {#each topProcesses as [proc, count]}
+          <div class="side-row">
+            <span class="side-label">{proc}</span>
+            <span class="side-count">{count}</span>
+          </div>
+        {/each}
+        {#if topProcesses.length === 0}
+          <div class="side-empty">No data</div>
+        {/if}
+      </div>
+      <div class="side-card">
+        <span class="side-title">Protocols</span>
+        {#each topProtocols as [proto, count]}
+          <div class="side-row">
+            <span class="side-label">{proto}</span>
+            <span class="side-count">{count}</span>
+          </div>
+        {/each}
+        {#if topProtocols.length === 0}
+          <div class="side-empty">No data</div>
+        {/if}
+      </div>
+    </div>
+  </div>
 </div>
 
 <style>
+  .connections {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
   .header {
     display: flex;
     justify-content: space-between;
@@ -184,10 +357,109 @@
     color: #8b949e;
   }
 
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+
+  .stat-card {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 0.75rem;
+    text-align: center;
+  }
+
+  .stat-value {
+    display: block;
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+
+  .stat-label {
+    font-size: 0.65rem;
+    color: #585b70;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
   .toolbar {
     display: flex;
     gap: 0.75rem;
     margin-bottom: 1rem;
+  }
+
+  .content-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 1rem;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .main-list {
+    overflow: auto;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .main-list::-webkit-scrollbar { width: 4px; }
+  .main-list::-webkit-scrollbar-track { background: transparent; }
+  .main-list::-webkit-scrollbar-thumb { background: #313244; border-radius: 2px; }
+
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .side-card {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 10px;
+  }
+
+  .side-title {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #cdd6f4;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .side-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 0;
+    font-size: 0.75rem;
+  }
+
+  .side-label {
+    color: #a6adc8;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.7rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+
+  .side-count {
+    color: #585b70;
+    font-size: 0.7rem;
+    margin-left: 8px;
+    flex-shrink: 0;
+  }
+
+  .side-empty {
+    color: #585b70;
+    font-size: 0.75rem;
+    padding: 0.5rem 0;
   }
 
   .search {
@@ -244,9 +516,49 @@
     color: #8b949e;
   }
 
+  .loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 4rem 2rem;
+  }
+
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #21262d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .loading-text {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #c9d1d9;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .loading-hint {
+    margin: 0;
+    font-size: 0.75rem;
+    color: #585b70;
+  }
+
   table {
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
   }
 
   th {
@@ -262,6 +574,9 @@
     padding: 0.5rem 0.75rem;
     border-bottom: 1px solid #161b22;
     font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .conn-row {
@@ -405,5 +720,65 @@
   .deny-btn:hover {
     background: rgba(218, 54, 51, 0.2);
     border-color: #da3633;
+  }
+
+  .export-btn {
+    background: #1f6feb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .export-btn:hover { background: #388bfd; }
+  .export-btn:disabled { opacity: 0.5; cursor: default; }
+
+  .export-msg {
+    font-size: 0.75rem;
+    color: #3fb950;
+    margin-bottom: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    background: rgba(35, 134, 54, 0.1);
+    border-radius: 4px;
+  }
+
+  .export-msg.error {
+    color: #f85149;
+    background: rgba(218, 54, 51, 0.1);
+  }
+
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+  }
+
+  .pagination button {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 4px;
+    color: #e1e4e8;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .pagination button:hover { border-color: #58a6ff; }
+  .pagination button:disabled { opacity: 0.3; cursor: default; }
+
+  .pagination .page-info {
+    font-size: 0.75rem;
+    color: #8b949e;
+  }
+
+  @media (max-width: 900px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .content-row { grid-template-columns: 1fr; }
   }
 </style>

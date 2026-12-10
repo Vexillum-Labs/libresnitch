@@ -64,12 +64,32 @@
     return items;
   });
 
-  async function loadHistory() {
+  let currentPage = $state(0);
+  let pageSize = 100;
+
+  function waitForBackend(): Promise<any> {
     const api = getBackend();
-    if (!api) return;
+    if (api) return Promise.resolve(api);
+    return new Promise((resolve) => {
+      const iv = setInterval(() => {
+        const a = getBackend();
+        if (a) { clearInterval(iv); resolve(a); }
+      }, 200);
+    });
+  }
+
+  async function loadHistory() {
+    const api = await waitForBackend();
     try {
-      const resp = await api.GetDNSRecords(500);
+      const resp = await api.GetDNSRecordsFiltered(
+        pageSize, currentPage * pageSize,
+        "", "", "", searchQuery, 0, 0
+      );
       if (resp?.records) {
+        entries = [];
+        hostCounts.clear();
+        processCounts.clear();
+        totalQueries = Number(resp.total_queries) || 0;
         for (const r of resp.records as any[]) {
           const entry: DNSEntry = {
             process: r.process || "unknown",
@@ -81,11 +101,11 @@
             verdict: "",
             timestamp: r.timestamp_ms || Date.now(),
           };
-          entries = [...entries, entry];
-          totalQueries++;
+          entries.push(entry);
           hostCounts.set(entry.host, (hostCounts.get(entry.host) || 0) + 1);
           if (entry.process) processCounts.set(entry.process, (processCounts.get(entry.process) || 0) + 1);
         }
+        entries = [...entries];
         topHosts = [...hostCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
         uniqueHosts = hostCounts.size;
         topProcesses = [...processCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
@@ -101,8 +121,24 @@
     }
   }
 
+  let searchTimeout: ReturnType<typeof setTimeout>;
+  function onSearchChange() {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      currentPage = 0;
+      loadHistory();
+    }, 300);
+  }
+
+  function nextPage() { currentPage++; loadHistory(); }
+  function prevPage() { if (currentPage > 0) { currentPage--; loadHistory(); } }
+
+  let dnsLoaded = false;
+  let dnsRetries = $state(0);
+  let dnsStatus = $state("Connecting to daemon...");
+
   if (typeof window !== "undefined") {
-    loadHistory();
+    loadHistory().then(() => { if (entries.length > 0) dnsLoaded = true; else dnsStatus = "Loading DNS records..."; });
 
     const rt = getRuntime();
     if (rt) {
@@ -111,6 +147,16 @@
       });
       rt.EventsOn("daemon:status", (s: any) => {
         if (s.connected) loadHistory();
+      });
+      rt.EventsOn("stats:update", () => {
+        if (!dnsLoaded) {
+          dnsRetries++;
+          dnsStatus = dnsRetries <= 1 ? "Connecting to daemon..." : "Loading DNS records...";
+          loadHistory().then(() => {
+            if (entries.length > 0) dnsLoaded = true;
+            else if (dnsRetries > 10) dnsStatus = "No DNS queries recorded yet — waiting for activity...";
+          });
+        }
       });
     }
   }
@@ -147,6 +193,7 @@
       type="text"
       placeholder="Filter by host, process, or IP..."
       bind:value={searchQuery}
+      oninput={onSearchChange}
     />
     <select class="filter-select" bind:value={filterType}>
       <option value="all">All</option>
@@ -158,9 +205,17 @@
   <div class="content-row">
     <div class="main-list">
       {#if filteredEntries.length === 0}
-        <div class="empty">
-          {entries.length === 0 ? "Waiting for DNS traffic..." : "No queries match your filter."}
-        </div>
+        {#if entries.length === 0}
+          <div class="empty loading-state">
+            <div class="spinner"></div>
+            <p class="loading-text">{dnsStatus}</p>
+            {#if dnsRetries > 3}
+              <p class="loading-hint">The daemon is running — data will appear shortly</p>
+            {/if}
+          </div>
+        {:else}
+          <div class="empty">No queries match your filter.</div>
+        {/if}
       {:else}
         <table>
           <thead>
@@ -191,6 +246,13 @@
             {/each}
           </tbody>
         </table>
+      {/if}
+      {#if entries.length >= pageSize || currentPage > 0}
+        <div class="pagination">
+          <button onclick={prevPage} disabled={currentPage === 0}>Previous</button>
+          <span class="page-info">Page {currentPage + 1}</span>
+          <button onclick={nextPage} disabled={entries.length < pageSize}>Next</button>
+        </div>
       {/if}
     </div>
 
@@ -327,6 +389,45 @@
     color: #8b949e;
   }
 
+  .loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 4rem 2rem;
+  }
+
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #21262d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .loading-text {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #c9d1d9;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .loading-hint {
+    margin: 0;
+    font-size: 0.75rem;
+    color: #585b70;
+  }
+
   table { width: 100%; border-collapse: collapse; }
 
   th {
@@ -425,6 +526,28 @@
     font-size: 0.75rem;
     padding: 0.5rem 0;
   }
+
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+  }
+
+  .pagination button {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 4px;
+    color: #e1e4e8;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .pagination button:hover { border-color: #58a6ff; }
+  .pagination button:disabled { opacity: 0.3; cursor: default; }
+  .pagination .page-info { font-size: 0.75rem; color: #8b949e; }
 
   @media (max-width: 900px) {
     .stats-row { grid-template-columns: repeat(2, 1fr); }

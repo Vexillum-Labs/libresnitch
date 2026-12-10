@@ -6,15 +6,19 @@
   let promptTimeout = $state(15);
   let saved = $state(false);
   let error = $state("");
+  let showAdvanced = $state(false);
+  let dbStats: any = $state(null);
+  let dbMaxSize = $state(256);
+  let dbSizeSaving = $state(false);
 
   async function loadSettings() {
     const backend = getBackend();
     if (!backend) return;
     try {
       const s = await backend.LoadSettings();
-      daemonAddr = s.daemon_addr ?? "localhost:50051";
-      defaultAction = s.default_action ?? "prompt";
-      promptTimeout = s.prompt_timeout ?? 15;
+      daemonAddr = (s.daemon_addr as string) ?? "localhost:50051";
+      defaultAction = (s.default_action as string) ?? "prompt";
+      promptTimeout = (s.prompt_timeout as number) ?? 15;
     } catch {
       // use defaults
     }
@@ -33,22 +37,41 @@
     }
   }
 
+  async function loadDBStats() {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      dbStats = await backend.GetDBStats();
+      if (dbStats?.max_size_mb && !dbSizeSaving) {
+        dbMaxSize = dbStats.max_size_mb as number;
+      }
+    } catch {
+      dbStats = null;
+    }
+  }
+
+  async function saveDBMaxSize() {
+    const backend = getBackend();
+    if (!backend) return;
+    dbSizeSaving = true;
+    try {
+      await backend.SetDBMaxSize(dbMaxSize);
+      await loadDBStats();
+    } catch (e: any) {
+      error = e?.message ?? String(e);
+    }
+    dbSizeSaving = false;
+  }
+
   if (typeof window !== "undefined") {
     loadSettings();
+    loadDBStats();
+    setInterval(loadDBStats, 10000);
   }
 </script>
 
 <div class="settings">
   <h2>Settings</h2>
-
-  <div class="section">
-    <h3>Daemon Connection</h3>
-    <div class="field">
-      <label for="daemon-addr">Daemon address</label>
-      <input id="daemon-addr" type="text" bind:value={daemonAddr} />
-      <span class="hint">gRPC address of the LibreSnitch daemon</span>
-    </div>
-  </div>
 
   <div class="section">
     <h3>Default Behavior</h3>
@@ -65,6 +88,62 @@
       <input id="prompt-timeout" type="number" bind:value={promptTimeout} min="5" max="60" />
       <span class="hint">Auto-deny after this many seconds if no response</span>
     </div>
+  </div>
+
+  <div class="section">
+    <h3>Database</h3>
+    <div class="db-stats">
+      {#if dbStats}
+        <div class="db-row"><span class="db-label">Database size</span><span class="db-value">{dbStats.size_mb?.toFixed(1) ?? "?"} MB / {dbStats.max_size_mb ?? "?"} MB</span></div>
+        <div class="db-row"><span class="db-label">Stored connections</span><span class="db-value">{dbStats.total_connections?.toLocaleString() ?? "0"}</span></div>
+        <div class="db-row"><span class="db-label">Stored DNS queries</span><span class="db-value">{dbStats.total_dns_queries?.toLocaleString() ?? "0"}</span></div>
+        <div class="db-progress">
+          <div class="db-progress-bar" style:width="{Math.min(100, ((dbStats.size_mb ?? 0) / Math.max(1, dbStats.max_size_mb ?? 256)) * 100)}%"></div>
+        </div>
+      {:else}
+        <div class="muted">Database stats unavailable (daemon not connected or DB disabled)</div>
+      {/if}
+    </div>
+    <div class="field db-size-field">
+      <label for="db-max-size">Maximum database size (MB)</label>
+      <div class="db-size-row">
+        <input
+          id="db-max-size"
+          type="range"
+          min="16"
+          max="4096"
+          step="16"
+          bind:value={dbMaxSize}
+          class="db-slider"
+        />
+        <input
+          type="number"
+          min="16"
+          max="4096"
+          bind:value={dbMaxSize}
+          class="db-size-input"
+        />
+        <span class="db-size-unit">MB</span>
+        <button class="db-size-save" onclick={saveDBMaxSize} disabled={dbSizeSaving}>
+          {dbSizeSaving ? "Saving..." : "Apply"}
+        </button>
+      </div>
+      <span class="hint">Old data is automatically pruned when the database exceeds this size. Range: 16 MB to 4 GB.</span>
+    </div>
+
+  </div>
+
+  <div class="section">
+    <button class="advanced-toggle" onclick={() => showAdvanced = !showAdvanced}>
+      <span class="toggle-arrow">{showAdvanced ? "▾" : "▸"}</span> Advanced
+    </button>
+    {#if showAdvanced}
+      <div class="field" style="margin-top: 0.75rem">
+        <label for="daemon-addr">Daemon gRPC address</label>
+        <input id="daemon-addr" type="text" bind:value={daemonAddr} />
+        <span class="hint">Default: localhost:50051 — only change if running daemon on a different host</span>
+      </div>
+    {/if}
   </div>
 
   <div class="section">
@@ -203,4 +282,100 @@
   .save:hover {
     background: #2ea043;
   }
+
+  .db-stats {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .db-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.25rem 0;
+    font-size: 0.85rem;
+  }
+
+  .db-label { color: #8b949e; }
+  .db-value { color: #e1e4e8; font-weight: 600; }
+
+  .db-progress {
+    height: 6px;
+    background: #21262d;
+    border-radius: 3px;
+    margin-top: 0.75rem;
+    overflow: hidden;
+  }
+
+  .db-progress-bar {
+    height: 100%;
+    background: #1f6feb;
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+
+  .db-size-field {
+    margin-top: 1rem;
+  }
+
+  .db-size-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .db-slider {
+    flex: 1;
+    height: 4px;
+    accent-color: #1f6feb;
+    cursor: pointer;
+    width: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  .db-size-input {
+    width: 72px !important;
+    text-align: center;
+    padding: 0.3rem 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .db-size-unit {
+    font-size: 0.8rem;
+    color: #8b949e;
+  }
+
+  .db-size-save {
+    background: #1f6feb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .db-size-save:hover { background: #388bfd; }
+  .db-size-save:disabled { opacity: 0.5; cursor: default; }
+
+  .advanced-toggle {
+    background: none;
+    border: none;
+    color: #8b949e;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .advanced-toggle:hover { color: #c9d1d9; }
+  .toggle-arrow { font-size: 0.75rem; }
+
 </style>

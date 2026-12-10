@@ -19,7 +19,7 @@
   let prevAllowed = -1;
   let prevDenied = -1;
 
-  // timeline data (24 hours)
+  // timeline data (last 30 five-minute buckets = 2.5 hours)
   let timelineAllowed: number[] = $state([]);
   let timelineBlocked: number[] = $state([]);
   let timelineLabels: string[] = $state([]);
@@ -115,13 +115,14 @@
     portCounts.set(portLabel, (portCounts.get(portLabel) || 0) + 1);
     topPorts = [...portCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
 
-    // hourly timeline
-    const hour = new Date().toISOString().slice(0, 13);
-    const bucket = hourBuckets.get(hour) || { a: 0, b: 0 };
+    // 5-minute timeline buckets using actual connection timestamp
+    const connTime = conn.timestamp_ms ? new Date(conn.timestamp_ms) : new Date();
+    const bucketKey = Math.floor(connTime.getTime() / 300000).toString();
+    const bucket = hourBuckets.get(bucketKey) || { a: 0, b: 0 };
     const isBlocked = conn.verdict?.toLowerCase().includes("deny") || conn.verdict?.toLowerCase().includes("drop");
     if (isBlocked) bucket.b++;
     else bucket.a++;
-    hourBuckets.set(hour, bucket);
+    hourBuckets.set(bucketKey, bucket);
     rebuildTimeline();
 
     // protocol tracking
@@ -160,14 +161,13 @@
   }
 
   function rebuildTimeline() {
-    const now = new Date();
-    now.setMinutes(0, 0, 0);
+    const nowBucket = Math.floor(Date.now() / 300000);
     const labels: string[] = [];
     const allowed: number[] = [];
     const blocked: number[] = [];
-    for (let i = 5; i >= 0; i--) {
-      const dt = new Date(now.getTime() - i * 3600000);
-      const key = dt.toISOString().slice(0, 13);
+    for (let i = 29; i >= 0; i--) {
+      const key = (nowBucket - i).toString();
+      const dt = new Date((nowBucket - i) * 300000);
       const bucket = hourBuckets.get(key);
       labels.push(dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }));
       allowed.push(bucket?.a || 0);
@@ -203,15 +203,27 @@
     }
   }
 
-  async function loadHistory() {
+  function waitForBackend(): Promise<any> {
     const api = getBackend();
-    if (!api) return;
+    if (api) return Promise.resolve(api);
+    return new Promise((resolve) => {
+      const iv = setInterval(() => {
+        const a = getBackend();
+        if (a) { clearInterval(iv); resolve(a); }
+      }, 200);
+    });
+  }
+
+  async function loadHistory() {
     try {
+      const api = await waitForBackend();
       const conns = await api.GetConnections(500);
       if (conns) {
         for (const c of conns) trackConnection(c);
       }
-    } catch {}
+    } catch (e) {
+      console.error("Dashboard loadHistory failed:", e);
+    }
   }
 
   function rebuildCountries() {
@@ -225,15 +237,32 @@
     topCountries = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
   }
 
+  // smooth uptime: tick locally every frame between daemon polls
+  let localUptime = $state(0);
+  let lastUptimeSync = 0;
+  let lastUptimeValue = 0;
+  let uptimeSynced = false;
+  function syncUptime(serverUptime: number) {
+    lastUptimeValue = serverUptime;
+    lastUptimeSync = Date.now();
+    localUptime = serverUptime;
+    uptimeSynced = true;
+  }
+
+  let dashLoaded = false;
+
   if (typeof window !== "undefined") {
     fetchStats();
-    loadHistory();
+    loadHistory().then(() => { dashLoaded = true; });
     setInterval(fetchStats, 2000);
     setInterval(rebuildCountries, 5000);
-    setInterval(() => {
-      const elapsed = Math.floor((Date.now() - lastUptimeSync) / 1000);
-      localUptime = lastUptimeValue + elapsed;
-    }, 1000);
+    (function tickUptime() {
+      if (uptimeSynced) {
+        const elapsed = Math.floor((Date.now() - lastUptimeSync) / 1000);
+        localUptime = lastUptimeValue + elapsed;
+      }
+      requestAnimationFrame(tickUptime);
+    })();
     rebuildTimeline();
 
     const rt = getRuntime();
@@ -244,10 +273,12 @@
       });
 
       rt.EventsOn("connection:new", (conn: any) => {
+        connected = true;
         trackConnection(conn);
       });
 
       rt.EventsOn("stats:update", (s: any) => {
+        connected = true;
         stats = {
           total: s.total ?? 0,
           allowed: s.allowed ?? 0,
@@ -257,6 +288,9 @@
         };
         syncUptime(stats.uptime);
         updateSparklines();
+        if (!dashLoaded) {
+          loadHistory().then(() => { dashLoaded = true; });
+        }
       });
 
       rt.EventsOn("daemon:info", (info: any) => {
@@ -267,16 +301,6 @@
 
   let mapFullscreen = $state(false);
   let expandedPanel: string | null = $state(null);
-
-  // smooth uptime: tick locally every second between daemon polls
-  let localUptime = $state(0);
-  let lastUptimeSync = 0;
-  let lastUptimeValue = 0;
-  function syncUptime(serverUptime: number) {
-    lastUptimeValue = serverUptime;
-    lastUptimeSync = Date.now();
-    localUptime = serverUptime;
-  }
 
   async function togglePause() {
     const api = getBackend();
@@ -362,18 +386,8 @@
 <div class="dashboard">
   <div class="title-row">
     <h2>Dashboard</h2>
-    <div class="title-actions">
-      {#if connected}
-        <button class="pause-btn" class:paused={paused} onclick={togglePause}>
-          {paused ? "Resume" : "Pause"}
-        </button>
-      {/if}
-      <span class="status" class:online={connected} class:paused={paused}>
-        {#if !connected}Daemon disconnected
-        {:else if paused}Paused
-        {:else}Active{/if}
-      </span>
-    </div>
+    <span class="status-dot" class:online={connected && !paused} class:paused={connected && paused}
+      title={!connected ? 'Daemon disconnected' : paused ? 'Paused' : 'Active'}></span>
   </div>
 
   <div class="stat-row">
@@ -428,7 +442,7 @@
         <button class="expand-btn" onclick={() => expandedPanel = "activity"} title="Expand">{recentActivity.length} &middot; &#x26F6;</button>
       </div>
       {#if recentActivity.length === 0}
-        <div class="empty-hint">Waiting for connections...</div>
+        <div class="empty-hint"><span class="mini-spinner"></span> Loading activity...</div>
       {:else}
         <div class="activity-scroll">
           {#each recentActivity.slice(0, 10) as conn}
@@ -562,42 +576,24 @@
     color: #cdd6f4;
   }
 
-  .title-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f85149;
+    flex-shrink: 0;
+    margin-left: 8px;
   }
 
-  .status {
-    font-size: 0.75rem;
-    padding: 0.2rem 0.6rem;
-    border-radius: 12px;
-    background: rgba(218, 54, 51, 0.15);
-    color: #f85149;
+  .status-dot.online {
+    background: #a6e3a1;
+    box-shadow: 0 0 6px rgba(166, 227, 161, 0.5);
   }
 
-  .status.online {
-    background: rgba(166, 227, 161, 0.15);
-    color: #a6e3a1;
+  .status-dot.paused {
+    background: #f9e2af;
+    box-shadow: 0 0 6px rgba(249, 226, 175, 0.5);
   }
-
-  .status.paused {
-    background: rgba(249, 226, 175, 0.15);
-    color: #f9e2af;
-  }
-
-  .pause-btn {
-    padding: 0.2rem 0.6rem;
-    border-radius: 6px;
-    border: 1px solid #45475a;
-    background: #313244;
-    color: #cdd6f4;
-    font-size: 0.75rem;
-    cursor: pointer;
-  }
-
-  .pause-btn:hover { background: #45475a; }
-  .pause-btn.paused { border-color: #a6e3a1; color: #a6e3a1; }
 
   .stat-row {
     display: grid;
@@ -851,6 +847,23 @@
     color: #585b70;
     font-size: 0.8rem;
     padding: 1rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .mini-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #21262d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: dash-spin 0.8s linear infinite;
+  }
+
+  @keyframes dash-spin {
+    to { transform: rotate(360deg); }
   }
 
   .summary-panel {
@@ -940,6 +953,14 @@
     margin-top: 4px;
   }
 
+  @media (min-width: 1600px) {
+    .bars-row { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .extra-row { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .bottom-row { grid-template-columns: 1fr 1fr; gap: 14px; }
+    .map-charts-row { gap: 14px; }
+    .stat-row { gap: 12px; }
+  }
+
   @media (max-width: 900px) {
     .stat-row { grid-template-columns: repeat(2, 1fr); }
     .map-charts-row { grid-template-columns: 1fr; }
@@ -947,5 +968,12 @@
     .bars-row { grid-template-columns: 1fr; }
     .bottom-row { grid-template-columns: 1fr; }
     .extra-row { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 560px) {
+    .stat-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .map-section { min-height: 200px; }
+    .dashboard { gap: 8px; }
+    .panel { padding: 8px; }
   }
 </style>

@@ -8,3 +8,17 @@ Type=Application
 Categories=System;Security;Network;
 Keywords=firewall;network;security;connections;
 StartupNotify=true
+StartupWMClass=LibreSnitch
+Actions=pause;resume;quit;
+
+[Desktop Action pause]
+Name=Pause Firewall
+Exec=/usr/local/bin/libresnitch-ui --action=pause
+
+[Desktop Action resume]
+Name=Resume Firewall
+Exec=/usr/local/bin/libresnitch-ui --action=resume
+
+[Desktop Action quit]
+Name=Quit
+Exec=/usr/local/bin/libresnitch-ui --action=quit

@@ -536,9 +536,9 @@
       const loc = tt.conns[0]?.city ? `${tt.conns[0].city}, ${tt.conns[0].country}` : tt.conns[0]?.country || "";
       if (loc) lines.unshift(`${loc} — ${tt.conns.length} connections`);
 
-      ctx.font = "600 9px sans-serif";
-      const lineH = 14;
-      const pad = 8;
+      ctx.font = "600 12px sans-serif";
+      const lineH = 18;
+      const pad = 10;
       const maxW = Math.max(...lines.map(l => ctx.measureText(l).width));
       const tw = maxW + pad * 2;
       const th = lines.length * lineH + pad * 2;
