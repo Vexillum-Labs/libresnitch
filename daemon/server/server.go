@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -80,7 +81,12 @@ func (s *Server) Start(address string) error {
 	s.grpcServer = grpc.NewServer(grpc.MaxSendMsgSize(64 * 1024 * 1024))
 	pb.RegisterDaemonUIServer(s.grpcServer, s)
 
-	go s.grpcServer.Serve(lis)
+	go func() {
+		if err := s.grpcServer.Serve(lis); err != nil {
+			fmt.Fprintf(os.Stderr, "[server] gRPC Serve failed: %v\n", err)
+		}
+	}()
+	fmt.Printf("[server] gRPC server listening on %s\n", address)
 	return nil
 }
 

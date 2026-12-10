@@ -399,12 +399,6 @@
     </div>
   </div>
 {:else}
-{#if !dashLoaded}
-<div class="dash-loading-screen">
-  <div class="dash-spinner"></div>
-  <p>{connected ? 'Loading data...' : 'Connecting to daemon...'}</p>
-</div>
-{:else}
 <div class="dashboard">
   <div class="title-row">
     <h2>Dashboard</h2>
@@ -577,34 +571,8 @@
   </div>
 </div>
 {/if}
-{/if}
 
 <style>
-  .dash-loading-screen {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
-    gap: 16px;
-    color: #a6adc8;
-    min-height: 300px;
-  }
-
-  .dash-spinner {
-    width: 40px;
-    height: 40px;
-    border: 3px solid #313244;
-    border-top-color: #89b4fa;
-    border-radius: 50%;
-    animation: dash-spin 0.8s linear infinite;
-  }
-
-  .dash-loading-screen p {
-    margin: 0;
-    font-size: 0.95rem;
-  }
-
   .dashboard {
     display: flex;
     flex-direction: column;
