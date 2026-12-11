@@ -2,9 +2,21 @@
   import { getBackend } from "../lib/wails";
 
   let { connection, onverdict, queueSize = 0 }: { connection: any; onverdict: (action: string, duration: string) => void; queueSize?: number } = $props();
+  let isUnknownProcess = $derived(!connection.process?.path && (!connection.process?.comm || connection.process?.comm === "unknown"));
   let duration = $state("once");
   let ruleScope = $state("none");
   let countdown = $state(15);
+
+  // Auto-default to "Host + Always" for unknown processes
+  $effect(() => {
+    if (isUnknownProcess) {
+      ruleScope = "dest";
+      duration = "always";
+    } else {
+      ruleScope = "none";
+      duration = "once";
+    }
+  });
 
   let timer = setInterval(() => {
     countdown--;
