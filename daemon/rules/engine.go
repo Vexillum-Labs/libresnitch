@@ -3,6 +3,7 @@ package rules
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -117,6 +118,26 @@ func (e *Engine) SeedDefaults() {
 			Operator: "dest_port", Operand: "67", Priority: 100,
 		},
 		{
+			ID: "default-allow-lan-10", Name: "Allow LAN (10.0.0.0/8)",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_ip", Operand: "10.0.0.0/8", Priority: 90,
+		},
+		{
+			ID: "default-allow-lan-172", Name: "Allow LAN (172.16.0.0/12)",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_ip", Operand: "172.16.0.0/12", Priority: 90,
+		},
+		{
+			ID: "default-allow-lan-192", Name: "Allow LAN (192.168.0.0/16)",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_ip", Operand: "192.168.0.0/16", Priority: 90,
+		},
+		{
+			ID: "default-allow-link-local", Name: "Allow link-local",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_ip", Operand: "169.254.0.0/16", Priority: 90,
+		},
+		{
 			ID: "default-allow-libresnitch-ui", Name: "Allow LibreSnitch UI",
 			Enabled: true, Action: "allow", Duration: "always",
 			Operator: "process_path", Operand: "/usr/local/bin/libresnitch-ui", Priority: 200,
@@ -186,6 +207,12 @@ func matchRule(r *Rule, conn *core.Connection) bool {
 	case "dest_port":
 		return fmt.Sprintf("%d", conn.DstPort) == r.Operand
 	case "dest_ip":
+		if strings.Contains(r.Operand, "/") {
+			_, cidr, err := net.ParseCIDR(r.Operand)
+			if err == nil {
+				return cidr.Contains(conn.DstIP)
+			}
+		}
 		return conn.DstIP.String() == r.Operand
 	case "dest_host":
 		if strings.HasPrefix(r.Operand, "*.") {

@@ -1,5 +1,21 @@
 <script lang="ts">
   import { getBackend, getRuntime } from "../lib/wails";
+  import Tooltip from "../components/Tooltip.svelte";
+
+  const DNS_EXPLANATIONS: Record<string, string> = {
+    "A": "A record — maps a domain name to an IPv4 address (e.g. example.com → 93.184.216.34)",
+    "AAAA": "AAAA record — maps a domain name to an IPv6 address (e.g. example.com → 2606:2800:220:1::)",
+    "CNAME": "CNAME record — an alias that points one domain to another (e.g. www.example.com → example.com)",
+    "MX": "MX record — specifies which mail server handles email for a domain",
+    "TXT": "TXT record — holds text data, often used for email verification (SPF, DKIM) and domain ownership proof",
+    "NS": "NS record — identifies which DNS servers are authoritative for a domain",
+    "PTR": "PTR record — reverse DNS lookup, maps an IP address back to a domain name",
+    "SRV": "SRV record — specifies the host and port for specific services (e.g. VoIP, messaging)",
+    "SOA": "SOA record — contains administrative info about a DNS zone (primary server, refresh intervals)",
+    "HTTPS": "HTTPS record — provides connection info for HTTPS services, including supported protocols and encryption",
+    "SVCB": "SVCB record — a general-purpose service binding record, helps clients connect more efficiently",
+    "DoT": "DNS-over-TLS — encrypted DNS queries sent over port 853 instead of plain-text port 53",
+  };
 
   type DNSEntry = {
     process: string;
@@ -219,19 +235,27 @@
   <div class="stats-row">
     <div class="stat-card">
       <span class="stat-value">{totalQueries}</span>
-      <span class="stat-label">Total Queries</span>
+      <Tooltip text="Total number of DNS lookups your system has made — every time an app needs to find a website's IP address, it creates a DNS query">
+        <span class="stat-label">Total Queries</span>
+      </Tooltip>
     </div>
     <div class="stat-card">
       <span class="stat-value">{uniqueHosts}</span>
-      <span class="stat-label">Unique Domains</span>
+      <Tooltip text="Number of different domain names that have been looked up. A higher number means your apps are connecting to many different servers.">
+        <span class="stat-label">Unique Domains</span>
+      </Tooltip>
     </div>
     <div class="stat-card">
       <span class="stat-value">{entries.filter(e => e.port === 53).length}</span>
-      <span class="stat-label">DNS (port 53)</span>
+      <Tooltip text="Standard DNS queries on port 53. These are unencrypted — your ISP or network can see which domains you look up.">
+        <span class="stat-label">DNS (port 53)</span>
+      </Tooltip>
     </div>
     <div class="stat-card">
       <span class="stat-value">{entries.filter(e => e.port === 853).length}</span>
-      <span class="stat-label">DoT (port 853)</span>
+      <Tooltip text="DNS-over-TLS queries on port 853. These are encrypted — your DNS lookups are private and can't be read by your ISP or network.">
+        <span class="stat-label">DoT (port 853)</span>
+      </Tooltip>
     </div>
   </div>
 
@@ -299,7 +323,15 @@
                 <td class="process-col" title={entry.processPath}>{entry.process}</td>
                 <td class="dest-col">{entry.host}</td>
                 <td class="ip-col">{entry.ips.length > 0 ? entry.ips.slice(0, 2).join(", ") : "—"}{entry.ips.length > 2 ? ` +${entry.ips.length - 2}` : ""}</td>
-                <td class="type-col">{entry.queryType}</td>
+                <td class="type-col">
+                  {#if DNS_EXPLANATIONS[entry.queryType]}
+                    <Tooltip text={DNS_EXPLANATIONS[entry.queryType]}>
+                      <span class="type-label">{entry.queryType}</span>
+                    </Tooltip>
+                  {:else}
+                    {entry.queryType}
+                  {/if}
+                </td>
                 <td class="ttl-col">{entry.ttl > 0 ? `${entry.ttl}s` : "—"}</td>
                 <td>
                   <span class="verdict-badge" class:allowed={!isBlocked} class:denied={isBlocked}>
@@ -349,7 +381,13 @@
         <span class="side-title">Query Types</span>
         {#each topQueryTypes as [qt, count]}
           <div class="side-row">
-            <span class="side-label">{qt}</span>
+            {#if DNS_EXPLANATIONS[qt]}
+              <Tooltip text={DNS_EXPLANATIONS[qt]}>
+                <span class="side-label">{qt}</span>
+              </Tooltip>
+            {:else}
+              <span class="side-label">{qt}</span>
+            {/if}
             <span class="side-count">{count}</span>
           </div>
         {/each}
@@ -572,6 +610,7 @@
   .dest-col { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.75rem; }
   .ip-col { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.7rem; color: #a6adc8; }
   .type-col { color: #89dceb; font-size: 0.75rem; font-weight: 600; }
+  .type-label { border-bottom: 1px dotted #585b70; }
   .ttl-col { color: #585b70; font-size: 0.75rem; }
 
   .verdict-badge {

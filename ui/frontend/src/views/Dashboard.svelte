@@ -5,6 +5,7 @@
   import TimelineChart from "../components/TimelineChart.svelte";
   import BarChart from "../components/BarChart.svelte";
   import WorldMap from "../components/WorldMap.svelte";
+  import Tooltip from "../components/Tooltip.svelte";
 
   let connected = $state(false);
   let paused = $state(false);
@@ -49,6 +50,8 @@
   let connRateBuckets: number[] = $state(new Array(30).fill(0));
   let connRateMinute = -1;
   let maxRate = $derived(Math.max(1, ...connRateBuckets));
+  let ipv4Count = $state(0);
+  let ipv6Count = $state(0);
 
   const PORT_NAMES: Record<string, string> = {
     "443": "443 HTTPS", "80": "80 HTTP", "53": "53 DNS",
@@ -194,6 +197,8 @@
     const localBlocked: any[] = [...blockedAttempts];
     const localDns: any[] = [...dnsQueries];
     const localRecent: any[] = [...recentActivity];
+    let localV4 = ipv4Count;
+    let localV6 = ipv6Count;
 
     for (const conn of conns) {
       const proc = conn.process?.comm || conn.process?.path || "unknown";
@@ -217,6 +222,10 @@
       const proto = (conn.protocol || "TCP").toUpperCase();
       localProtocolCounts.set(proto, (localProtocolCounts.get(proto) || 0) + 1);
 
+      const ip = conn.dst_ip || conn.src_ip || "";
+      if (ip.includes(":")) localV6++;
+      else if (ip) localV4++;
+
       const dstPort = Number(conn.dst_port);
       if (dstPort === 53 || dstPort === 853) {
         localDns.push({ host: dest, process: proc, port: dstPort, time: conn.timestamp_ms });
@@ -238,6 +247,8 @@
     portCounts = localPortCounts;
     protocolCounts = localProtocolCounts;
     hourBuckets = localHourBuckets;
+    ipv4Count = localV4;
+    ipv6Count = localV6;
 
     topApps = [...localAppCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
     uniqueApps = localAppCounts.size;
@@ -528,19 +539,39 @@
       <div class="summary-grid">
         <div class="summary-item">
           <span class="summary-value" style:color="#89b4fa">{uniqueApps}</span>
-          <span class="summary-label">Unique Apps</span>
+          <Tooltip text="Number of distinct applications that have made network connections since the daemon started">
+            <span class="summary-label">Unique Apps</span>
+          </Tooltip>
         </div>
         <div class="summary-item">
           <span class="summary-value" style:color="#cba6f7">{uniqueDests}</span>
-          <span class="summary-label">Unique Destinations</span>
+          <Tooltip text="Number of unique remote servers or IP addresses your applications have connected to">
+            <span class="summary-label">Unique Destinations</span>
+          </Tooltip>
         </div>
         <div class="summary-item">
           <span class="summary-value" style:color="#a6e3a1">{stats.rules}</span>
-          <span class="summary-label">Active Rules</span>
+          <Tooltip text="Firewall rules that decide whether to allow or block connections. Rules can be created from prompts or added manually.">
+            <span class="summary-label">Active Rules</span>
+          </Tooltip>
         </div>
         <div class="summary-item">
           <span class="summary-value" style:color="#f9e2af">{stats.total > 0 ? Math.round((stats.denied / stats.total) * 100) : 0}%</span>
-          <span class="summary-label">Block Rate</span>
+          <Tooltip text="Percentage of connection attempts that were blocked by your firewall rules">
+            <span class="summary-label">Block Rate</span>
+          </Tooltip>
+        </div>
+        <div class="summary-item">
+          <span class="summary-value" style:color="#89dceb">{ipv4Count.toLocaleString()}</span>
+          <Tooltip text="IPv4 (Internet Protocol version 4) uses 32-bit addresses like 192.168.1.1. It's the most common protocol for internet traffic today.">
+            <span class="summary-label">IPv4 Connections</span>
+          </Tooltip>
+        </div>
+        <div class="summary-item">
+          <span class="summary-value" style:color="#f5c2e7">{ipv6Count.toLocaleString()}</span>
+          <Tooltip text="IPv6 (Internet Protocol version 6) uses 128-bit addresses like 2001:db8::1. It's the newer protocol designed to replace IPv4 as addresses run out.">
+            <span class="summary-label">IPv6 Connections</span>
+          </Tooltip>
         </div>
       </div>
     </div>
@@ -961,7 +992,7 @@
 
   .summary-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 10px;
     flex: 1;
   }

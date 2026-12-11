@@ -1,6 +1,25 @@
 <script lang="ts">
   import { getBackend, getRuntime } from "../lib/wails";
   import { appLog } from "../lib/logs";
+  import Tooltip from "../components/Tooltip.svelte";
+
+  const PROTOCOL_TIPS: Record<string, string> = {
+    "TCP": "TCP (Transmission Control Protocol) — reliable, ordered delivery used by web browsing, email, file transfers. Ensures data arrives complete and in order.",
+    "UDP": "UDP (User Datagram Protocol) — fast, lightweight protocol used by DNS, video streaming, gaming. No delivery guarantee, but much lower latency than TCP.",
+  };
+
+  const PORT_TIPS: Record<number, string> = {
+    443: "HTTPS — encrypted web traffic. Almost all modern websites use this port.",
+    80: "HTTP — unencrypted web traffic. Data can be read by anyone on the network.",
+    53: "DNS — domain name lookups. Translates names like google.com into IP addresses.",
+    22: "SSH — secure remote shell. Used by developers to connect to servers.",
+    853: "DNS-over-TLS — encrypted DNS. Keeps your DNS queries private from your ISP.",
+    993: "IMAPS — encrypted email (IMAP). Used by email clients to fetch messages securely.",
+    587: "SMTP — email sending. The standard port for submitting outgoing email.",
+    8080: "HTTP Proxy — alternative web port, often used by development servers or proxies.",
+    5353: "mDNS — multicast DNS for local network discovery (finding printers, Chromecasts, etc.)",
+    8009: "Chromecast — used by Google Cast devices for media streaming on your local network.",
+  };
 
   let connections: any[] = $state([]);
   let searchQuery = $state("");
@@ -281,10 +300,26 @@
                     <div>—</div>
                   {/if}
                 </td>
-                <td class="proto">{conn.protocol}</td>
+                <td class="proto">
+                  {#if PROTOCOL_TIPS[conn.protocol]}
+                    <Tooltip text={PROTOCOL_TIPS[conn.protocol]}>
+                      <span class="tip-label">{conn.protocol}</span>
+                    </Tooltip>
+                  {:else}
+                    {conn.protocol}
+                  {/if}
+                </td>
                 <td class="process">{conn.process?.comm ?? "?"}</td>
                 <td class="dest">{conn.dst_host || conn.dst_ip}</td>
-                <td class="port">{conn.dst_port}</td>
+                <td class="port">
+                  {#if PORT_TIPS[conn.dst_port]}
+                    <Tooltip text={PORT_TIPS[conn.dst_port]}>
+                      <span class="tip-label">{conn.dst_port}</span>
+                    </Tooltip>
+                  {:else}
+                    {conn.dst_port}
+                  {/if}
+                </td>
                 <td>
                   {#if conn.verdict}
                     <span class="verdict-badge" class:allowed={conn.verdict === "ACTION_ALLOW"} class:denied={conn.verdict === "ACTION_DENY"}>
@@ -709,6 +744,10 @@
 
   .port {
     color: #8b949e;
+  }
+
+  .tip-label {
+    border-bottom: 1px dotted #585b70;
   }
 
   .pid {
