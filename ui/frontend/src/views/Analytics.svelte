@@ -185,6 +185,19 @@
     hoverInfo = null;
   }
 
+  function donutArc(pct: number, r: number = 32, cx: number = 40, cy: number = 40): string {
+    if (pct <= 0) return "";
+    if (pct >= 100) return `M${cx},${cy - r} A${r},${r} 0 1,1 ${cx - 0.01},${cy - r}`;
+    const angle = (pct / 100) * 2 * Math.PI;
+    const x = cx + r * Math.sin(angle);
+    const y = cy - r * Math.cos(angle);
+    const large = pct > 50 ? 1 : 0;
+    return `M${cx},${cy - r} A${r},${r} 0 ${large},1 ${x.toFixed(2)},${y.toFixed(2)}`;
+  }
+
+  let protoPct = $derived(protocolSplit.tcp + protocolSplit.udp > 0 ? Math.round(protocolSplit.tcp / (protocolSplit.tcp + protocolSplit.udp) * 100) : 50);
+  let ipPct = $derived(ipVersionSplit.v4 + ipVersionSplit.v6 > 0 ? Math.round(ipVersionSplit.v4 / (ipVersionSplit.v4 + ipVersionSplit.v6) * 100) : 50);
+
   let timeMax = $derived(Math.max(1, ...timeBuckets.map(b => b.total)));
   let appMax = $derived(topApps.length > 0 ? topApps[0].count : 1);
   let destMax = $derived(topDests.length > 0 ? topDests[0].count : 1);
@@ -246,20 +259,46 @@
       <span class="tile-value" style:color="#f38ba8">{verdictSplit.denied.toLocaleString()}</span>
       <span class="tile-label">Blocked</span>
     </div>
-    <div class="tile">
+    <div class="tile tile-donut">
       <Tooltip text="TCP is used for reliable connections (web, email). UDP is used for fast, lightweight traffic (DNS, streaming).">
-        <div class="tile-split">
-          <span class="tile-mini" style:color="#89dceb">TCP {protocolSplit.tcp}</span>
-          <span class="tile-mini" style:color="#f5c2e7">UDP {protocolSplit.udp}</span>
+        <div class="donut-row">
+          <svg class="mini-donut" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="32" fill="none" stroke="#313244" stroke-width="8" />
+            {#if protocolSplit.tcp > 0}
+              <path d={donutArc(protoPct)} fill="none" stroke="#89dceb" stroke-width="8" stroke-linecap="round" />
+            {/if}
+            {#if protocolSplit.udp > 0 && protoPct < 100}
+              <path d={donutArc(100 - protoPct)} fill="none" stroke="#f5c2e7" stroke-width="8" stroke-linecap="round" transform="rotate({protoPct * 3.6} 40 40)" />
+            {/if}
+            <text x="40" y="38" text-anchor="middle" fill="#cdd6f4" font-size="11" font-weight="700">{protoPct}%</text>
+            <text x="40" y="49" text-anchor="middle" fill="#585b70" font-size="7">TCP</text>
+          </svg>
+          <div class="donut-legend">
+            <div><span class="legend-dot" style:background="#89dceb"></span> TCP <strong>{protocolSplit.tcp.toLocaleString()}</strong></div>
+            <div><span class="legend-dot" style:background="#f5c2e7"></span> UDP <strong>{protocolSplit.udp.toLocaleString()}</strong></div>
+          </div>
         </div>
       </Tooltip>
       <span class="tile-label">Protocols</span>
     </div>
-    <div class="tile">
+    <div class="tile tile-donut">
       <Tooltip text="IPv4 uses 32-bit addresses (most common today). IPv6 uses 128-bit addresses (the newer standard).">
-        <div class="tile-split">
-          <span class="tile-mini" style:color="#89dceb">v4 {ipVersionSplit.v4}</span>
-          <span class="tile-mini" style:color="#f5c2e7">v6 {ipVersionSplit.v6}</span>
+        <div class="donut-row">
+          <svg class="mini-donut" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="32" fill="none" stroke="#313244" stroke-width="8" />
+            {#if ipVersionSplit.v4 > 0}
+              <path d={donutArc(ipPct)} fill="none" stroke="#89dceb" stroke-width="8" stroke-linecap="round" />
+            {/if}
+            {#if ipVersionSplit.v6 > 0 && ipPct < 100}
+              <path d={donutArc(100 - ipPct)} fill="none" stroke="#f5c2e7" stroke-width="8" stroke-linecap="round" transform="rotate({ipPct * 3.6} 40 40)" />
+            {/if}
+            <text x="40" y="38" text-anchor="middle" fill="#cdd6f4" font-size="11" font-weight="700">{ipPct}%</text>
+            <text x="40" y="49" text-anchor="middle" fill="#585b70" font-size="7">IPv4</text>
+          </svg>
+          <div class="donut-legend">
+            <div><span class="legend-dot" style:background="#89dceb"></span> IPv4 <strong>{ipVersionSplit.v4.toLocaleString()}</strong></div>
+            <div><span class="legend-dot" style:background="#f5c2e7"></span> IPv6 <strong>{ipVersionSplit.v6.toLocaleString()}</strong></div>
+          </div>
         </div>
       </Tooltip>
       <span class="tile-label">IP Version</span>
@@ -613,15 +652,35 @@
     letter-spacing: 0.03em;
   }
 
-  .tile-split {
+  .tile-donut {
+    padding: 8px 10px;
+  }
+
+  .donut-row {
     display: flex;
+    align-items: center;
     justify-content: center;
     gap: 10px;
   }
 
-  .tile-mini {
-    font-size: 0.9rem;
-    font-weight: 700;
+  .mini-donut {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+  }
+
+  .donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.68rem;
+    color: #a6adc8;
+    text-align: left;
+  }
+
+  .donut-legend strong {
+    color: #cdd6f4;
+    font-weight: 600;
   }
 
   /* Charts */
