@@ -15,16 +15,28 @@ import (
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
 )
 
+var globalCache *InodeCache
+
+func SetCache(c *InodeCache) {
+	globalCache = c
+}
+
 func FindPID(conn *core.Connection) (int32, error) {
 	pid, err := findPIDOnce(conn)
 	if err == nil {
 		return pid, nil
 	}
 
-	// Retry after a short delay — the socket may not be visible in
-	// /proc/net yet when NFQueue delivers the packet.
-	time.Sleep(5 * time.Millisecond)
-	return findPIDOnce(conn)
+	// Graduated retries — the socket may not be visible in /proc/net
+	// yet when NFQueue delivers the packet.
+	for _, delay := range []time.Duration{3 * time.Millisecond, 10 * time.Millisecond, 25 * time.Millisecond} {
+		time.Sleep(delay)
+		pid, err = findPIDOnce(conn)
+		if err == nil {
+			return pid, nil
+		}
+	}
+	return 0, err
 }
 
 func findPIDOnce(conn *core.Connection) (int32, error) {
@@ -112,6 +124,14 @@ func findSocketInode(proto string, ip net.IP, port uint16) (uint64, error) {
 }
 
 func findPIDByInode(inode uint64) (int, error) {
+	// Fast path: use the background inode cache
+	if globalCache != nil {
+		if pid, ok := globalCache.LookupPID(inode); ok {
+			return int(pid), nil
+		}
+	}
+
+	// Slow path: scan /proc/*/fd directly
 	target := fmt.Sprintf("socket:[%d]", inode)
 
 	entries, err := os.ReadDir("/proc")
