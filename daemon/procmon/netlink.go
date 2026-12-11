@@ -10,11 +10,24 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
 )
 
 func FindPID(conn *core.Connection) (int32, error) {
+	pid, err := findPIDOnce(conn)
+	if err == nil {
+		return pid, nil
+	}
+
+	// Retry after a short delay — the socket may not be visible in
+	// /proc/net yet when NFQueue delivers the packet.
+	time.Sleep(5 * time.Millisecond)
+	return findPIDOnce(conn)
+}
+
+func findPIDOnce(conn *core.Connection) (int32, error) {
 	proto := "tcp"
 	if conn.Protocol == core.UDP {
 		proto = "udp"
@@ -28,9 +41,27 @@ func FindPID(conn *core.Connection) (int32, error) {
 	if isV6 {
 		inode, err = findSocketInode6(proto+"6", conn.SrcIP, conn.SrcPort)
 	} else {
+		// Try IPv4 first
 		inode, err = findSocketInode(proto, conn.SrcIP, conn.SrcPort)
+
+		// Fall back to IPv6 (dual-stack sockets show IPv4-mapped addresses
+		// in /proc/net/tcp6 as ::ffff:x.x.x.x)
+		if inode == 0 {
+			mapped := net.IP(append([]byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff}, conn.SrcIP.To4()...))
+			inode, err = findSocketInode6(proto+"6", mapped, conn.SrcPort)
+		}
+
+		// Also try wildcard bind (0.0.0.0) — servers listening on all
+		// interfaces appear with 00000000 as local address
+		if inode == 0 {
+			inode, _ = findSocketInode(proto, net.IPv4zero, conn.SrcPort)
+		}
+		if inode == 0 {
+			wildcard := net.IPv6zero
+			inode, _ = findSocketInode6(proto+"6", wildcard, conn.SrcPort)
+		}
 	}
-	if err != nil {
+	if err != nil && inode == 0 {
 		return 0, err
 	}
 	if inode == 0 {
