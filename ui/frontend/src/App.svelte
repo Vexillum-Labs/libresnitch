@@ -14,17 +14,29 @@
 
   let currentView = $state("dashboard");
   let pendingConnection: any = $state(null);
+  let promptQueue: any[] = $state([]);
   let logoMenuOpen = $state(false);
   let paused = $state(false);
   let sidebarCollapsed = $state(false);
+
+  let visited: Record<string, boolean> = $state({
+    dashboard: true, connections: false, dns: false, processes: false,
+    rules: false, sql: false, logs: false, settings: false,
+  });
+
+  $effect(() => { visited[currentView] = true; });
 
   appLog.info("App", "LibreSnitch UI starting");
 
   const rt = getRuntime();
   if (rt) {
     rt.EventsOn("connection:prompt", (conn: any) => {
-      pendingConnection = conn;
       appLog.info("Prompt", `Connection prompt: ${conn.process?.comm ?? "?"} → ${conn.dst_host || conn.dst_ip}:${conn.dst_port}`);
+      if (pendingConnection) {
+        promptQueue = [...promptQueue, conn];
+      } else {
+        pendingConnection = conn;
+      }
     });
     rt.EventsOn("daemon:info", (info: any) => {
       if (info.paused !== undefined) paused = info.paused;
@@ -48,7 +60,12 @@
     if (pendingConnection && api) {
       api.SubmitVerdict(pendingConnection.id, action, duration);
     }
-    pendingConnection = null;
+    if (promptQueue.length > 0) {
+      pendingConnection = promptQueue[0];
+      promptQueue = promptQueue.slice(1);
+    } else {
+      pendingConnection = null;
+    }
   }
 
   async function togglePause() {
@@ -89,7 +106,7 @@
 
 <main>
   {#if pendingConnection}
-    <Prompt connection={pendingConnection} onverdict={handleVerdict} />
+    <Prompt connection={pendingConnection} onverdict={handleVerdict} queueSize={promptQueue.length} />
   {/if}
 
   <nav class="sidebar" class:collapsed={sidebarCollapsed}>
@@ -217,13 +234,13 @@
   <div class="main-panel">
     <section class="content" class:no-pad={currentView === "sql"}>
       <div class="view" class:active={currentView === "dashboard"}><Dashboard /></div>
-      <div class="view view-no-scroll" class:active={currentView === "connections"}><Connections /></div>
-      <div class="view view-no-scroll" class:active={currentView === "dns"}><DNS /></div>
-      <div class="view view-no-scroll" class:active={currentView === "processes"}><Processes /></div>
-      <div class="view" class:active={currentView === "rules"}><Rules /></div>
-      <div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>
-      <div class="view view-no-scroll" class:active={currentView === "logs"}><Logs /></div>
-      <div class="view" class:active={currentView === "settings"}><Settings /></div>
+      {#if visited.connections}<div class="view view-no-scroll" class:active={currentView === "connections"}><Connections /></div>{/if}
+      {#if visited.dns}<div class="view view-no-scroll" class:active={currentView === "dns"}><DNS /></div>{/if}
+      {#if visited.processes}<div class="view view-no-scroll" class:active={currentView === "processes"}><Processes /></div>{/if}
+      {#if visited.rules}<div class="view" class:active={currentView === "rules"}><Rules /></div>{/if}
+      {#if visited.sql}<div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>{/if}
+      {#if visited.logs}<div class="view view-no-scroll" class:active={currentView === "logs"}><Logs /></div>{/if}
+      {#if visited.settings}<div class="view" class:active={currentView === "settings"}><Settings /></div>{/if}
     </section>
     <StatusBar />
   </div>

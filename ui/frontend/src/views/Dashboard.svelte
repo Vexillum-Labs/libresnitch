@@ -93,71 +93,19 @@
     prevDenied = denied;
   }
 
-  function trackConnection(conn: any) {
-    allConnections = [...allConnections, conn];
-    recentActivity = [conn, ...recentActivity.slice(0, 99)];
+  let pendingConns: any[] = [];
+  let batchFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
-    // top apps
-    const proc = conn.process?.comm || conn.process?.path || "unknown";
-    appCounts.set(proc, (appCounts.get(proc) || 0) + 1);
-    topApps = [...appCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
-    uniqueApps = appCounts.size;
-
-    // top destinations
-    const dest = conn.dst_host || conn.dst_ip || "unknown";
-    destCounts.set(dest, (destCounts.get(dest) || 0) + 1);
-    topDests = [...destCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
-    uniqueDests = destCounts.size;
-
-    // top ports
-    const port = String(conn.dst_port || "?");
-    const portLabel = PORT_NAMES[port] || port;
-    portCounts.set(portLabel, (portCounts.get(portLabel) || 0) + 1);
-    topPorts = [...portCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
-
-    // 5-minute timeline buckets using actual connection timestamp
-    const connTime = conn.timestamp_ms ? new Date(conn.timestamp_ms) : new Date();
-    const bucketKey = Math.floor(connTime.getTime() / 300000).toString();
-    const bucket = hourBuckets.get(bucketKey) || { a: 0, b: 0 };
-    const isBlocked = conn.verdict?.toLowerCase().includes("deny") || conn.verdict?.toLowerCase().includes("drop");
-    if (isBlocked) bucket.b++;
-    else bucket.a++;
-    hourBuckets.set(bucketKey, bucket);
-    rebuildTimeline();
-
-    // protocol tracking
-    const proto = (conn.protocol || "TCP").toUpperCase();
-    protocolCounts.set(proto, (protocolCounts.get(proto) || 0) + 1);
-    topProtocols = [...protocolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
-
-    // country tracking (set by WorldMap geo lookups via _country)
-    const country = conn._country || conn.country;
-    if (country) {
-      countryCounts.set(country, (countryCounts.get(country) || 0) + 1);
-      topCountries = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8) as [string, number][];
+  function queueConnection(conn: any) {
+    pendingConns.push(conn);
+    if (!batchFlushTimer) {
+      batchFlushTimer = setTimeout(() => {
+        batchFlushTimer = null;
+        const batch = pendingConns;
+        pendingConns = [];
+        if (batch.length > 0) batchLoadConnections(batch);
+      }, 200);
     }
-
-    // DNS queries (port 53 or 853)
-    const dstPort = Number(conn.dst_port);
-    if (dstPort === 53 || dstPort === 853) {
-      dnsQueries = [{ host: dest, process: proc, port: dstPort, time: conn.timestamp_ms }, ...dnsQueries.slice(0, 99)];
-    }
-
-    // blocked attempts log
-    if (isBlocked) {
-      blockedAttempts = [conn, ...blockedAttempts.slice(0, 99)];
-    }
-
-    // connection rate (per 10-second buckets, last 5 minutes)
-    const nowSec = Math.floor(Date.now() / 10000);
-    if (connRateMinute === -1) connRateMinute = nowSec;
-    if (nowSec !== connRateMinute) {
-      const shift = Math.min(nowSec - connRateMinute, 30);
-      connRateBuckets = [...connRateBuckets.slice(shift), ...new Array(shift).fill(0)];
-      connRateMinute = nowSec;
-    }
-    connRateBuckets[29]++;
-    connRateBuckets = [...connRateBuckets];
   }
 
   function rebuildTimeline() {
@@ -217,7 +165,7 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const conns = await api.GetConnections(50000);
+      const conns = await api.GetConnections(2000);
       if (conns && conns.length > 0) {
         batchLoadConnections(conns);
       }
@@ -245,12 +193,9 @@
     const localHourBuckets = new Map(hourBuckets);
     const localBlocked: any[] = [...blockedAttempts];
     const localDns: any[] = [...dnsQueries];
-    const localAll: any[] = [...allConnections];
     const localRecent: any[] = [...recentActivity];
 
     for (const conn of conns) {
-      localAll.push(conn);
-
       const proc = conn.process?.comm || conn.process?.path || "unknown";
       localAppCounts.set(proc, (localAppCounts.get(proc) || 0) + 1);
 
@@ -280,9 +225,14 @@
       if (isBlocked) localBlocked.push(conn);
     }
 
-    // Set reactive state once
-    allConnections = localAll;
-    recentActivity = conns.slice(-100).reverse();
+    // Build allConnections in one spread, capped at 5000
+    const combined = [...allConnections, ...conns];
+    allConnections = combined.length > 5000 ? combined.slice(-5000) : combined;
+
+    // Prepend new connections to recent activity
+    const newRecent = [...conns].reverse();
+    recentActivity = [...newRecent, ...localRecent].slice(0, 100);
+
     appCounts = localAppCounts;
     destCounts = localDestCounts;
     portCounts = localPortCounts;
@@ -339,16 +289,15 @@
         }
       });
     });
-    setInterval(fetchStats, 2000);
+    setInterval(fetchStats, 5000);
     setInterval(rebuildCountries, 5000);
     setInterval(rebuildTimeline, 10000);
-    (function tickUptime() {
+    setInterval(() => {
       if (uptimeSynced) {
         const elapsed = Math.floor((Date.now() - lastUptimeSync) / 1000);
         localUptime = lastUptimeValue + elapsed;
       }
-      requestAnimationFrame(tickUptime);
-    })();
+    }, 1000);
     rebuildTimeline();
 
     const rt = getRuntime();
@@ -366,7 +315,7 @@
 
       rt.EventsOn("connection:new", (conn: any) => {
         connected = true;
-        trackConnection(conn);
+        queueConnection(conn);
       });
 
       rt.EventsOn("stats:update", (s: any) => {

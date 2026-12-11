@@ -165,6 +165,9 @@
     setInterval(() => { now = Date.now(); }, 10000);
 
     let eventsReady = false;
+    let pendingConns: any[] = [];
+    let batchTimer: ReturnType<typeof setTimeout> | null = null;
+
     const tryRegisterEvents = () => {
       if (eventsReady) return true;
       const rt = getRuntime();
@@ -172,9 +175,17 @@
       eventsReady = true;
 
       rt.EventsOn("connection:new", (conn: any) => {
-        connections = [conn, ...connections.slice(0, pageSize - 1)];
-        rebuildStats();
-        fetchCount++;
+        pendingConns.push(conn);
+        if (!batchTimer) {
+          batchTimer = setTimeout(() => {
+            batchTimer = null;
+            const batch = pendingConns;
+            pendingConns = [];
+            connections = [...batch.reverse(), ...connections].slice(0, pageSize);
+            rebuildStats();
+            fetchCount++;
+          }, 200);
+        }
       });
 
       rt.EventsOn("daemon:status", (s: any) => {
@@ -189,7 +200,6 @@
     waitForBackend().then(() => {
       setTimeout(() => fetchConnections(), 500);
     });
-    setInterval(fetchConnections, 5000);
   }
 </script>
 

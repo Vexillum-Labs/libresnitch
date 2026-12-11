@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getBackend } from "../lib/wails";
 
-  let { connection, onverdict }: { connection: any; onverdict: (action: string, duration: string) => void } = $props();
+  let { connection, onverdict, queueSize = 0 }: { connection: any; onverdict: (action: string, duration: string) => void; queueSize?: number } = $props();
   let duration = $state("once");
   let ruleScope = $state("none");
   let countdown = $state(15);
@@ -86,7 +86,8 @@
       }
     }
 
-    onverdict(action, duration);
+    const verdictDuration = ruleScope !== "none" ? "once" : duration;
+    onverdict(action, verdictDuration);
   }
 </script>
 
@@ -98,6 +99,7 @@
         <line x1="10" y1="8" x2="10" y2="12" /><circle cx="10" cy="14" r="0.5" fill="#58a6ff" />
       </svg>
       <h2>Connection Request</h2>
+      {#if queueSize > 0}<span class="queue-badge">+{queueSize} queued</span>{/if}
       <span class="countdown" class:urgent={countdown <= 5}>{countdown}s</span>
     </div>
 
@@ -234,7 +236,7 @@
     flex-shrink: 0;
   }
 
-  .header h2 { margin: 0; font-size: 1rem; flex: 1; }
+  .header h2 { margin: 0 0 0 0.5rem; font-size: 1rem; flex: 1; }
 
   .process-name {
     color: #58a6ff;
@@ -248,6 +250,15 @@
   }
 
   .countdown.urgent { color: #f85149; }
+
+  .queue-badge {
+    font-size: 0.7rem;
+    color: #f9e2af;
+    background: rgba(249, 226, 175, 0.1);
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
 
   .details {
     padding: 0.75rem 1.25rem;
