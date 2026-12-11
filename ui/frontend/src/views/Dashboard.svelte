@@ -195,14 +195,16 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const conns = await api.GetConnections(2000);
+      const connResp = await api.GetConnections(2000);
+      const conns = (connResp as any)?.records ?? connResp;
       if (conns && conns.length > 0) {
         batchLoadConnections(conns);
       }
       historyLoaded = true;
       if (blockedAttempts.length === 0 && stats.denied > 0) {
         try {
-          const blocked = await api.GetConnectionsFiltered(100, 0, "", "", "", 0, "deny", "", "", 0, 0);
+          const blockedResp = await api.GetConnectionsFiltered(100, 0, "", "", "", 0, "deny", "", "", 0, 0);
+          const blocked = (blockedResp as any)?.records ?? blockedResp;
           if (blocked && blocked.length > 0) {
             const newBlocked = blocked.filter((c: any) => !blockedAttempts.some((b: any) => b.id === c.id));
             if (newBlocked.length > 0) batchLoadConnections(newBlocked);

@@ -74,7 +74,8 @@
       } else {
         // load history directly
         try {
-          const conns = await api.GetConnections(500);
+          const connResp = await api.GetConnections(500);
+          const conns = (connResp as any)?.records ?? connResp;
           if (conns && conns.length > 0) {
             ownConnections = conns;
             processAllConnections();
@@ -95,7 +96,8 @@
           if (s.connected) {
             const api2 = getBackend();
             if (api2) {
-              api2.GetConnections(500).then((conns: any) => {
+              api2.GetConnections(500).then((resp: any) => {
+                const conns = resp?.records ?? resp;
                 if (conns && conns.length > 0) {
                   ownConnections = conns;
                   processedConnIds.clear();

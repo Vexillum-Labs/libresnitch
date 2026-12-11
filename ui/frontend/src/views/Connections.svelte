@@ -78,6 +78,7 @@
 
   let filtered = $derived(connections);
   let hasData = $derived(connections.length > 0);
+  let totalPages = $derived(Math.max(1, Math.ceil(totalCount / pageSize)));
   let fetchCount = $state(0);
 
   async function createRuleFromConn(conn: any, action: string) {
@@ -102,20 +103,15 @@
       return;
     }
     try {
-      const hasFilters = verdictFilter !== "all" || protocolFilter !== "" || searchQuery !== "" || currentPage > 0;
-      let records: any[] | null = null;
-      if (hasFilters) {
-        const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
-        records = await api.GetConnectionsFiltered(
-          pageSize, currentPage * pageSize,
-          "", "", "", 0,
-          verdict, protocolFilter, searchQuery, 0, 0
-        );
-      } else {
-        records = await api.GetConnections(pageSize);
-      }
-      if (records) {
-        connections = [...records];
+      const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
+      const result = await api.GetConnectionsFiltered(
+        pageSize, currentPage * pageSize,
+        "", "", "", 0,
+        verdict, protocolFilter, searchQuery, 0, 0
+      );
+      if (result) {
+        connections = [...(result.records || [])];
+        totalCount = Number(result.total_count) || 0;
         rebuildStats();
       }
       fetchCount++;
@@ -194,16 +190,19 @@
       eventsReady = true;
 
       rt.EventsOn("connection:new", (conn: any) => {
-        pendingConns.push(conn);
-        if (!batchTimer) {
-          batchTimer = setTimeout(() => {
-            batchTimer = null;
-            const batch = pendingConns;
-            pendingConns = [];
-            connections = [...batch.reverse(), ...connections].slice(0, pageSize);
-            rebuildStats();
-            fetchCount++;
-          }, 200);
+        totalCount++;
+        if (currentPage === 0) {
+          pendingConns.push(conn);
+          if (!batchTimer) {
+            batchTimer = setTimeout(() => {
+              batchTimer = null;
+              const batch = pendingConns;
+              pendingConns = [];
+              connections = [...batch.reverse(), ...connections].slice(0, pageSize);
+              rebuildStats();
+              fetchCount++;
+            }, 200);
+          }
         }
       });
 
@@ -225,12 +224,12 @@
 <div class="connections">
   <div class="header">
     <h2>Live Connections</h2>
-    <span class="count">{filtered.length} of {connections.length}</span>
+    <span class="count">{totalCount.toLocaleString()} total &middot; page {currentPage + 1} of {totalPages}</span>
   </div>
 
   <div class="stats-row">
     <div class="stat-card">
-      <span class="stat-value" style:color="#89b4fa">{connections.length}</span>
+      <span class="stat-value" style:color="#89b4fa">{totalCount.toLocaleString()}</span>
       <span class="stat-label">Total</span>
     </div>
     <div class="stat-card">
@@ -412,11 +411,11 @@
           <p class="loading-hint">The daemon is running — data will appear shortly</p>
         </div>
       {/if}
-      {#if connections.length >= pageSize || currentPage > 0}
+      {#if totalCount > pageSize || currentPage > 0}
         <div class="pagination">
           <button onclick={prevPage} disabled={currentPage === 0}>Previous</button>
-          <span class="page-info">Page {currentPage + 1}</span>
-          <button onclick={nextPage} disabled={connections.length < pageSize}>Next</button>
+          <span class="page-info">Page {currentPage + 1} of {totalPages}</span>
+          <button onclick={nextPage} disabled={currentPage >= totalPages - 1}>Next</button>
         </div>
       {/if}
     </div>

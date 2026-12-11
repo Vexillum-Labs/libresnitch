@@ -400,7 +400,8 @@ func (d *DB) Prune() error {
 		return nil
 	}
 
-	targetRows := int64(float64(d.maxSizeMB) * 0.8 / float64(sizeMB) * float64(mustCountRows(d.db, "connections")))
+	connsBefore := mustCountRows(d.db, "connections")
+	targetRows := int64(float64(d.maxSizeMB) * 0.8 / float64(sizeMB) * float64(connsBefore))
 	if targetRows < 100 {
 		targetRows = 100
 	}
@@ -411,7 +412,8 @@ func (d *DB) Prune() error {
 		return err
 	}
 
-	targetDNS := int64(float64(d.maxSizeMB) * 0.8 / float64(sizeMB) * float64(mustCountRows(d.db, "dns_queries")))
+	dnsBefore := mustCountRows(d.db, "dns_queries")
+	targetDNS := int64(float64(d.maxSizeMB) * 0.8 / float64(sizeMB) * float64(dnsBefore))
 	if targetDNS < 100 {
 		targetDNS = 100
 	}
@@ -428,8 +430,8 @@ func (d *DB) Prune() error {
 		return err
 	}
 
-	_, err = d.db.Exec("PRAGMA incremental_vacuum")
-	return err
+	_, _ = d.db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+	return nil
 }
 
 func mustCountRows(db *sql.DB, table string) int64 {

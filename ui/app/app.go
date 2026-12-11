@@ -372,11 +372,11 @@ func (a *App) ToggleRule(id string) error {
 	return nil
 }
 
-func (a *App) GetConnections(limit int) ([]map[string]any, error) {
+func (a *App) GetConnections(limit int) (map[string]any, error) {
 	return a.GetConnectionsFiltered(limit, 0, "", "", "", 0, "", "", "", 0, 0)
 }
 
-func (a *App) GetConnectionsFiltered(limit, offset int, process, dstHost, dstIP string, dstPort int, verdict, protocol, search string, sinceMs, untilMs int64) ([]map[string]any, error) {
+func (a *App) GetConnectionsFiltered(limit, offset int, process, dstHost, dstIP string, dstPort int, verdict, protocol, search string, sinceMs, untilMs int64) (map[string]any, error) {
 	if !a.IsConnected() {
 		return nil, fmt.Errorf("not connected to daemon")
 	}
@@ -403,7 +403,10 @@ func (a *App) GetConnectionsFiltered(limit, offset int, process, dstHost, dstIP 
 		rec := connRecordToMap(r)
 		out[i] = rec
 	}
-	return out, nil
+	return map[string]any{
+		"records":     out,
+		"total_count": resp.TotalCount,
+	}, nil
 }
 
 func connRecordToMap(r *pb.ConnectionRecord) map[string]any {

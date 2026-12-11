@@ -145,7 +145,8 @@
       let offset = 0;
       while (true) {
         loadProgress = all.length > 0 ? `Loaded ${all.length.toLocaleString()} connections...` : "Loading...";
-        const batch = await api.GetConnectionsFiltered(batchSize, offset, "", "", "", 0, "", "", "", since, now);
+        const resp = await api.GetConnectionsFiltered(batchSize, offset, "", "", "", 0, "", "", "", since, now);
+        const batch = (resp as any)?.records ?? resp;
         if (!batch || batch.length === 0) break;
         all = all.concat(batch);
         offset += batch.length;

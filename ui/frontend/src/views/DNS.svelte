@@ -146,7 +146,8 @@
       }
     } catch {
       try {
-        const conns = await api.GetConnections(1000);
+        const resp = await api.GetConnections(1000);
+        const conns = (resp as any)?.records ?? resp;
         if (conns) {
           for (const c of conns) addEntry(c);
         }

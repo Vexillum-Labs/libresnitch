@@ -110,7 +110,8 @@
   async function loadHistory() {
     try {
       const api = await waitForBackend();
-      const records = await api.GetConnections(5000);
+      const resp = await api.GetConnections(5000);
+      const records = (resp as any)?.records ?? resp;
       if (records && records.length > 0) {
         const localProcs = new Map(processes);
         for (const rec of records) {

@@ -6,13 +6,13 @@ declare global {
           GetVersion(): Promise<string>;
           GetDaemonStatus(): Promise<Record<string, unknown>>;
           GetRules(): Promise<Record<string, unknown>[]>;
-          GetConnections(limit: number): Promise<Record<string, unknown>[]>;
+          GetConnections(limit: number): Promise<Record<string, unknown>>;
           GetConnectionsFiltered(
             limit: number, offset: number,
             process: string, dstHost: string, dstIP: string, dstPort: number,
             verdict: string, protocol: string, search: string,
             sinceMs: number, untilMs: number
-          ): Promise<Record<string, unknown>[]>;
+          ): Promise<Record<string, unknown>>;
           SubmitVerdict(
             connectionID: number,
             action: string,
