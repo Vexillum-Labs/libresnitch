@@ -270,8 +270,8 @@
             {#if protocolSplit.udp > 0 && protoPct < 100}
               <path d={donutArc(100 - protoPct)} fill="none" stroke="#f5c2e7" stroke-width="8" stroke-linecap="round" transform="rotate({protoPct * 3.6} 40 40)" />
             {/if}
-            <text x="40" y="38" text-anchor="middle" fill="#cdd6f4" font-size="11" font-weight="700">{protoPct}%</text>
-            <text x="40" y="49" text-anchor="middle" fill="#585b70" font-size="7">TCP</text>
+            <text x="40" y="37" text-anchor="middle" fill="#cdd6f4" font-size="13" font-weight="700">{protoPct}%</text>
+            <text x="40" y="50" text-anchor="middle" fill="#585b70" font-size="8">TCP</text>
           </svg>
           <div class="donut-legend">
             <div><span class="legend-dot" style:background="#89dceb"></span> TCP <strong>{protocolSplit.tcp.toLocaleString()}</strong></div>
@@ -292,8 +292,8 @@
             {#if ipVersionSplit.v6 > 0 && ipPct < 100}
               <path d={donutArc(100 - ipPct)} fill="none" stroke="#f5c2e7" stroke-width="8" stroke-linecap="round" transform="rotate({ipPct * 3.6} 40 40)" />
             {/if}
-            <text x="40" y="38" text-anchor="middle" fill="#cdd6f4" font-size="11" font-weight="700">{ipPct}%</text>
-            <text x="40" y="49" text-anchor="middle" fill="#585b70" font-size="7">IPv4</text>
+            <text x="40" y="37" text-anchor="middle" fill="#cdd6f4" font-size="13" font-weight="700">{ipPct}%</text>
+            <text x="40" y="50" text-anchor="middle" fill="#585b70" font-size="8">IPv4</text>
           </svg>
           <div class="donut-legend">
             <div><span class="legend-dot" style:background="#89dceb"></span> IPv4 <strong>{ipVersionSplit.v4.toLocaleString()}</strong></div>
@@ -635,14 +635,20 @@
     background: #1e1e2e;
     border: 1px solid #313244;
     border-radius: 8px;
-    padding: 10px;
+    padding: 14px 10px;
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 90px;
   }
 
   .tile-value {
     display: block;
-    font-size: 1.3rem;
+    font-size: 1.5rem;
     font-weight: 700;
+    line-height: 1.2;
   }
 
   .tile-label {
@@ -650,30 +656,31 @@
     color: #585b70;
     text-transform: uppercase;
     letter-spacing: 0.03em;
+    margin-top: 6px;
   }
 
   .tile-donut {
-    padding: 8px 10px;
+    padding: 10px 14px;
   }
 
   .donut-row {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 14px;
   }
 
   .mini-donut {
-    width: 56px;
-    height: 56px;
+    width: 72px;
+    height: 72px;
     flex-shrink: 0;
   }
 
   .donut-legend {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    font-size: 0.68rem;
+    gap: 5px;
+    font-size: 0.75rem;
     color: #a6adc8;
     text-align: left;
   }
