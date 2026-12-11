@@ -129,15 +129,28 @@
     verdictSplit = { allowed, denied };
   }
 
+  let loadProgress = $state("");
+
   async function loadData() {
     loading = true;
+    loadProgress = "Loading...";
     const api = getBackend();
     if (!api) { loading = false; return; }
     try {
       const now = Date.now();
       const since = now - RANGE_MS[range];
-      const result = await api.GetConnectionsFiltered(10000, 0, "", "", "", 0, "", "", "", since, now);
-      connections = result || [];
+      const batchSize = 10000;
+      let all: any[] = [];
+      let offset = 0;
+      while (true) {
+        loadProgress = all.length > 0 ? `Loaded ${all.length.toLocaleString()} connections...` : "Loading...";
+        const batch = await api.GetConnectionsFiltered(batchSize, offset, "", "", "", 0, "", "", "", since, now);
+        if (!batch || batch.length === 0) break;
+        all = all.concat(batch);
+        offset += batch.length;
+        if (batch.length < batchSize) break;
+      }
+      connections = all;
     } catch {
       connections = [];
     }
@@ -215,7 +228,7 @@
   {#if loading}
     <div class="loading-state">
       <div class="spinner"></div>
-      <span>Loading analytics data...</span>
+      <span>{loadProgress}</span>
     </div>
   {:else}
 
@@ -715,7 +728,8 @@
   }
 
   .hbar-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 130px 1fr 42px;
     align-items: center;
     gap: 8px;
     padding: 4px 6px;
@@ -735,16 +749,14 @@
   .hbar-label {
     font-size: 0.72rem;
     color: #a6adc8;
-    min-width: 90px;
-    max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: "SF Mono", "Fira Code", monospace;
+    text-align: right;
   }
 
   .hbar-track {
-    flex: 1;
     height: 14px;
     background: #181825;
     border-radius: 3px;
@@ -764,7 +776,6 @@
   .hbar-count {
     font-size: 0.65rem;
     color: #585b70;
-    min-width: 32px;
     text-align: right;
   }
 
