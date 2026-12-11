@@ -48,7 +48,8 @@
   let dnsQueries: any[] = $state([]);
   let blockedAttempts: any[] = $state([]);
   let connRateBuckets: number[] = $state(new Array(30).fill(0));
-  let connRateMinute = -1;
+  let connRateBucket = -1;
+  let connRatePrev = -1;
   let maxRate = $derived(Math.max(1, ...connRateBuckets));
   let ipv4Count = $state(0);
   let ipv6Count = $state(0);
@@ -94,6 +95,31 @@
     prevTotal = total;
     prevAllowed = allowed;
     prevDenied = denied;
+  }
+
+  function updateConnRate() {
+    const now = Math.floor(Date.now() / 10000);
+    const total = stats.total;
+
+    if (connRatePrev < 0) {
+      connRatePrev = total;
+      connRateBucket = now;
+      return;
+    }
+
+    const delta = Math.max(0, total - connRatePrev);
+
+    if (now !== connRateBucket) {
+      const gap = Math.min(now - connRateBucket, 30);
+      for (let i = 0; i < gap; i++) {
+        connRateBuckets = [...connRateBuckets.slice(1), 0];
+      }
+      connRateBucket = now;
+    }
+
+    connRateBuckets[29] += delta;
+    connRateBuckets = [...connRateBuckets];
+    connRatePrev = total;
   }
 
   let pendingConns: any[] = [];
@@ -146,6 +172,7 @@
         paused = (s.paused as boolean) ?? false;
         syncUptime(stats.uptime);
         updateSparklines();
+        updateConnRate();
       } else {
         connected = false;
       }
@@ -341,6 +368,7 @@
         };
         syncUptime(stats.uptime);
         updateSparklines();
+        updateConnRate();
       });
 
       rt.EventsOn("daemon:info", (info: any) => {
