@@ -2,28 +2,63 @@
   import type { Snippet } from "svelte";
 
   let { text, children }: { text: string; children: Snippet } = $props();
+
+  let wrapEl: HTMLSpanElement | undefined = $state();
+  let bubbleEl: HTMLSpanElement | undefined = $state();
+  let visible = $state(false);
+
+  function show() {
+    visible = true;
+    requestAnimationFrame(position);
+  }
+
+  function hide() {
+    visible = false;
+  }
+
+  function position() {
+    if (!wrapEl || !bubbleEl) return;
+    const rect = wrapEl.getBoundingClientRect();
+    const bRect = bubbleEl.getBoundingClientRect();
+
+    let top = rect.top - bRect.height - 8;
+    let left = rect.left + rect.width / 2 - bRect.width / 2;
+
+    // Flip below if clipped at top
+    if (top < 4) {
+      top = rect.bottom + 8;
+      bubbleEl.dataset.below = "true";
+    } else {
+      delete bubbleEl.dataset.below;
+    }
+
+    // Keep within viewport horizontally
+    if (left < 4) left = 4;
+    if (left + bRect.width > window.innerWidth - 4) {
+      left = window.innerWidth - bRect.width - 4;
+    }
+
+    bubbleEl.style.top = `${top}px`;
+    bubbleEl.style.left = `${left}px`;
+  }
 </script>
 
-<span class="tooltip-wrap">
+<span class="tooltip-wrap" bind:this={wrapEl} onmouseenter={show} onmouseleave={hide}>
   {@render children()}
-  <span class="tooltip-bubble">{text}</span>
 </span>
+{#if visible}
+  <span class="tooltip-bubble" bind:this={bubbleEl}>{text}</span>
+{/if}
 
 <style>
   .tooltip-wrap {
-    position: relative;
     display: inline-flex;
     align-items: center;
     cursor: help;
   }
 
-  .tooltip-bubble {
-    visibility: hidden;
-    opacity: 0;
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 50%;
-    transform: translateX(-50%);
+  :global(.tooltip-bubble) {
+    position: fixed;
     background: #1e1e2e;
     border: 1px solid #45475a;
     color: #cdd6f4;
@@ -34,25 +69,15 @@
     line-height: 1.4;
     white-space: normal;
     width: max-content;
-    max-width: 260px;
-    z-index: 1000;
+    max-width: 280px;
+    z-index: 10000;
     pointer-events: none;
-    transition: opacity 0.15s, visibility 0.15s;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    animation: tooltip-fade 0.12s ease-out;
   }
 
-  .tooltip-bubble::after {
-    content: "";
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 5px solid transparent;
-    border-top-color: #45475a;
-  }
-
-  .tooltip-wrap:hover .tooltip-bubble {
-    visibility: visible;
-    opacity: 1;
+  @keyframes tooltip-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 </style>
