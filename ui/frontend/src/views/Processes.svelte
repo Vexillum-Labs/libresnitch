@@ -1,5 +1,29 @@
 <script lang="ts">
   import { getBackend, getRuntime } from "../lib/wails";
+  import Tooltip from "../components/Tooltip.svelte";
+
+  const PROTOCOL_TIPS: Record<string, string> = {
+    "TCP": "TCP (Transmission Control Protocol) — reliable, ordered delivery used by web browsing, email, file transfers. Ensures data arrives complete and in order.",
+    "UDP": "UDP (User Datagram Protocol) — fast, lightweight protocol used by DNS, video streaming, gaming. No delivery guarantee, but much lower latency than TCP.",
+  };
+
+  const PORT_TIPS: Record<number, string> = {
+    443: "HTTPS — encrypted web traffic",
+    80: "HTTP — unencrypted web traffic",
+    53: "DNS — domain name lookups",
+    22: "SSH — secure remote shell",
+    853: "DNS-over-TLS — encrypted DNS queries",
+    993: "IMAPS — encrypted email (IMAP)",
+    587: "SMTP — email sending",
+    8080: "HTTP Proxy — alternative web port",
+    5353: "mDNS — local network discovery",
+    8009: "Chromecast — Google Cast streaming",
+  };
+
+  function portFromDest(dest: string): number {
+    const parts = dest.split(":");
+    return Number(parts[parts.length - 1]) || 0;
+  }
 
   type Process = {
     comm: string;
@@ -331,9 +355,23 @@
                 {@const grouped = aggregateConnections(proc.connections)}
                 <div class="conn-list">
                   {#each grouped as g}
+                    {@const port = portFromDest(g.dest)}
                     <div class="conn-row">
-                      <span class="conn-proto">{g.protocol}</span>
+                      <span class="conn-proto">
+                        {#if PROTOCOL_TIPS[g.protocol]}
+                          <Tooltip text={PROTOCOL_TIPS[g.protocol]}>
+                            <span class="tip-label">{g.protocol}</span>
+                          </Tooltip>
+                        {:else}
+                          {g.protocol}
+                        {/if}
+                      </span>
                       <span class="conn-dest">{g.dest}</span>
+                      {#if PORT_TIPS[port]}
+                        <Tooltip text={PORT_TIPS[port]}>
+                          <span class="conn-port-hint">{PORT_TIPS[port].split(" — ")[0]}</span>
+                        </Tooltip>
+                      {/if}
                       {#if g.count > 1}
                         <span class="conn-count">{g.count}</span>
                       {/if}
@@ -733,6 +771,16 @@
   .conn-pid {
     color: #8b949e;
     font-size: 0.75rem;
+  }
+
+  .conn-port-hint {
+    color: #585b70;
+    font-size: 0.65rem;
+    border-bottom: 1px dotted #45475a;
+  }
+
+  .tip-label {
+    border-bottom: 1px dotted #585b70;
   }
 
   .pcap-btn {

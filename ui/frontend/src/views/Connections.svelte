@@ -341,11 +341,47 @@
                     <div class="detail-grid">
                       <div class="detail-section">
                         <h4>Connection</h4>
-                        <div class="detail-item"><span class="detail-label">Protocol</span><span class="detail-value">{conn.protocol}</span></div>
-                        <div class="detail-item"><span class="detail-label">Source</span><span class="detail-value mono">{conn.src_ip}:{conn.src_port}</span></div>
-                        <div class="detail-item"><span class="detail-label">Destination IP</span><span class="detail-value mono">{conn.dst_ip}</span></div>
-                        <div class="detail-item"><span class="detail-label">Destination Host</span><span class="detail-value mono">{conn.dst_host || "—"}</span></div>
-                        <div class="detail-item"><span class="detail-label">Destination Port</span><span class="detail-value">{conn.dst_port}</span></div>
+                        <div class="detail-item">
+                          <span class="detail-label">Protocol</span>
+                          <span class="detail-value">
+                            {#if PROTOCOL_TIPS[conn.protocol]}
+                              <Tooltip text={PROTOCOL_TIPS[conn.protocol]}>
+                                <span class="tip-label">{conn.protocol}</span>
+                              </Tooltip>
+                            {:else}
+                              {conn.protocol}
+                            {/if}
+                          </span>
+                        </div>
+                        <div class="detail-item">
+                          <Tooltip text="The local IP address and port on your machine that initiated this connection">
+                            <span class="detail-label tip-label">Source</span>
+                          </Tooltip>
+                          <span class="detail-value mono">{conn.src_ip}:{conn.src_port}</span>
+                        </div>
+                        <div class="detail-item">
+                          <Tooltip text={conn.dst_ip?.includes(":") ? "The remote server's IPv6 address — a 128-bit address in the newer internet protocol format" : "The remote server's IPv4 address — a 32-bit numeric address like 93.184.216.34"}>
+                            <span class="detail-label tip-label">Destination IP</span>
+                          </Tooltip>
+                          <span class="detail-value mono">{conn.dst_ip}</span>
+                        </div>
+                        <div class="detail-item">
+                          <Tooltip text="The domain name of the remote server, resolved via DNS. If blank, only the raw IP address was available.">
+                            <span class="detail-label tip-label">Destination Host</span>
+                          </Tooltip>
+                          <span class="detail-value mono">{conn.dst_host || "—"}</span>
+                        </div>
+                        <div class="detail-item">
+                          <span class="detail-label">Destination Port</span>
+                          <span class="detail-value">
+                            {conn.dst_port}
+                            {#if PORT_TIPS[conn.dst_port]}
+                              <Tooltip text={PORT_TIPS[conn.dst_port]}>
+                                <span class="port-hint">({PORT_TIPS[conn.dst_port].split(" — ")[0]})</span>
+                              </Tooltip>
+                            {/if}
+                          </span>
+                        </div>
                         {#if conn.rule_name}
                           <div class="detail-item"><span class="detail-label">Matched Rule</span><span class="detail-value">{conn.rule_name}</span></div>
                         {/if}
@@ -748,6 +784,13 @@
 
   .tip-label {
     border-bottom: 1px dotted #585b70;
+  }
+
+  .port-hint {
+    color: #585b70;
+    font-size: 0.75rem;
+    margin-left: 4px;
+    border-bottom: 1px dotted #45475a;
   }
 
   .pid {
