@@ -1,9 +1,10 @@
 <script lang="ts">
   import { getBackend, getRuntime } from "../lib/wails";
 
-  let { connections = [], fullscreen = false, ontogglefullscreen }: {
+  let { connections = [], fullscreen = false, staticData = false, ontogglefullscreen }: {
     connections?: any[];
     fullscreen?: boolean;
+    staticData?: boolean;
     ontogglefullscreen?: () => void;
   } = $props();
 
@@ -66,40 +67,48 @@
         }
       } catch {}
 
-      // load history directly
-      try {
-        const conns = await api.GetConnections(500);
-        if (conns && conns.length > 0) {
-          ownConnections = conns;
-          processAllConnections();
-        }
-      } catch {}
+      if (staticData) {
+        // Use the connections prop directly
+        ownConnections = connections;
+        processAllConnections();
+      } else {
+        // load history directly
+        try {
+          const conns = await api.GetConnections(500);
+          if (conns && conns.length > 0) {
+            ownConnections = conns;
+            processAllConnections();
+          }
+        } catch {}
+      }
     }
 
-    // subscribe to live events
-    const rt = getRuntime();
-    if (rt) {
-      rt.EventsOn("connection:new", (conn: any) => {
-        ownConnections = [...ownConnections, conn];
-        processNewConnection(conn);
-      });
-      rt.EventsOn("daemon:status", (s: any) => {
-        if (s.connected) {
-          const api2 = getBackend();
-          if (api2) {
-            api2.GetConnections(500).then((conns: any) => {
-              if (conns && conns.length > 0) {
-                ownConnections = conns;
-                processedConnIds.clear();
-                markers = new Map();
-                allowedCount = 0;
-                blockedCount = 0;
-                processAllConnections();
-              }
-            }).catch(() => {});
+    if (!staticData) {
+      // subscribe to live events
+      const rt = getRuntime();
+      if (rt) {
+        rt.EventsOn("connection:new", (conn: any) => {
+          ownConnections = [...ownConnections, conn];
+          processNewConnection(conn);
+        });
+        rt.EventsOn("daemon:status", (s: any) => {
+          if (s.connected) {
+            const api2 = getBackend();
+            if (api2) {
+              api2.GetConnections(500).then((conns: any) => {
+                if (conns && conns.length > 0) {
+                  ownConnections = conns;
+                  processedConnIds.clear();
+                  markers = new Map();
+                  allowedCount = 0;
+                  blockedCount = 0;
+                  processAllConnections();
+                }
+              }).catch(() => {});
+            }
           }
-        }
-      });
+        });
+      }
     }
   }
 
@@ -112,11 +121,25 @@
     return () => {
       obs.disconnect();
       if (animFrame) cancelAnimationFrame(animFrame);
-      const rt2 = getRuntime();
-      if (rt2) {
-        rt2.EventsOff("connection:new");
+      if (!staticData) {
+        const rt2 = getRuntime();
+        if (rt2) {
+          rt2.EventsOff("connection:new");
+        }
       }
     };
+  });
+
+  // Re-process when static connections change (filter/range update)
+  $effect(() => {
+    if (!staticData || !loaded) return;
+    const _ = connections.length;
+    ownConnections = connections;
+    processedConnIds.clear();
+    markers = new Map();
+    allowedCount = 0;
+    blockedCount = 0;
+    processAllConnections();
   });
 
   function startAnimation() {

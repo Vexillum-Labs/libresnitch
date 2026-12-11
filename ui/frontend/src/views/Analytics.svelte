@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getBackend } from "../lib/wails";
   import Tooltip from "../components/Tooltip.svelte";
+  import WorldMap from "../components/WorldMap.svelte";
 
   type TimeRange = "1h" | "6h" | "24h" | "7d" | "30d";
 
@@ -202,6 +203,9 @@
   let appMax = $derived(topApps.length > 0 ? topApps[0].count : 1);
   let destMax = $derived(topDests.length > 0 ? topDests[0].count : 1);
   let portMax = $derived(topPorts.length > 0 ? topPorts[0].count : 1);
+
+  let mapConnections = $derived(filtered());
+  let mapFullscreen = $state(false);
 
   if (typeof window !== "undefined") {
     loadData();
@@ -481,8 +485,35 @@
     </div>
   </div>
 
+  <!-- Geographic Map -->
+  <div class="chart-panel map-panel">
+    <div class="chart-header">
+      <span class="chart-title">Geographic Distribution</span>
+      <Tooltip text="Shows where your connections went during the selected time range. Hover markers for details. Scroll to zoom, drag to pan.">
+        <span class="chart-hint">{mapConnections.length.toLocaleString()} connections mapped</span>
+      </Tooltip>
+    </div>
+    <div class="map-container">
+      <WorldMap connections={mapConnections} staticData={true} fullscreen={mapFullscreen} ontogglefullscreen={() => mapFullscreen = !mapFullscreen} />
+    </div>
+  </div>
+
   {/if}
 </div>
+
+{#if mapFullscreen}
+  <div class="map-fullscreen-overlay">
+    <div class="map-fullscreen-inner">
+      <div class="map-fullscreen-header">
+        <span class="chart-title">Geographic Distribution — {range}</span>
+        <button class="close-btn" onclick={() => mapFullscreen = false}>&times;</button>
+      </div>
+      <div class="map-fullscreen-body">
+        <WorldMap connections={mapConnections} staticData={true} fullscreen={true} ontogglefullscreen={() => mapFullscreen = false} />
+      </div>
+    </div>
+  </div>
+{/if}
 
 {#if hoverInfo}
   <div class="hover-tooltip" style:top="{hoverInfo.y - 10}px" style:left="{hoverInfo.x + 12}px">
@@ -918,11 +949,76 @@
     color: #a6adc8;
   }
 
+  /* Map */
+  .map-panel {
+    padding: 12px 12px 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map-container {
+    border-radius: 6px;
+    overflow: hidden;
+    min-height: 350px;
+    flex: 1;
+  }
+
+  .map-fullscreen-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(15, 17, 23, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .map-fullscreen-inner {
+    background: #1e1e2e;
+    border: 1px solid #313244;
+    border-radius: 10px;
+    width: 94%;
+    max-width: 1400px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map-fullscreen-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid #313244;
+  }
+
+  .map-fullscreen-body {
+    flex: 1;
+    min-height: 500px;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+  }
+
+  .close-btn {
+    background: none;
+    border: none;
+    color: #a6adc8;
+    font-size: 1.3rem;
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+  }
+
+  .close-btn:hover {
+    color: #f38ba8;
+  }
+
   @media (max-width: 900px) {
     .tiles-row { grid-template-columns: repeat(3, 1fr); }
     .bars-grid { grid-template-columns: 1fr; }
     .controls { flex-direction: column; align-items: stretch; }
     .filter-inputs { flex-direction: column; }
+    .map-container { min-height: 250px; }
   }
 
   @media (max-width: 560px) {
