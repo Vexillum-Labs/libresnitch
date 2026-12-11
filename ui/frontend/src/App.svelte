@@ -532,6 +532,7 @@
     flex-direction: column;
     min-height: 0;
     min-width: 0;
+    scrollbar-gutter: stable;
   }
 
   .content.no-pad {
@@ -547,6 +548,7 @@
     min-width: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-gutter: stable;
   }
 
   .view.active {
@@ -626,5 +628,31 @@
     .content {
       padding: 0.75rem;
     }
+  }
+
+  /* Global scrollbar styling for all scroll containers in the app */
+  :global(*::-webkit-scrollbar) {
+    width: 8px;
+    height: 8px;
+  }
+
+  :global(*::-webkit-scrollbar-track) {
+    background: transparent;
+  }
+
+  :global(*::-webkit-scrollbar-thumb) {
+    background: #45475a;
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  :global(*::-webkit-scrollbar-thumb:hover) {
+    background: #585b70;
+    background-clip: content-box;
+  }
+
+  :global(*::-webkit-scrollbar-corner) {
+    background: transparent;
   }
 </style>
