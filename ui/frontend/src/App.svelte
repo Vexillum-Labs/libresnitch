@@ -3,6 +3,7 @@
   import Connections from "./views/Connections.svelte";
   import Processes from "./views/Processes.svelte";
   import Rules from "./views/Rules.svelte";
+  import Analytics from "./views/Analytics.svelte";
   import Settings from "./views/Settings.svelte";
   import DNS from "./views/DNS.svelte";
   import SQLConsole from "./views/SQLConsole.svelte";
@@ -21,7 +22,7 @@
 
   let visited: Record<string, boolean> = $state({
     dashboard: true, connections: false, dns: false, processes: false,
-    rules: false, sql: false, logs: false, settings: false,
+    rules: false, analytics: false, sql: false, logs: false, settings: false,
   });
 
   $effect(() => { visited[currentView] = true; });
@@ -197,6 +198,14 @@
           <span class="nav-label">Rules</span>
         </button>
       </li>
+      <li class:active={currentView === "analytics"}>
+        <button type="button" onclick={() => (currentView = "analytics")} title="Analytics">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="12" width="3" height="6" rx="0.5" /><rect x="7" y="8" width="3" height="10" rx="0.5" /><rect x="12" y="4" width="3" height="14" rx="0.5" /><path d="M3.5 6 L8.5 3 L13.5 1" />
+          </svg>
+          <span class="nav-label">Analytics</span>
+        </button>
+      </li>
       <li class:active={currentView === "sql"}>
         <button type="button" onclick={() => (currentView = "sql")} title="SQL Console">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -238,6 +247,7 @@
       {#if visited.dns}<div class="view view-no-scroll" class:active={currentView === "dns"}><DNS /></div>{/if}
       {#if visited.processes}<div class="view view-no-scroll" class:active={currentView === "processes"}><Processes /></div>{/if}
       {#if visited.rules}<div class="view" class:active={currentView === "rules"}><Rules /></div>{/if}
+      {#if visited.analytics}<div class="view" class:active={currentView === "analytics"}><Analytics /></div>{/if}
       {#if visited.sql}<div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>{/if}
       {#if visited.logs}<div class="view view-no-scroll" class:active={currentView === "logs"}><Logs /></div>{/if}
       {#if visited.settings}<div class="view" class:active={currentView === "settings"}><Settings /></div>{/if}
