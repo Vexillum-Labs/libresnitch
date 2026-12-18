@@ -478,6 +478,8 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .header {
@@ -485,6 +487,7 @@
     justify-content: space-between;
     align-items: center;
     margin-bottom: 0.75rem;
+    flex-shrink: 0;
   }
 
   h2 {
@@ -502,6 +505,7 @@
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
     margin-bottom: 1rem;
+    flex-shrink: 0;
   }
 
   .stat-card {
@@ -531,6 +535,7 @@
     border-radius: 8px;
     padding: 8px 10px;
     margin-bottom: 0.75rem;
+    flex-shrink: 0;
   }
 
   .sparkline-title {
@@ -560,6 +565,7 @@
     display: flex;
     gap: 0.75rem;
     margin-bottom: 1rem;
+    flex-shrink: 0;
   }
 
   .content-row {
@@ -569,6 +575,7 @@
     flex: 1;
     min-height: 0;
     min-width: 0;
+    overflow: hidden;
   }
 
   .main-list {
@@ -586,6 +593,8 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    overflow-y: auto;
+    min-height: 0;
   }
 
   .side-card {

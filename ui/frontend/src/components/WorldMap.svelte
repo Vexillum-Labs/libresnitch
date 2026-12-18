@@ -860,10 +860,13 @@
     width: 100%;
     height: 100%;
     min-height: 250px;
+    max-height: min(100%, 50vw);
     position: relative;
     border-radius: 8px;
     overflow: hidden;
     background: #1a1a2e;
+    aspect-ratio: 2 / 1;
+    margin: 0 auto;
   }
   canvas { display: block; width: 100%; height: 100%; }
 
