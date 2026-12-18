@@ -198,6 +198,10 @@
     setInterval(() => { now = Date.now(); }, 10000);
 
     loadHistory().then(() => { if (entries.length > 0) dnsLoaded = true; else dnsStatus = "Loading DNS records..."; });
+    const retryInterval = setInterval(() => {
+      if (dnsLoaded) { clearInterval(retryInterval); return; }
+      loadHistory().then(() => { if (entries.length > 0) { dnsLoaded = true; clearInterval(retryInterval); } });
+    }, 1500);
 
     const tryRegisterEvents = () => {
       const rt = getRuntime();

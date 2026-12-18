@@ -117,6 +117,8 @@
   async function fetchConnections() {
     const api = await waitForBackend();
     try {
+      const connected = await api.IsConnected();
+      if (!connected) return;
       const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
       const result = await api.GetConnectionsFiltered(
         DISPLAY_LIMIT, 0,
@@ -126,11 +128,9 @@
       if (result) {
         const records = result.records || [];
         totalCount = Number(result.total_count) || 0;
-        if (records.length > 0) {
-          connections = [...records];
-          rebuildStats();
-          dbLoaded = true;
-        }
+        connections = [...records];
+        rebuildStats();
+        dbLoaded = true;
       }
       fetchCount++;
     } catch (e: any) {
@@ -224,9 +224,10 @@
     }
 
     fetchConnections();
-    setTimeout(() => { if (!dbLoaded) fetchConnections(); }, 2000);
-    setTimeout(() => { if (!dbLoaded) fetchConnections(); }, 5000);
-    setTimeout(() => { if (!dbLoaded) fetchConnections(); }, 10000);
+    const retryInterval = setInterval(() => {
+      if (dbLoaded) { clearInterval(retryInterval); return; }
+      fetchConnections();
+    }, 1500);
   }
 </script>
 

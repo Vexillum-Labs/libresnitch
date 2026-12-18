@@ -960,9 +960,9 @@
   .map-container {
     border-radius: 6px;
     overflow: hidden;
-    min-height: 350px;
-    height: 400px;
-    flex: 1;
+    aspect-ratio: 2 / 1;
+    max-height: 50vw;
+    width: 100%;
   }
 
   .map-fullscreen-overlay {
