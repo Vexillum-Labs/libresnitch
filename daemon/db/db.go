@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -15,6 +17,13 @@ type DB struct {
 	db         *sql.DB
 	maxSizeMB  int
 	dbPath     string
+
+	connCount  atomic.Int64
+	dnsCount   atomic.Int64
+
+	batchMu    sync.Mutex
+	connBatch  []ConnectionRow
+	batchTimer *time.Timer
 }
 
 type ConnectionRow struct {
@@ -80,7 +89,7 @@ func Open(dbPath string, maxSizeMB int) (*DB, error) {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 
-	sqlDB.SetMaxOpenConns(4)
+	sqlDB.SetMaxOpenConns(8)
 
 	d := &DB{
 		db:        sqlDB,
@@ -92,6 +101,12 @@ func Open(dbPath string, maxSizeMB int) (*DB, error) {
 		sqlDB.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
+
+	var cc, dc int64
+	sqlDB.QueryRow("SELECT COUNT(*) FROM connections").Scan(&cc)
+	sqlDB.QueryRow("SELECT COUNT(*) FROM dns_queries").Scan(&dc)
+	d.connCount.Store(cc)
+	d.dnsCount.Store(dc)
 
 	return d, nil
 }
@@ -154,24 +169,80 @@ func (d *DB) migrate() error {
 }
 
 func (d *DB) InsertConnection(row *ConnectionRow) error {
-	_, err := d.db.Exec(`
+	d.batchMu.Lock()
+	d.connBatch = append(d.connBatch, *row)
+	d.connCount.Add(1)
+	if len(d.connBatch) >= 50 {
+		batch := d.connBatch
+		d.connBatch = nil
+		if d.batchTimer != nil {
+			d.batchTimer.Stop()
+			d.batchTimer = nil
+		}
+		d.batchMu.Unlock()
+		return d.flushConnBatch(batch)
+	}
+	if d.batchTimer == nil {
+		d.batchTimer = time.AfterFunc(200*time.Millisecond, func() {
+			d.batchMu.Lock()
+			batch := d.connBatch
+			d.connBatch = nil
+			d.batchTimer = nil
+			d.batchMu.Unlock()
+			if len(batch) > 0 {
+				d.flushConnBatch(batch)
+			}
+		})
+	}
+	d.batchMu.Unlock()
+	return nil
+}
+
+func (d *DB) flushConnBatch(batch []ConnectionRow) error {
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	stmt, err := tx.Prepare(`
 		INSERT INTO connections (protocol, src_ip, src_port, dst_ip, dst_port, dst_host,
 			process_name, process_path, process_pid, cmdline, verdict, rule_name, timestamp_ms)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		row.Protocol, row.SrcIP, row.SrcPort, row.DstIP, row.DstPort, row.DstHost,
-		row.ProcessName, row.ProcessPath, row.ProcessPID, row.Cmdline,
-		row.Verdict, row.RuleName, row.TimestampMS,
-	)
-	return err
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	defer stmt.Close()
+	for _, row := range batch {
+		_, err = stmt.Exec(row.Protocol, row.SrcIP, row.SrcPort, row.DstIP, row.DstPort, row.DstHost,
+			row.ProcessName, row.ProcessPath, row.ProcessPID, row.Cmdline,
+			row.Verdict, row.RuleName, row.TimestampMS)
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (d *DB) ConnCount() int64 {
+	return d.connCount.Load()
+}
+
+func (d *DB) DNSCount() int64 {
+	return d.dnsCount.Load()
 }
 
 func (d *DB) QueryConnections(f *ConnectionFilter) ([]ConnectionRow, int64, error) {
 	where, args := buildConnectionWhere(f)
 
 	var total int64
-	countQuery := "SELECT COUNT(*) FROM connections" + where
-	if err := d.db.QueryRow(countQuery, args...).Scan(&total); err != nil {
-		return nil, 0, err
+	if where == "" {
+		total = d.connCount.Load()
+	} else {
+		countQuery := "SELECT COUNT(*) FROM connections" + where
+		if err := d.db.QueryRow(countQuery, args...).Scan(&total); err != nil {
+			return nil, 0, err
+		}
 	}
 
 	limit := 50000
@@ -256,6 +327,7 @@ func buildConnectionWhere(f *ConnectionFilter) (string, []any) {
 }
 
 func (d *DB) InsertDNS(row *DNSRow) error {
+	d.dnsCount.Add(1)
 	_, err := d.db.Exec(`
 		INSERT INTO dns_queries (domain, ips, query_type, process, process_path, ttl, timestamp_ms)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -268,9 +340,13 @@ func (d *DB) QueryDNS(f *DNSFilter) ([]DNSRow, int64, error) {
 	where, args := buildDNSWhere(f)
 
 	var total int64
-	countQuery := "SELECT COUNT(*) FROM dns_queries" + where
-	if err := d.db.QueryRow(countQuery, args...).Scan(&total); err != nil {
-		return nil, 0, err
+	if where == "" {
+		total = d.dnsCount.Load()
+	} else {
+		countQuery := "SELECT COUNT(*) FROM dns_queries" + where
+		if err := d.db.QueryRow(countQuery, args...).Scan(&total); err != nil {
+			return nil, 0, err
+		}
 	}
 
 	limit := 100
@@ -378,15 +454,11 @@ func (d *DB) GetStatsSnapshots(since int64, limit int) ([]map[string]int64, erro
 }
 
 func (d *DB) TotalConnections() (int64, error) {
-	var count int64
-	err := d.db.QueryRow("SELECT COUNT(*) FROM connections").Scan(&count)
-	return count, err
+	return d.connCount.Load(), nil
 }
 
 func (d *DB) TotalDNSQueries() (int64, error) {
-	var count int64
-	err := d.db.QueryRow("SELECT COUNT(*) FROM dns_queries").Scan(&count)
-	return count, err
+	return d.dnsCount.Load(), nil
 }
 
 func (d *DB) Prune() error {
@@ -431,6 +503,9 @@ func (d *DB) Prune() error {
 	}
 
 	_, _ = d.db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+
+	d.connCount.Store(mustCountRows(d.db, "connections"))
+	d.dnsCount.Store(mustCountRows(d.db, "dns_queries"))
 	return nil
 }
 
