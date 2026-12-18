@@ -4,6 +4,7 @@
   let daemonAddr = $state("localhost:50051");
   let defaultAction = $state("prompt");
   let promptTimeout = $state(15);
+  let startMinimized = $state(false);
   let saved = $state(false);
   let error = $state("");
   let showAdvanced = $state(false);
@@ -19,6 +20,7 @@
       daemonAddr = (s.daemon_addr as string) ?? "localhost:50051";
       defaultAction = (s.default_action as string) ?? "prompt";
       promptTimeout = (s.prompt_timeout as number) ?? 15;
+      startMinimized = (s.start_minimized as boolean) ?? false;
     } catch {
       // use defaults
     }
@@ -29,7 +31,7 @@
     const backend = getBackend();
     if (!backend) return;
     try {
-      await backend.SaveSettings(daemonAddr, defaultAction, promptTimeout);
+      await backend.SaveSettings(daemonAddr, defaultAction, promptTimeout, startMinimized);
       saved = true;
       setTimeout(() => (saved = false), 2000);
     } catch (e: any) {
@@ -87,6 +89,17 @@
       <label for="prompt-timeout">Prompt timeout (seconds)</label>
       <input id="prompt-timeout" type="number" bind:value={promptTimeout} min="5" max="60" />
       <span class="hint">Auto-deny after this many seconds if no response</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Startup</h3>
+    <div class="field">
+      <label class="toggle-row">
+        <input type="checkbox" bind:checked={startMinimized} class="toggle-input" />
+        <span class="toggle-label">Start minimized to system tray</span>
+      </label>
+      <span class="hint">When enabled, LibreSnitch starts hidden in the system tray instead of opening the main window</span>
     </div>
   </div>
 
@@ -363,6 +376,25 @@
 
   .db-size-save:hover { background: #388bfd; }
   .db-size-save:disabled { opacity: 0.5; cursor: default; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+
+  .toggle-input {
+    width: 16px;
+    height: 16px;
+    accent-color: #1f6feb;
+    cursor: pointer;
+  }
+
+  .toggle-label {
+    font-size: 0.85rem;
+    color: #e1e4e8;
+  }
 
   .advanced-toggle {
     background: none;

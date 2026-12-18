@@ -1,11 +1,12 @@
 <script lang="ts">
   import { getBackend } from "../lib/wails";
 
-  let { connection, onverdict, queueSize = 0 }: { connection: any; onverdict: (action: string, duration: string) => void; queueSize?: number } = $props();
+  let { connection, onverdict, queueSize = 0, compact = false }: { connection: any; onverdict: (action: string, duration: string, ruleInfo?: { scope: string; action: string; processPath: string; destHost: string; wildcardDomain: string; destPort: string; trial?: boolean }) => void; queueSize?: number; compact?: boolean } = $props();
   let isUnknownProcess = $derived(!connection.process?.path && (!connection.process?.comm || connection.process?.comm === "unknown"));
   let duration = $state("once");
   let ruleScope = $state("none");
   let countdown = $state(15);
+  let trial = $state(false);
 
   // Auto-default to "Host + Always" for unknown processes
   $effect(() => {
@@ -90,7 +91,7 @@
 
         if (operator && operand) {
           try {
-            await api.AddRule(name, action, operator, operand, duration);
+            await api.AddRuleEx(name, action, operator, operand, duration, false, trial);
           } catch (e) {
             console.error("Failed to create rule:", e);
           }
@@ -99,12 +100,12 @@
     }
 
     const verdictDuration = ruleScope !== "none" ? "once" : duration;
-    onverdict(action, verdictDuration);
+    onverdict(action, verdictDuration, ruleScope !== "none" ? { scope: ruleScope, action, processPath, destHost, wildcardDomain, destPort, trial } : undefined);
   }
 </script>
 
-<div class="overlay">
-  <div class="prompt">
+<div class="overlay" class:compact>
+  <div class="prompt" class:compact>
     <div class="header">
       <svg class="header-icon" viewBox="0 0 20 20" fill="none" stroke="#58a6ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M10 2 L17 6 L17 11 C17 15 13 18 10 19 C7 18 3 15 3 11 L3 6 Z" />
@@ -202,6 +203,13 @@
           Always
         </label>
       </div>
+      {#if ruleScope !== "none" && duration === "always"}
+        <label class="trial-toggle" class:active={trial}>
+          <input type="checkbox" bind:checked={trial} />
+          <span class="trial-label">Trial mode</span>
+          <span class="trial-hint">auto-reverts in 10 min if not confirmed</span>
+        </label>
+      {/if}
     </div>
 
     <div class="actions">
@@ -226,12 +234,25 @@
     z-index: 1000;
   }
 
+  .overlay.compact {
+    background: #161b22;
+  }
+
   .prompt {
     background: #161b22;
     border: 1px solid #30363d;
     border-radius: 12px;
     width: 500px;
-    overflow: hidden;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .prompt.compact {
+    width: 100%;
+    max-height: 100vh;
+    border: none;
+    border-radius: 0;
   }
 
   .header {
@@ -354,6 +375,39 @@
     font-family: "SF Mono", "Fira Code", monospace;
     font-size: 0.75rem;
   }
+
+  .trial-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: #8b949e;
+    transition: all 0.15s;
+  }
+
+  .trial-toggle:hover { background: #21262d; }
+
+  .trial-toggle.active {
+    border-color: #f9e2af;
+    color: #f9e2af;
+    background: rgba(249, 226, 175, 0.08);
+  }
+
+  .trial-toggle input { display: none; }
+
+  .trial-label { font-weight: 600; }
+
+  .trial-hint {
+    font-size: 0.7rem;
+    color: #585b70;
+  }
+
+  .trial-toggle.active .trial-hint { color: #a6946e; }
 
   .actions {
     padding: 0.75rem 1.25rem;

@@ -30,6 +30,10 @@
   let animFrame: number | null = null;
   let particlePhase = 0;
   let hoveredMarker: { x: number; y: number; conns: any[] } | null = $state(null);
+  let mapActive = $state(false);
+
+  const MAX_ANIMATED_MARKERS = 100;
+  const MAX_ARC_MARKERS = 80;
 
   // debug counters (hidden from UI, kept for console)
   let debugTotal = 0;
@@ -119,9 +123,16 @@
     init();
     const obs = new ResizeObserver(() => draw());
     obs.observe(canvas.parentElement!);
+    const intObs = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        requestAnimationFrame(() => draw());
+      }
+    });
+    intObs.observe(canvas);
     startAnimation();
     return () => {
       obs.disconnect();
+      intObs.disconnect();
       if (animFrame) cancelAnimationFrame(animFrame);
       if (!staticData) {
         const rt2 = getRuntime();
@@ -142,15 +153,27 @@
     allowedCount = 0;
     blockedCount = 0;
     processAllConnections();
+    ensureAnimation();
+    requestAnimationFrame(() => requestAnimationFrame(() => draw()));
   });
 
   function startAnimation() {
     function tick() {
+      if (markers.size > MAX_ANIMATED_MARKERS || markers.size > CLUSTER_THRESHOLD) {
+        animFrame = null;
+        return;
+      }
       particlePhase = (particlePhase + 0.004) % 1;
       draw();
       animFrame = requestAnimationFrame(tick);
     }
     animFrame = requestAnimationFrame(tick);
+  }
+
+  function ensureAnimation() {
+    if (markers.size <= MAX_ANIMATED_MARKERS && !animFrame) {
+      startAnimation();
+    }
   }
 
   function isPrivateIP(ip: string): boolean {
@@ -340,6 +363,7 @@
     }
     markers = new Map(markers);
     draw();
+    ensureAnimation();
 
     if (pendingIPs.size > 0 || pendingHosts.size > 0) {
       batchTimer = window.setTimeout(flushBatch, 200);
@@ -371,9 +395,35 @@
     return { lon, lat };
   }
 
+  const CLUSTER_THRESHOLD = 100;
+  const CLUSTER_CELL_SIZE = 35;
+
+  type ClusterMarker = { x: number; y: number; lat: number; lon: number; count: number; color: string; conns: any[] };
+
+  function clusterMarkersForDraw(w: number, h: number): ClusterMarker[] {
+    const grid = new Map<string, ClusterMarker>();
+    for (const m of markers.values()) {
+      const p = lonlatToXY(m.lon, m.lat, w, h);
+      const gx = Math.floor(p.x / CLUSTER_CELL_SIZE);
+      const gy = Math.floor(p.y / CLUSTER_CELL_SIZE);
+      const key = `${gx},${gy}`;
+      const existing = grid.get(key);
+      if (existing) {
+        existing.conns = existing.conns.concat(m.conns);
+        existing.count += m.conns.length;
+        const hasBlocked = m.color === "#f38ba8";
+        if (hasBlocked) existing.color = "#f38ba8";
+      } else {
+        grid.set(key, { x: p.x, y: p.y, lat: m.lat, lon: m.lon, count: m.conns.length, color: m.color, conns: [...m.conns] });
+      }
+    }
+    return [...grid.values()];
+  }
+
   function draw() {
     if (!canvas) return;
     const rect = canvas.parentElement!.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
     const dpr = window.devicePixelRatio || 1;
     const w = rect.width;
     const h = rect.height;
@@ -442,9 +492,14 @@
       }
     }
 
-    // arcs from home with animated particles
-    if (home && markers.size > 0) {
+    const useClustering = markers.size > CLUSTER_THRESHOLD;
+    const clustered = useClustering ? clusterMarkersForDraw(w, h) : null;
+    lastClustered = clustered;
+
+    // arcs from home with animated particles (skip for clustered mode)
+    if (home && markers.size > 0 && markers.size <= MAX_ARC_MARKERS && !useClustering) {
       const hp = lonlatToXY(home.lon, home.lat, w, h);
+      const showParticles = markers.size <= MAX_ANIMATED_MARKERS;
       let arcIdx = 0;
       for (const m of markers.values()) {
         const mp = lonlatToXY(m.lon, m.lat, w, h);
@@ -463,20 +518,22 @@
         ctx.quadraticCurveTo(cpx, cpy, mp.x, mp.y);
         ctx.stroke();
 
-        const numParticles = Math.min(3, m.conns.length);
-        for (let p = 0; p < numParticles; p++) {
-          const t = ((particlePhase + p / numParticles + arcIdx * 0.137) % 1);
-          const t1 = 1 - t;
-          const px = t1 * t1 * hp.x + 2 * t1 * t * cpx + t * t * mp.x;
-          const py = t1 * t1 * hp.y + 2 * t1 * t * cpy + t * t * mp.y;
-          const pr = Math.max(2, 3 * Math.min(zoom * 0.4, 1.2));
+        if (showParticles) {
+          const numParticles = Math.min(3, m.conns.length);
+          for (let p = 0; p < numParticles; p++) {
+            const t = ((particlePhase + p / numParticles + arcIdx * 0.137) % 1);
+            const t1 = 1 - t;
+            const px = t1 * t1 * hp.x + 2 * t1 * t * cpx + t * t * mp.x;
+            const py = t1 * t1 * hp.y + 2 * t1 * t * cpy + t * t * mp.y;
+            const pr = Math.max(2, 3 * Math.min(zoom * 0.4, 1.2));
 
-          ctx.fillStyle = m.color;
-          ctx.globalAlpha = 0.9;
-          ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = m.color + "40";
-          ctx.beginPath(); ctx.arc(px, py, pr * 2.5, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 1;
+            ctx.fillStyle = m.color;
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = m.color + "40";
+            ctx.beginPath(); ctx.arc(px, py, pr * 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          }
         }
 
         const at = 0.95;
@@ -497,22 +554,56 @@
       }
     }
 
-    // destination markers
-    for (const m of markers.values()) {
-      const p = lonlatToXY(m.lon, m.lat, w, h);
-      if (p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20) continue;
-      const n = Math.min(m.conns.length, 10);
-      const r = Math.max(4, (3 + n * 0.5) * Math.min(zoom * 0.5, 2));
+    // destination markers — clustered or individual
+    if (useClustering && clustered) {
+      for (const cl of clustered) {
+        if (cl.x < -20 || cl.x > w + 20 || cl.y < -20 || cl.y > h + 20) continue;
+        const r = Math.max(6, Math.min(22, 5 + Math.sqrt(cl.count) * 1.5));
 
-      // glow
-      ctx.fillStyle = m.color + "30";
-      ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2); ctx.fill();
-      // dot
-      ctx.fillStyle = m.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-      // bright center
-      ctx.fillStyle = m.color + "cc";
-      ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = cl.color + "25";
+        ctx.beginPath(); ctx.arc(cl.x, cl.y, r + 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = cl.color + "90";
+        ctx.beginPath(); ctx.arc(cl.x, cl.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = cl.color;
+        ctx.beginPath(); ctx.arc(cl.x, cl.y, r * 0.5, 0, Math.PI * 2); ctx.fill();
+
+        if (cl.count > 1 && r >= 10) {
+          ctx.font = `600 ${Math.max(7, Math.min(11, r * 0.7))}px sans-serif`;
+          ctx.fillStyle = "#181825";
+          ctx.textAlign = "center";
+          ctx.fillText(cl.count > 999 ? `${Math.round(cl.count / 1000)}k` : String(cl.count), cl.x, cl.y + (r * 0.25));
+        }
+      }
+
+      if (home) {
+        const hp = lonlatToXY(home.lon, home.lat, w, h);
+        const topClusters = clustered.sort((a, b) => b.count - a.count).slice(0, 20);
+        for (const cl of topClusters) {
+          if (cl.x < -50 || cl.x > w + 50 || cl.y < -50 || cl.y > h + 50) continue;
+          ctx.strokeStyle = cl.color + "30";
+          ctx.lineWidth = Math.max(0.5, Math.min(2, cl.count * 0.05));
+          ctx.beginPath();
+          ctx.moveTo(hp.x, hp.y);
+          const cpx = (hp.x + cl.x) / 2;
+          const cpy = Math.min(hp.y, cl.y) - Math.abs(cl.x - hp.x) * 0.1 - 15;
+          ctx.quadraticCurveTo(cpx, cpy, cl.x, cl.y);
+          ctx.stroke();
+        }
+      }
+    } else {
+      for (const m of markers.values()) {
+        const p = lonlatToXY(m.lon, m.lat, w, h);
+        if (p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20) continue;
+        const n = Math.min(m.conns.length, 10);
+        const r = Math.max(4, (3 + n * 0.5) * Math.min(zoom * 0.5, 2));
+
+        ctx.fillStyle = m.color + "30";
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = m.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = m.color + "cc";
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.4, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     // home marker
@@ -635,6 +726,7 @@
   }
 
   function handleWheel(e: WheelEvent) {
+    if (!mapActive) return;
     e.preventDefault();
     const r = canvas.getBoundingClientRect();
     const before = xyToLonlat(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
@@ -647,6 +739,7 @@
 
   function handleMouseDown(e: MouseEvent) {
     if (e.button !== 0) return;
+    mapActive = true;
     const r = canvas.getBoundingClientRect();
     const mx = e.clientX - r.left, my = e.clientY - r.top;
     const btnSize = 28, btnX = r.width - 12 - btnSize;
@@ -671,6 +764,8 @@
     canvas.style.cursor = "grabbing";
   }
 
+  let lastClustered: ClusterMarker[] | null = null;
+
   function handleMouseMove(e: MouseEvent) {
     if (dragging && dragStart && dragCenter) {
       const r = canvas.getBoundingClientRect();
@@ -684,14 +779,28 @@
     const mx = e.clientX - r.left;
     const my = e.clientY - r.top;
     let found = false;
-    for (const m of markers.values()) {
-      const p = lonlatToXY(m.lon, m.lat, r.width, r.height);
-      const dist = Math.hypot(p.x - mx, p.y - my);
-      if (dist < 15) {
-        hoveredMarker = { x: p.x, y: p.y, conns: m.conns };
-        found = true;
-        canvas.style.cursor = "pointer";
-        break;
+
+    if (markers.size > CLUSTER_THRESHOLD && lastClustered) {
+      for (const cl of lastClustered) {
+        const dist = Math.hypot(cl.x - mx, cl.y - my);
+        const hitR = Math.max(15, Math.min(25, 5 + Math.sqrt(cl.count) * 1.5));
+        if (dist < hitR) {
+          hoveredMarker = { x: cl.x, y: cl.y, conns: cl.conns };
+          found = true;
+          canvas.style.cursor = "pointer";
+          break;
+        }
+      }
+    } else {
+      for (const m of markers.values()) {
+        const p = lonlatToXY(m.lon, m.lat, r.width, r.height);
+        const dist = Math.hypot(p.x - mx, p.y - my);
+        if (dist < 15) {
+          hoveredMarker = { x: p.x, y: p.y, conns: m.conns };
+          found = true;
+          canvas.style.cursor = "pointer";
+          break;
+        }
       }
     }
     if (!found) {
@@ -701,6 +810,8 @@
   }
 
   function handleMouseUp() { dragging = false; if (canvas) canvas.style.cursor = "default"; }
+
+  function handleMouseLeave() { dragging = false; mapActive = false; if (canvas) canvas.style.cursor = "default"; }
 
   function handleDblClick(e: MouseEvent) {
     const r = canvas.getBoundingClientRect();
@@ -736,9 +847,12 @@
     onmousedown={handleMouseDown}
     onmousemove={handleMouseMove}
     onmouseup={handleMouseUp}
-    onmouseleave={handleMouseUp}
+    onmouseleave={handleMouseLeave}
     ondblclick={handleDblClick}
   ></canvas>
+  {#if !mapActive}
+    <div class="scroll-hint">Click to interact</div>
+  {/if}
 </div>
 
 <style>
@@ -752,4 +866,18 @@
     background: #1a1a2e;
   }
   canvas { display: block; width: 100%; height: 100%; }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(24, 24, 37, 0.85);
+    color: #a6adc8;
+    font-size: 0.65rem;
+    padding: 3px 10px;
+    border-radius: 4px;
+    pointer-events: none;
+    opacity: 0.7;
+  }
 </style>

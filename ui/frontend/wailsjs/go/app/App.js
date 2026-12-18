@@ -6,8 +6,16 @@ export function AddRule(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['AddRule'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function AddRuleEx(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['app']['App']['AddRuleEx'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+}
+
 export function BuildMenu() {
   return window['go']['app']['App']['BuildMenu']();
+}
+
+export function ConfirmRule(arg1) {
+  return window['go']['app']['App']['ConfirmRule'](arg1);
 }
 
 export function ExportPCAP(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10) {
@@ -78,8 +86,20 @@ export function IsConnected() {
   return window['go']['app']['App']['IsConnected']();
 }
 
+export function IsPromptOnly() {
+  return window['go']['app']['App']['IsPromptOnly']();
+}
+
+export function ListenSingleton() {
+  return window['go']['app']['App']['ListenSingleton']();
+}
+
 export function LoadSettings() {
   return window['go']['app']['App']['LoadSettings']();
+}
+
+export function PromptDismissed() {
+  return window['go']['app']['App']['PromptDismissed']();
 }
 
 export function QuerySQL(arg1, arg2) {
@@ -94,8 +114,8 @@ export function RemoveRule(arg1) {
   return window['go']['app']['App']['RemoveRule'](arg1);
 }
 
-export function SaveSettings(arg1, arg2, arg3) {
-  return window['go']['app']['App']['SaveSettings'](arg1, arg2, arg3);
+export function SaveSettings(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['SaveSettings'](arg1, arg2, arg3, arg4);
 }
 
 export function SetDBMaxSize(arg1) {

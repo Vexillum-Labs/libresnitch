@@ -205,7 +205,7 @@
   let destMax = $derived(topDests.length > 0 ? topDests[0].count : 1);
   let portMax = $derived(topPorts.length > 0 ? topPorts[0].count : 1);
 
-  let mapConnections = $derived(filtered());
+  let mapConnections = $derived(filtered().slice(0, 500));
   let mapFullscreen = $state(false);
 
   if (typeof window !== "undefined") {
@@ -490,7 +490,7 @@
   <div class="chart-panel map-panel">
     <div class="chart-header">
       <span class="chart-title">Geographic Distribution</span>
-      <Tooltip text="Shows where your connections went during the selected time range. Hover markers for details. Scroll to zoom, drag to pan.">
+      <Tooltip text="Shows where your connections went during the selected time range (up to 500 most recent). Click the map first, then scroll to zoom and drag to pan.">
         <span class="chart-hint">{mapConnections.length.toLocaleString()} connections mapped</span>
       </Tooltip>
     </div>
@@ -961,6 +961,7 @@
     border-radius: 6px;
     overflow: hidden;
     min-height: 350px;
+    height: 400px;
     flex: 1;
   }
 

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
@@ -33,6 +34,14 @@ type Rule struct {
 	Operand   string `json:"operand"`
 	Priority  int    `json:"priority"`
 	ExpiresAt int64  `json:"expires_at,omitempty"`
+	Shadow    bool   `json:"shadow,omitempty"`
+	Trial     bool   `json:"trial,omitempty"`
+
+	shadowHits uint64 // in-memory only, accessed atomically
+}
+
+func (r *Rule) ShadowHits() uint64 {
+	return atomic.LoadUint64(&r.shadowHits)
 }
 
 type Engine struct {
@@ -74,7 +83,29 @@ func (e *Engine) LoadDir(dir string) error {
 		e.rules[r.ID] = &r
 	}
 
+	e.dedup()
 	return nil
+}
+
+func (e *Engine) dedup() {
+	type key struct{ operator, operand, action string }
+	seen := make(map[key]string)
+	var remove []string
+	for id, r := range e.rules {
+		k := key{r.Operator, r.Operand, r.Action}
+		if existing, ok := seen[k]; ok {
+			remove = append(remove, existing)
+			seen[k] = id
+		} else {
+			seen[k] = id
+		}
+	}
+	for _, id := range remove {
+		delete(e.rules, id)
+		if e.rulesDir != "" {
+			os.Remove(filepath.Join(e.rulesDir, id+".json"))
+		}
+	}
 }
 
 func (e *Engine) SeedDefaults() {
@@ -192,6 +223,10 @@ func (e *Engine) Match(conn *core.Connection) *Rule {
 
 	for _, r := range sorted {
 		if matchRule(r, conn) {
+			if r.Shadow {
+				atomic.AddUint64(&r.shadowHits, 1)
+				continue
+			}
 			return r
 		}
 	}
@@ -259,10 +294,36 @@ func matchRegexp(pattern string, conn *core.Connection) bool {
 	return false
 }
 
+func (e *Engine) FindDuplicate(operator, operand, action string) *Rule {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, r := range e.rules {
+		if r.Operator == operator && r.Operand == operand && r.Action == action && r.Enabled {
+			return r
+		}
+	}
+	return nil
+}
+
 func (e *Engine) Add(r *Rule) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.rules[r.ID] = r
+	return e.saveRule(r)
+}
+
+func (e *Engine) ConfirmTrial(id string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	r, ok := e.rules[id]
+	if !ok {
+		return fmt.Errorf("rule not found")
+	}
+	if !r.Trial {
+		return fmt.Errorf("rule is not a trial")
+	}
+	r.Trial = false
+	r.ExpiresAt = 0
 	return e.saveRule(r)
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"flag"
+	"fmt"
 	"os"
 	"strings"
 
@@ -27,6 +28,11 @@ var daemonAddr = flag.String("daemon", "localhost:50051", "daemon gRPC address")
 func main() {
 	flag.Parse()
 
+	if app.TryActivateExisting() {
+		fmt.Println("[UI] Another instance is running, activating it")
+		os.Exit(0)
+	}
+
 	// Force dark window decorations to match the app
 	theme := os.Getenv("GTK_THEME")
 	if theme == "" {
@@ -37,8 +43,11 @@ func main() {
 	}
 	os.Setenv("GTK_THEME", theme+":dark")
 
-	application := app.NewApp(*daemonAddr)
+	startHidden := app.LoadStartMinimized()
 
+	application := app.NewApp(*daemonAddr, startHidden)
+
+	application.ListenSingleton()
 	application.StartSystray(trayIcon)
 
 	err := wails.Run(&options.App{
@@ -46,8 +55,9 @@ func main() {
 		Width:             1024,
 		Height:            768,
 		MinWidth:          520,
-		MinHeight:         400,
-		HideWindowOnClose: true,
+		MinHeight:         300,
+		StartHidden:   startHidden,
+		OnBeforeClose: application.OnBeforeClose,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

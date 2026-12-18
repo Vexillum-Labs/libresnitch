@@ -142,7 +142,7 @@
     const labels: string[] = [];
     const allowed: number[] = [];
     const blocked: number[] = [];
-    for (let i = 29; i >= 0; i--) {
+    for (let i = 35; i >= 0; i--) {
       const key = (nowBucket - i).toString();
       const dt = new Date((nowBucket - i) * 300000);
       const bucket = hourBuckets.get(key);
@@ -379,6 +379,12 @@
     }
   }
 
+  const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+  let dashMapConnections = $derived.by(() => {
+    const cutoff = Date.now() - THREE_HOURS_MS;
+    return allConnections.filter(c => !c.timestamp_ms || c.timestamp_ms >= cutoff);
+  });
+
   let mapFullscreen = $state(false);
   let expandedPanel: string | null = $state(null);
 
@@ -454,11 +460,11 @@
   <div class="panel-fullscreen">
     <div class="panel-fullscreen-inner map-fullscreen-inner">
       <div class="panel-fullscreen-header">
-        <span class="panel-title">Network Map &mdash; {allConnections.length} connections</span>
+        <span class="panel-title">Network Map &mdash; {dashMapConnections.length} connections (3h)</span>
         <button class="close-btn" onclick={() => mapFullscreen = false}>&times;</button>
       </div>
       <div class="map-fullscreen-body">
-        <WorldMap connections={allConnections} fullscreen={true} ontogglefullscreen={() => mapFullscreen = false} />
+        <WorldMap connections={dashMapConnections} fullscreen={true} ontogglefullscreen={() => mapFullscreen = false} />
       </div>
     </div>
   </div>
@@ -466,8 +472,12 @@
 <div class="dashboard">
   <div class="title-row">
     <h2>Dashboard</h2>
-    <span class="status-dot" class:online={connected && !paused} class:paused={connected && paused}
-      title={!connected ? 'Daemon disconnected' : paused ? 'Paused' : 'Active'}></span>
+    <div class="status-row">
+      <span class="status-dot" class:online={connected && !paused} class:paused={connected && paused}></span>
+      <span class="status-text" class:online={connected && !paused} class:paused={connected && paused}>
+        {!connected ? 'Firewall Disconnected' : paused ? 'Firewall Paused' : 'Application Firewall Active'}
+      </span>
+    </div>
   </div>
 
   <div class="stat-row">
@@ -483,7 +493,7 @@
         <span class="panel-title">Network Map</span>
       </div>
       <div class="map-section">
-        <WorldMap connections={allConnections} fullscreen={false} ontogglefullscreen={() => mapFullscreen = true} />
+        <WorldMap connections={dashMapConnections} fullscreen={false} ontogglefullscreen={() => mapFullscreen = true} />
       </div>
     </div>
     <div class="side-charts">
@@ -714,13 +724,19 @@
     color: #cdd6f4;
   }
 
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: 8px;
+  }
+
   .status-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: #f85149;
     flex-shrink: 0;
-    margin-left: 8px;
   }
 
   .status-dot.online {
@@ -731,6 +747,20 @@
   .status-dot.paused {
     background: #f9e2af;
     box-shadow: 0 0 6px rgba(249, 226, 175, 0.5);
+  }
+
+  .status-text {
+    font-size: 0.72rem;
+    color: #585b70;
+    font-weight: 500;
+  }
+
+  .status-text.online {
+    color: #a6e3a1;
+  }
+
+  .status-text.paused {
+    color: #f9e2af;
   }
 
   .stat-row {

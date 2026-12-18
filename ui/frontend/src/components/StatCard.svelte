@@ -75,8 +75,8 @@
   .sparkline {
     position: absolute;
     bottom: 0;
-    left: 0;
     right: 0;
+    width: 55%;
     height: 55%;
     pointer-events: none;
   }
@@ -88,6 +88,8 @@
     color: #a6adc8;
     text-transform: uppercase;
     letter-spacing: 0.03em;
+    position: relative;
+    z-index: 1;
   }
 
   .card-value {
@@ -96,13 +98,16 @@
     font-weight: 700;
     margin-top: 2px;
     position: relative;
+    z-index: 1;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   }
 
   .card-hint {
     position: absolute;
-    bottom: 4px;
-    right: 8px;
+    top: 10px;
+    right: 12px;
     font-size: 0.5rem;
     color: #585b70;
+    z-index: 1;
   }
 </style>

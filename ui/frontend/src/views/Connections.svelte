@@ -21,14 +21,14 @@
     8009: "Chromecast — used by Google Cast devices for media streaming on your local network.",
   };
 
+  const DISPLAY_LIMIT = 500;
+
   let connections: any[] = $state([]);
   let searchQuery = $state("");
   let verdictFilter = $state("all");
   let protocolFilter = $state("");
   let expandedId: number | null = $state(null);
   let totalCount = $state(0);
-  let currentPage = $state(0);
-  let pageSize = 100;
   let exporting = $state(false);
   let exportMessage = $state("");
 
@@ -76,10 +76,26 @@
     topProtocols = [...protocolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
   }
 
-  let filtered = $derived(connections);
   let hasData = $derived(connections.length > 0);
-  let totalPages = $derived(Math.max(1, Math.ceil(totalCount / pageSize)));
+  let filtersActive = $derived(searchQuery !== "" || verdictFilter !== "all" || protocolFilter !== "");
   let fetchCount = $state(0);
+
+  function buildSparkline(bucketCount: number = 20): number[] {
+    if (connections.length === 0) return new Array(bucketCount).fill(0);
+    const times = connections.map(c => c.timestamp_ms).filter((t: number) => t > 0);
+    if (times.length === 0) return new Array(bucketCount).fill(0);
+    const minT = Math.min(...times);
+    const maxT = Math.max(...times, Date.now());
+    const range = Math.max(maxT - minT, 1);
+    const buckets = new Array(bucketCount).fill(0);
+    for (const t of times) {
+      const idx = Math.min(Math.floor(((t - minT) / range) * bucketCount), bucketCount - 1);
+      buckets[idx]++;
+    }
+    return buckets;
+  }
+  let sparklineData = $derived(buildSparkline());
+  let sparklineMax = $derived(Math.max(1, ...sparklineData));
 
   async function createRuleFromConn(conn: any, action: string) {
     const backend = getBackend();
@@ -96,28 +112,30 @@
     }
   }
 
+  let dbLoaded = false;
+
   async function fetchConnections() {
-    const api = getBackend();
-    if (!api) {
-      appLog.warn("Connections", "Backend not available yet");
-      return;
-    }
+    const api = await waitForBackend();
     try {
       const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
       const result = await api.GetConnectionsFiltered(
-        pageSize, currentPage * pageSize,
+        DISPLAY_LIMIT, 0,
         "", "", "", 0,
         verdict, protocolFilter, searchQuery, 0, 0
       );
       if (result) {
-        connections = [...(result.records || [])];
+        const records = result.records || [];
         totalCount = Number(result.total_count) || 0;
-        rebuildStats();
+        if (records.length > 0) {
+          connections = [...records];
+          rebuildStats();
+          dbLoaded = true;
+        }
       }
       fetchCount++;
     } catch (e: any) {
-      console.error("fetchConnections failed:", e);
-      appLog.error("Connections", `Fetch failed: ${e?.message ?? e}`);
+      appLog.error("Connections", `fetchConnections failed: ${e?.message ?? e}`);
+      fetchCount++;
     }
   }
 
@@ -125,26 +143,12 @@
   function onSearchChange() {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
-      currentPage = 0;
       fetchConnections();
     }, 300);
   }
 
   function onFilterChange() {
-    currentPage = 0;
     fetchConnections();
-  }
-
-  function nextPage() {
-    currentPage++;
-    fetchConnections();
-  }
-
-  function prevPage() {
-    if (currentPage > 0) {
-      currentPage--;
-      fetchConnections();
-    }
   }
 
   async function exportPCAP() {
@@ -191,40 +195,45 @@
 
       rt.EventsOn("connection:new", (conn: any) => {
         totalCount++;
-        if (currentPage === 0) {
-          pendingConns.push(conn);
-          if (!batchTimer) {
-            batchTimer = setTimeout(() => {
-              batchTimer = null;
-              const batch = pendingConns;
-              pendingConns = [];
-              connections = [...batch.reverse(), ...connections].slice(0, pageSize);
-              rebuildStats();
-              fetchCount++;
-            }, 200);
-          }
+        if (filtersActive) return;
+        pendingConns.push(conn);
+        if (!batchTimer) {
+          batchTimer = setTimeout(() => {
+            batchTimer = null;
+            const batch = pendingConns;
+            pendingConns = [];
+            connections = [...batch.reverse(), ...connections].slice(0, DISPLAY_LIMIT);
+            rebuildStats();
+            fetchCount++;
+          }, 200);
         }
       });
 
       rt.EventsOn("daemon:status", (s: any) => {
-        if (s.connected) fetchConnections();
+        if (s.connected && !dbLoaded) fetchConnections();
       });
+
+      rt.EventsOn("stats:update", () => {
+        if (!dbLoaded) fetchConnections();
+      });
+
       return true;
     };
     if (!tryRegisterEvents()) {
       const iv = setInterval(() => { if (tryRegisterEvents()) clearInterval(iv); }, 100);
     }
 
-    waitForBackend().then(() => {
-      setTimeout(() => fetchConnections(), 500);
-    });
+    fetchConnections();
+    setTimeout(() => { if (!dbLoaded) fetchConnections(); }, 2000);
+    setTimeout(() => { if (!dbLoaded) fetchConnections(); }, 5000);
+    setTimeout(() => { if (!dbLoaded) fetchConnections(); }, 10000);
   }
 </script>
 
 <div class="connections">
   <div class="header">
     <h2>Live Connections</h2>
-    <span class="count">{totalCount.toLocaleString()} total &middot; page {currentPage + 1} of {totalPages}</span>
+    <span class="count">Last {connections.length.toLocaleString()} of {totalCount.toLocaleString()} &middot; use SQL Console for deeper queries</span>
   </div>
 
   <div class="stats-row">
@@ -243,6 +252,16 @@
     <div class="stat-card">
       <span class="stat-value" style:color="#cba6f7">{uniqueDests}</span>
       <span class="stat-label">Unique Destinations</span>
+    </div>
+  </div>
+
+  <div class="sparkline-panel">
+    <span class="sparkline-title">Connection Activity</span>
+    <div class="sparkline-chart">
+      {#each sparklineData as val}
+        {@const pct = Math.max(2, (val / sparklineMax) * 100)}
+        <div class="spark-bar" style:height="{pct}%" style:background={val > 0 ? "#89b4fa" : "#21262d"}></div>
+      {/each}
     </div>
   </div>
 
@@ -289,7 +308,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each filtered as conn (conn.id ?? Math.random())}
+            {#each connections as conn, idx (conn.id ?? idx)}
               <tr class="conn-row" class:expanded={expandedId === conn.id} onclick={() => expandedId = expandedId === conn.id ? null : conn.id}>
                 <td class="time-col">
                   {#if conn.timestamp_ms}
@@ -411,13 +430,6 @@
           <p class="loading-hint">The daemon is running — data will appear shortly</p>
         </div>
       {/if}
-      {#if totalCount > pageSize || currentPage > 0}
-        <div class="pagination">
-          <button onclick={prevPage} disabled={currentPage === 0}>Previous</button>
-          <span class="page-info">Page {currentPage + 1} of {totalPages}</span>
-          <button onclick={nextPage} disabled={currentPage >= totalPages - 1}>Next</button>
-        </div>
-      {/if}
     </div>
 
     <div class="side-panel">
@@ -513,6 +525,37 @@
     letter-spacing: 0.03em;
   }
 
+  .sparkline-panel {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 0.75rem;
+  }
+
+  .sparkline-title {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #585b70;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .sparkline-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 32px;
+  }
+
+  .spark-bar {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 1px;
+    transition: height 0.2s;
+  }
+
   .toolbar {
     display: flex;
     gap: 0.75rem;
@@ -532,6 +575,7 @@
     overflow: auto;
     min-height: 0;
     min-width: 0;
+    background: #0d1117;
   }
 
   .main-list::-webkit-scrollbar { width: 4px; }
@@ -639,9 +683,6 @@
   .time-ago { font-size: 0.6rem; color: #45475a; }
 
   .empty {
-    background: #161b22;
-    border: 1px dashed #21262d;
-    border-radius: 8px;
     padding: 3rem;
     text-align: center;
     color: #8b949e;
@@ -651,8 +692,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 1rem;
     padding: 4rem 2rem;
+    flex: 1;
+    min-height: 300px;
   }
 
   .spinner {
@@ -688,17 +732,27 @@
 
   table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     table-layout: fixed;
   }
 
   th {
     text-align: left;
-    padding: 0.5rem 0.75rem;
+    padding: 0.6rem 0.75rem;
     font-size: 0.75rem;
     text-transform: uppercase;
     color: #8b949e;
-    border-bottom: 1px solid #21262d;
+    background: #0d1117;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    border-bottom: 2px solid #21262d;
+    box-shadow: 0 -20px 0 20px #0d1117;
+  }
+
+  tbody tr {
+    background: #0d1117;
   }
 
   td {
@@ -710,6 +764,10 @@
     white-space: nowrap;
   }
 
+  tbody tr {
+    background: #0d1117;
+  }
+
   .conn-row {
     cursor: pointer;
   }
@@ -719,7 +777,7 @@
     border-bottom-color: transparent;
   }
 
-  tr:hover td {
+  tbody tr:hover {
     background: #161b22;
   }
 
@@ -891,32 +949,6 @@
   .export-msg.error {
     color: #f85149;
     background: rgba(218, 54, 51, 0.1);
-  }
-
-  .pagination {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 0;
-  }
-
-  .pagination button {
-    background: #161b22;
-    border: 1px solid #30363d;
-    border-radius: 4px;
-    color: #e1e4e8;
-    padding: 0.3rem 0.6rem;
-    font-size: 0.75rem;
-    cursor: pointer;
-  }
-
-  .pagination button:hover { border-color: #58a6ff; }
-  .pagination button:disabled { opacity: 0.3; cursor: default; }
-
-  .pagination .page-info {
-    font-size: 0.75rem;
-    color: #8b949e;
   }
 
   @media (max-width: 900px) {

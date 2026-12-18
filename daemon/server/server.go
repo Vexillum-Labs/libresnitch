@@ -315,6 +315,10 @@ func (s *Server) createRuleFromVerdict(conn *core.Connection, action string, dur
 		dur = "session"
 	}
 
+	if existing := s.ruleEngine.FindDuplicate(operator, operand, action); existing != nil {
+		return
+	}
+
 	ruleID := fmt.Sprintf("auto-%s-%d", procName, time.Now().UnixMilli())
 
 	rule := &rules.Rule{
@@ -341,10 +345,44 @@ func (s *Server) ListRules(_ context.Context, _ *pb.ListRulesRequest) (*pb.RuleL
 
 func (s *Server) AddRule(_ context.Context, r *pb.Rule) (*pb.RuleResponse, error) {
 	rule := protoToRule(r)
+	if existing := s.ruleEngine.FindDuplicate(rule.Operator, rule.Operand, rule.Action); existing != nil {
+		return &pb.RuleResponse{Ok: false, Message: fmt.Sprintf("duplicate rule exists: %s", existing.Name)}, nil
+	}
 	if err := s.ruleEngine.Add(rule); err != nil {
 		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
 	}
+	s.autoResolvePending()
 	return &pb.RuleResponse{Ok: true}, nil
+}
+
+func (s *Server) autoResolvePending() {
+	type resolution struct {
+		ch      chan core.Verdict
+		verdict core.Verdict
+	}
+
+	var toResolve []resolution
+
+	s.pendingMu.Lock()
+	for id, conn := range s.pendingConns {
+		if rule := s.ruleEngine.Match(conn); rule != nil {
+			if ch, ok := s.pendingVerdicts[id]; ok {
+				verdict := core.VerdictDeny
+				if rule.Action == "allow" {
+					verdict = core.VerdictAllow
+				}
+				toResolve = append(toResolve, resolution{ch, verdict})
+			}
+		}
+	}
+	s.pendingMu.Unlock()
+
+	for _, r := range toResolve {
+		select {
+		case r.ch <- r.verdict:
+		default:
+		}
+	}
 }
 
 func (s *Server) RemoveRule(_ context.Context, id *pb.RuleID) (*pb.RuleResponse, error) {
@@ -364,6 +402,13 @@ func (s *Server) ToggleRule(_ context.Context, id *pb.RuleID) (*pb.RuleResponse,
 		}
 	}
 	return &pb.RuleResponse{Ok: false, Message: "rule not found"}, nil
+}
+
+func (s *Server) ConfirmRule(_ context.Context, id *pb.RuleID) (*pb.RuleResponse, error) {
+	if err := s.ruleEngine.ConfirmTrial(id.Id); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "trial confirmed"}, nil
 }
 
 func (s *Server) GetStatistics(_ context.Context, _ *pb.StatsRequest) (*pb.Statistics, error) {
@@ -457,8 +502,10 @@ func (s *Server) getConnectionsFromDB(req *pb.GetConnectionsRequest) (*pb.Connec
 
 	rows, total, err := s.database.QueryConnections(f)
 	if err != nil {
+		fmt.Printf("[server] QueryConnections error: %v\n", err)
 		return nil, fmt.Errorf("query connections: %w", err)
 	}
+	fmt.Printf("[server] QueryConnections: %d rows, total=%d (limit=%d offset=%d)\n", len(rows), total, f.Limit, f.Offset)
 
 	records := make([]*pb.ConnectionRecord, len(rows))
 	for i, r := range rows {
@@ -597,6 +644,9 @@ func ruleToProto(r *rules.Rule) *pb.Rule {
 		Operand:      r.Operand,
 		Priority:     int32(r.Priority),
 		ExpiresAt:    r.ExpiresAt,
+		Shadow:       r.Shadow,
+		Trial:        r.Trial,
+		ShadowHits:   r.ShadowHits(),
 	}
 }
 
@@ -808,5 +858,7 @@ func protoToRule(r *pb.Rule) *rules.Rule {
 		Operand:   r.Operand,
 		Priority:  int(r.Priority),
 		ExpiresAt: r.ExpiresAt,
+		Shadow:    r.Shadow,
+		Trial:     r.Trial,
 	}
 }

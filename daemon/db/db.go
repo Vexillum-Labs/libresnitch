@@ -80,7 +80,7 @@ func Open(dbPath string, maxSizeMB int) (*DB, error) {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 
-	sqlDB.SetMaxOpenConns(1)
+	sqlDB.SetMaxOpenConns(4)
 
 	d := &DB{
 		db:        sqlDB,

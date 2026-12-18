@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,15 +26,23 @@ type App struct {
 	grpcConn   *grpc.ClientConn
 	daemonAddr string
 
-	mu        sync.RWMutex
-	connected bool
+	mu             sync.RWMutex
+	connected      bool
+	windowVisible  bool
+	promptOnly     bool
+	savedW, savedH int
 }
 
-func NewApp(daemonAddr string) *App {
+func NewApp(daemonAddr string, startHidden bool) *App {
 	if daemonAddr == "" {
 		daemonAddr = "localhost:50051"
 	}
-	return &App{daemonAddr: daemonAddr}
+	return &App{
+		daemonAddr:    daemonAddr,
+		windowVisible: !startHidden,
+		savedW:        1024,
+		savedH:        768,
+	}
 }
 
 func (a *App) Startup(ctx context.Context) {
@@ -117,7 +126,7 @@ func (a *App) subscribeEvents() {
 
 		switch e := evt.Event.(type) {
 		case *pb.Event_Connection:
-			go a.bringToFront()
+			go a.showForPrompt()
 			runtime.EventsEmit(a.ctx, "connection:prompt", connToMap(e.Connection))
 		case *pb.Event_ConnectionDecided:
 			rec := map[string]any{
@@ -163,21 +172,68 @@ func (a *App) subscribeEvents() {
 	}
 }
 
-func (a *App) bringToFront() {
-	runtime.WindowUnminimise(a.ctx)
-	runtime.WindowShow(a.ctx)
-	// Brief always-on-top flash to raise the window, then immediately clear it
-	runtime.WindowSetAlwaysOnTop(a.ctx, true)
-	time.Sleep(100 * time.Millisecond)
-	runtime.WindowSetAlwaysOnTop(a.ctx, false)
+func (a *App) showForPrompt() {
+	a.mu.Lock()
+	wasVisible := a.windowVisible
+	a.windowVisible = true
+	if !wasVisible {
+		a.promptOnly = true
+	}
+	a.mu.Unlock()
 
-	// Use wmctrl/xdotool to activate (raise + focus) without pinning on top
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		if err := exec.Command("wmctrl", "-a", "LibreSnitch").Run(); err != nil {
-			exec.Command("xdotool", "search", "--name", "LibreSnitch", "windowactivate", "--sync").Run()
+	if !wasVisible {
+		if w, h := runtime.WindowGetSize(a.ctx); w > 0 && h > 0 {
+			a.mu.Lock()
+			a.savedW = w
+			a.savedH = h
+			a.mu.Unlock()
 		}
-	}()
+		runtime.WindowSetSize(a.ctx, 516, 440)
+		runtime.WindowCenter(a.ctx)
+		runtime.WindowShow(a.ctx)
+		runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		time.Sleep(100 * time.Millisecond)
+		runtime.WindowSetAlwaysOnTop(a.ctx, false)
+	} else {
+		runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		time.Sleep(100 * time.Millisecond)
+		runtime.WindowSetAlwaysOnTop(a.ctx, false)
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			if err := exec.Command("wmctrl", "-a", "LibreSnitch").Run(); err != nil {
+				exec.Command("xdotool", "search", "--name", "LibreSnitch", "windowactivate", "--sync").Run()
+			}
+		}()
+	}
+}
+
+func (a *App) PromptDismissed() {
+	a.mu.Lock()
+	po := a.promptOnly
+	if po {
+		a.promptOnly = false
+		a.windowVisible = false
+		w, h := a.savedW, a.savedH
+		a.mu.Unlock()
+		runtime.WindowHide(a.ctx)
+		runtime.WindowSetSize(a.ctx, w, h)
+	} else {
+		a.mu.Unlock()
+	}
+}
+
+func (a *App) IsPromptOnly() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.promptOnly
+}
+
+func (a *App) OnBeforeClose(ctx context.Context) (prevent bool) {
+	a.mu.Lock()
+	a.windowVisible = false
+	a.mu.Unlock()
+	runtime.WindowHide(a.ctx)
+	return true
 }
 
 func (a *App) setConnected(c bool) {
@@ -255,12 +311,16 @@ func (a *App) GetRules() ([]map[string]any, error) {
 	out := make([]map[string]any, len(resp.Rules))
 	for i, r := range resp.Rules {
 		out[i] = map[string]any{
-			"id":       r.Id,
-			"name":     r.Name,
-			"enabled":  r.Enabled,
-			"action":   r.Action.String(),
-			"operator": r.OperatorType,
-			"operand":  r.Operand,
+			"id":          r.Id,
+			"name":        r.Name,
+			"enabled":     r.Enabled,
+			"action":      r.Action.String(),
+			"operator":    r.OperatorType,
+			"operand":     r.Operand,
+			"expires_at":  r.ExpiresAt,
+			"shadow":      r.Shadow,
+			"trial":       r.Trial,
+			"shadow_hits": r.ShadowHits,
 		}
 	}
 	return out, nil
@@ -293,6 +353,10 @@ func (a *App) SubmitVerdict(connectionID uint64, action string, duration string)
 }
 
 func (a *App) AddRule(name, action, operator, operand, duration string) error {
+	return a.AddRuleEx(name, action, operator, operand, duration, false, false)
+}
+
+func (a *App) AddRuleEx(name, action, operator, operand, duration string, shadow, trial bool) error {
 	if !a.IsConnected() {
 		return fmt.Errorf("not connected to daemon")
 	}
@@ -325,6 +389,11 @@ func (a *App) AddRule(name, action, operator, operand, duration string) error {
 		name = fmt.Sprintf("%s (1h)", name)
 	}
 
+	if trial {
+		expiresAt = time.Now().Add(10 * time.Minute).Unix()
+		shadow = false
+	}
+
 	resp, err := a.client.AddRule(context.Background(), &pb.Rule{
 		Id:           ruleID,
 		Name:         name,
@@ -334,7 +403,23 @@ func (a *App) AddRule(name, action, operator, operand, duration string) error {
 		OperatorType: operator,
 		Operand:      operand,
 		ExpiresAt:    expiresAt,
+		Shadow:       shadow,
+		Trial:        trial,
 	})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
+func (a *App) ConfirmRule(id string) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.ConfirmRule(context.Background(), &pb.RuleID{Id: id})
 	if err != nil {
 		return err
 	}
@@ -378,8 +463,10 @@ func (a *App) GetConnections(limit int) (map[string]any, error) {
 
 func (a *App) GetConnectionsFiltered(limit, offset int, process, dstHost, dstIP string, dstPort int, verdict, protocol, search string, sinceMs, untilMs int64) (map[string]any, error) {
 	if !a.IsConnected() {
+		log.Printf("[UI] GetConnectionsFiltered: not connected to daemon")
 		return nil, fmt.Errorf("not connected to daemon")
 	}
+	log.Printf("[UI] GetConnectionsFiltered: limit=%d offset=%d verdict=%q protocol=%q search=%q", limit, offset, verdict, protocol, search)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	resp, err := a.client.GetConnections(ctx, &pb.GetConnectionsRequest{
@@ -396,8 +483,10 @@ func (a *App) GetConnectionsFiltered(limit, offset int, process, dstHost, dstIP 
 		UntilMs:        untilMs,
 	})
 	if err != nil {
+		log.Printf("[UI] GetConnectionsFiltered: gRPC error: %v", err)
 		return nil, err
 	}
+	log.Printf("[UI] GetConnectionsFiltered: got %d records, total_count=%d", len(resp.Records), resp.TotalCount)
 	out := make([]map[string]any, len(resp.Records))
 	for i, r := range resp.Records {
 		rec := connRecordToMap(r)
@@ -565,9 +654,10 @@ func (a *App) QuerySQL(query string, maxRows int) (map[string]any, error) {
 }
 
 type UISettings struct {
-	DaemonAddr    string `json:"daemon_addr"`
-	DefaultAction string `json:"default_action"`
-	PromptTimeout int    `json:"prompt_timeout"`
+	DaemonAddr     string `json:"daemon_addr"`
+	DefaultAction  string `json:"default_action"`
+	PromptTimeout  int    `json:"prompt_timeout"`
+	StartMinimized bool   `json:"start_minimized"`
 }
 
 func settingsPath() string {
@@ -580,9 +670,10 @@ func settingsPath() string {
 
 func (a *App) LoadSettings() map[string]any {
 	defaults := map[string]any{
-		"daemon_addr":    "localhost:50051",
-		"default_action": "prompt",
-		"prompt_timeout": 15,
+		"daemon_addr":     "localhost:50051",
+		"default_action":  "prompt",
+		"prompt_timeout":  15,
+		"start_minimized": false,
 	}
 	data, err := os.ReadFile(settingsPath())
 	if err != nil {
@@ -593,17 +684,19 @@ func (a *App) LoadSettings() map[string]any {
 		return defaults
 	}
 	return map[string]any{
-		"daemon_addr":    s.DaemonAddr,
-		"default_action": s.DefaultAction,
-		"prompt_timeout": s.PromptTimeout,
+		"daemon_addr":     s.DaemonAddr,
+		"default_action":  s.DefaultAction,
+		"prompt_timeout":  s.PromptTimeout,
+		"start_minimized": s.StartMinimized,
 	}
 }
 
-func (a *App) SaveSettings(daemonAddr string, defaultAction string, promptTimeout int) error {
+func (a *App) SaveSettings(daemonAddr string, defaultAction string, promptTimeout int, startMinimized bool) error {
 	s := UISettings{
-		DaemonAddr:    daemonAddr,
-		DefaultAction: defaultAction,
-		PromptTimeout: promptTimeout,
+		DaemonAddr:     daemonAddr,
+		DefaultAction:  defaultAction,
+		PromptTimeout:  promptTimeout,
+		StartMinimized: startMinimized,
 	}
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {

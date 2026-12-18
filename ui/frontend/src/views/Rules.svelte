@@ -23,6 +23,16 @@
   let formOperator = $state("process_path");
   let formOperand = $state("");
   let formError = $state("");
+  let formShadow = $state(false);
+  let formTrial = $state(false);
+  let now = $state(Date.now() / 1000);
+
+  let nowTimer: number;
+
+  $effect(() => {
+    nowTimer = window.setInterval(() => { now = Date.now() / 1000; }, 1000);
+    return () => clearInterval(nowTimer);
+  });
 
   async function loadRules() {
     const backend = getBackend();
@@ -33,6 +43,25 @@
       console.error("load rules:", e);
     }
     loading = false;
+  }
+
+  async function confirmRule(id: string) {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      await backend.ConfirmRule(id);
+      await loadRules();
+    } catch (e) {
+      console.error("confirm rule:", e);
+    }
+  }
+
+  function trialRemaining(expiresAt: number): string {
+    const secs = Math.max(0, Math.floor(expiresAt - now));
+    if (secs <= 0) return "expiring...";
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
   }
 
   async function removeRule(id: string) {
@@ -66,9 +95,11 @@
     const backend = getBackend();
     if (!backend) return;
     try {
-      await backend.AddRule(formName, formAction, formOperator, formOperand, "always");
+      await backend.AddRuleEx(formName, formAction, formOperator, formOperand, "always", formShadow, formTrial);
       formName = "";
       formOperand = "";
+      formShadow = false;
+      formTrial = false;
       showForm = false;
       await loadRules();
     } catch (e: any) {
@@ -151,6 +182,8 @@
     allow: rules.filter((r: any) => r.action === "ACTION_ALLOW").length,
     deny: rules.filter((r: any) => r.action === "ACTION_DENY").length,
     active: rules.filter((r: any) => r.enabled).length,
+    shadow: rules.filter((r: any) => r.shadow).length,
+    trial: rules.filter((r: any) => r.trial).length,
     byProcess: rules.filter((r: any) => r.operator === "process_path" || r.operator === "process_name").length,
     byDomain: rules.filter((r: any) => r.operator === "dest_host").length,
     byPort: rules.filter((r: any) => r.operator === "dest_port").length,
@@ -162,7 +195,7 @@
   }
 </script>
 
-<div class="rules">
+<div class="rules" style="display:flex;flex-direction:column;height:100%">
   <div class="header">
     <h2>Firewall Rules</h2>
     <div class="header-right">
@@ -283,6 +316,20 @@
       {#if OPERATOR_TIPS[formOperator]}
         <div class="form-hint">{OPERATOR_TIPS[formOperator]}</div>
       {/if}
+      <div class="form-row mode-row">
+        <label class="mode-toggle" class:active={formShadow}>
+          <input type="checkbox" bind:checked={formShadow} onchange={() => { if (formShadow) formTrial = false; }} />
+          <Tooltip text="Monitor only — the rule matches and counts hits, but does not enforce. Use this to test what a rule would do before activating it.">
+            <span class="mode-label">Monitor only</span>
+          </Tooltip>
+        </label>
+        <label class="mode-toggle" class:active={formTrial}>
+          <input type="checkbox" bind:checked={formTrial} onchange={() => { if (formTrial) formShadow = false; }} />
+          <Tooltip text="Trial mode — the rule enforces for 10 minutes. If you don't confirm it in the Rules list, it auto-reverts. Safe way to test permanent rules.">
+            <span class="mode-label">Trial (10 min)</span>
+          </Tooltip>
+        </label>
+      </div>
       {#if formError}
         <div class="form-error">{formError}</div>
       {/if}
@@ -292,6 +339,7 @@
     </div>
   {/if}
 
+  <div class="rules-scroll">
   {#if loading}
     <div class="empty">Loading rules...</div>
   {:else if groupBy !== "none"}
@@ -316,11 +364,17 @@
             {#if expandedGroup === group.name}
               <div class="group-rules">
                 {#each group.rules as rule (rule.id)}
-                  <div class="group-rule-row" class:disabled={!rule.enabled}>
+                  <div class="group-rule-row" class:disabled={!rule.enabled} class:shadow-row={rule.shadow} class:trial-row={rule.trial}>
                     <span class="badge" class:allow={rule.action === "ACTION_ALLOW"} class:deny={rule.action === "ACTION_DENY"}>
                       {rule.action === "ACTION_ALLOW" ? "Allow" : "Deny"}
                     </span>
                     <span class="rule-name">{rule.name}</span>
+                    {#if rule.shadow}
+                      <span class="mode-badge shadow">Monitor ({rule.shadow_hits})</span>
+                    {:else if rule.trial}
+                      <span class="mode-badge trial">{trialRemaining(rule.expires_at)}</span>
+                      <button class="confirm-btn" onclick={() => confirmRule(rule.id)}>Confirm</button>
+                    {/if}
                     <span class="rule-operator">
                       {#if OPERATOR_TIPS[rule.operator]}
                         <Tooltip text={OPERATOR_TIPS[rule.operator]}>
@@ -359,13 +413,14 @@
             </Tooltip>
           </th>
           <th>Value</th>
+          <th>Mode</th>
           <th>Status</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
         {#each filteredRules as rule (rule.id)}
-          <tr class:disabled={!rule.enabled}>
+          <tr class:disabled={!rule.enabled} class:shadow-row={rule.shadow} class:trial-row={rule.trial}>
             <td>{rule.name}</td>
             <td>
               <span class="badge" class:allow={rule.action === "ACTION_ALLOW"} class:deny={rule.action === "ACTION_DENY"}>
@@ -383,6 +438,18 @@
             </td>
             <td class="mono">{rule.operand}</td>
             <td>
+              {#if rule.shadow}
+                <Tooltip text="Monitor only — matches and counts but does not enforce. {rule.shadow_hits} matches so far.">
+                  <span class="mode-badge shadow">Monitor ({rule.shadow_hits})</span>
+                </Tooltip>
+              {:else if rule.trial}
+                <span class="mode-badge trial">{trialRemaining(rule.expires_at)}</span>
+                <button class="confirm-btn" onclick={() => confirmRule(rule.id)}>Confirm</button>
+              {:else}
+                <span class="mode-badge enforce">Enforce</span>
+              {/if}
+            </td>
+            <td>
               <button class="toggle-btn" class:active={rule.enabled} onclick={() => toggleRule(rule.id)}>
                 {rule.enabled ? "Active" : "Disabled"}
               </button>
@@ -395,6 +462,7 @@
       </tbody>
     </table>
   {/if}
+  </div>
 </div>
 
 <style>
@@ -673,6 +741,14 @@
     background: #2ea043;
   }
 
+  .rules-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: #0d1117;
+  }
+
   /* Group view */
   .group-list {
     display: flex;
@@ -800,16 +876,26 @@
 
   table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
   }
 
   th {
     text-align: left;
-    padding: 0.5rem 0.75rem;
+    padding: 0.6rem 0.75rem;
     font-size: 0.75rem;
     text-transform: uppercase;
     color: #8b949e;
-    border-bottom: 1px solid #21262d;
+    background: #0d1117;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    border-bottom: 2px solid #21262d;
+    box-shadow: 0 -20px 0 20px #0d1117;
+  }
+
+  tbody tr {
+    background: #0d1117;
   }
 
   td {
@@ -818,7 +904,7 @@
     font-size: 0.85rem;
   }
 
-  tr:hover td {
+  tbody tr:hover {
     background: #161b22;
   }
 
@@ -888,6 +974,86 @@
     color: #f85149;
     border-color: #f85149;
   }
+
+  /* Shadow & trial mode styles */
+  .mode-row {
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: #8b949e;
+    cursor: pointer;
+    padding: 0.3rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    transition: all 0.15s;
+  }
+
+  .mode-toggle:hover { background: #21262d; }
+
+  .mode-toggle.active {
+    border-color: #89b4fa;
+    color: #cdd6f4;
+    background: rgba(137, 180, 250, 0.08);
+  }
+
+  .mode-toggle input { display: none; }
+
+  .mode-label {
+    border-bottom: 1px dotted #585b70;
+  }
+
+  .mode-badge {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .mode-badge.enforce {
+    background: rgba(137, 180, 250, 0.1);
+    color: #585b70;
+  }
+
+  .mode-badge.shadow {
+    background: rgba(203, 166, 247, 0.15);
+    color: #cba6f7;
+  }
+
+  .mode-badge.trial {
+    background: rgba(249, 226, 175, 0.15);
+    color: #f9e2af;
+  }
+
+  .shadow-row td:first-child,
+  .shadow-row .rule-name {
+    font-style: italic;
+  }
+
+  .trial-row {
+    border-left: 2px solid #f9e2af;
+  }
+
+  .confirm-btn {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .confirm-btn:hover { background: #2ea043; }
 
   @media (max-width: 900px) {
     .stats-row { grid-template-columns: repeat(2, 1fr); }

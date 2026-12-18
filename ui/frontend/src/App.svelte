@@ -16,6 +16,7 @@
   let currentView = $state("dashboard");
   let pendingConnection: any = $state(null);
   let promptQueue: any[] = $state([]);
+  let promptOnly = $state(false);
   let logoMenuOpen = $state(false);
   let paused = $state(false);
   let sidebarCollapsed = $state(false);
@@ -31,8 +32,12 @@
 
   const rt = getRuntime();
   if (rt) {
-    rt.EventsOn("connection:prompt", (conn: any) => {
+    rt.EventsOn("connection:prompt", async (conn: any) => {
       appLog.info("Prompt", `Connection prompt: ${conn.process?.comm ?? "?"} → ${conn.dst_host || conn.dst_ip}:${conn.dst_port}`);
+      const api = getBackend();
+      if (api) {
+        try { promptOnly = await api.IsPromptOnly(); } catch {}
+      }
       if (pendingConnection) {
         promptQueue = [...promptQueue, conn];
       } else {
@@ -56,16 +61,49 @@
     appLog.error("App", "Wails runtime not available");
   }
 
-  function handleVerdict(action: string, duration: string) {
+  async function handleVerdict(action: string, duration: string, ruleInfo?: { scope: string; action: string; processPath: string; destHost: string; wildcardDomain: string; destPort: string }) {
     const api = getBackend();
     if (pendingConnection && api) {
       api.SubmitVerdict(pendingConnection.id, action, duration);
     }
+
+    if (ruleInfo && promptQueue.length > 0) {
+      promptQueue = promptQueue.filter(conn => !matchesNewRule(conn, ruleInfo));
+    }
+
     if (promptQueue.length > 0) {
       pendingConnection = promptQueue[0];
       promptQueue = promptQueue.slice(1);
     } else {
       pendingConnection = null;
+      const api = getBackend();
+      if (api) {
+        try { await api.PromptDismissed(); } catch {}
+      }
+      promptOnly = false;
+    }
+  }
+
+  function matchesNewRule(conn: any, ruleInfo: { scope: string; processPath: string; destHost: string; wildcardDomain: string; destPort: string }): boolean {
+    switch (ruleInfo.scope) {
+      case "process":
+        return conn.process?.path === ruleInfo.processPath;
+      case "dest": {
+        const connHost = conn.dst_host || conn.dst_ip;
+        return connHost === ruleInfo.destHost;
+      }
+      case "domain": {
+        if (!ruleInfo.wildcardDomain) return false;
+        const suffix = ruleInfo.wildcardDomain.substring(1);
+        const h = conn.dst_host || "";
+        return h.endsWith(suffix) || h === ruleInfo.wildcardDomain.substring(2);
+      }
+      case "port":
+        return String(conn.dst_port || "") === ruleInfo.destPort;
+      case "process_dest":
+        return conn.process?.path === ruleInfo.processPath;
+      default:
+        return false;
     }
   }
 
@@ -107,10 +145,10 @@
 
 <main>
   {#if pendingConnection}
-    <Prompt connection={pendingConnection} onverdict={handleVerdict} queueSize={promptQueue.length} />
+    <Prompt connection={pendingConnection} onverdict={handleVerdict} queueSize={promptQueue.length} compact={promptOnly} />
   {/if}
 
-  <nav class="sidebar" class:collapsed={sidebarCollapsed}>
+  <nav class="sidebar" class:collapsed={sidebarCollapsed} class:hidden-prompt-only={promptOnly && pendingConnection}>
     <div class="logo-area">
       <button class="logo-btn" onclick={() => logoMenuOpen = !logoMenuOpen}>
         <img src="/icon.svg" alt="LibreSnitch" class="logo-icon" />
@@ -240,17 +278,17 @@
     </button>
   </nav>
 
-  <div class="main-panel">
+  <div class="main-panel" class:hidden-prompt-only={promptOnly && pendingConnection}>
     <section class="content" class:no-pad={currentView === "sql"}>
-      <div class="view" class:active={currentView === "dashboard"}><Dashboard /></div>
+      <div class="view view-hidden-scroll" class:active={currentView === "dashboard"}><Dashboard /></div>
       {#if visited.connections}<div class="view view-no-scroll" class:active={currentView === "connections"}><Connections /></div>{/if}
       {#if visited.dns}<div class="view view-no-scroll" class:active={currentView === "dns"}><DNS /></div>{/if}
       {#if visited.processes}<div class="view view-no-scroll" class:active={currentView === "processes"}><Processes /></div>{/if}
-      {#if visited.rules}<div class="view" class:active={currentView === "rules"}><Rules /></div>{/if}
-      {#if visited.analytics}<div class="view" class:active={currentView === "analytics"}><Analytics /></div>{/if}
+      {#if visited.rules}<div class="view view-no-scroll" class:active={currentView === "rules"}><Rules /></div>{/if}
+      {#if visited.analytics}<div class="view view-hidden-scroll" class:active={currentView === "analytics"}><Analytics /></div>{/if}
       {#if visited.sql}<div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>{/if}
       {#if visited.logs}<div class="view view-no-scroll" class:active={currentView === "logs"}><Logs /></div>{/if}
-      {#if visited.settings}<div class="view" class:active={currentView === "settings"}><Settings /></div>{/if}
+      {#if visited.settings}<div class="view view-hidden-scroll" class:active={currentView === "settings"}><Settings /></div>{/if}
     </section>
     <StatusBar />
   </div>
@@ -559,6 +597,14 @@
     overflow: hidden;
   }
 
+  .view.view-hidden-scroll {
+    scrollbar-width: none;
+  }
+
+  .view.view-hidden-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
   .view > :global(*) {
     flex-shrink: 0;
   }
@@ -630,10 +676,14 @@
     }
   }
 
+  .hidden-prompt-only {
+    display: none !important;
+  }
+
   /* Global scrollbar styling for all scroll containers in the app */
   :global(*::-webkit-scrollbar) {
-    width: 8px;
-    height: 8px;
+    width: 12px;
+    height: 12px;
   }
 
   :global(*::-webkit-scrollbar-track) {
@@ -642,13 +692,14 @@
 
   :global(*::-webkit-scrollbar-thumb) {
     background: #45475a;
-    border-radius: 4px;
-    border: 2px solid transparent;
+    border-radius: 6px;
+    border: 4px solid transparent;
     background-clip: content-box;
   }
 
   :global(*::-webkit-scrollbar-thumb:hover) {
     background: #585b70;
+    border: 4px solid transparent;
     background-clip: content-box;
   }
 

@@ -31,6 +31,8 @@
     ttl: number;
   };
 
+  const DISPLAY_LIMIT = 500;
+
   let entries: DNSEntry[] = $state([]);
   let searchQuery = $state("");
   let filterType = $state("all");
@@ -63,7 +65,7 @@
       ttl: 0,
     };
 
-    entries = [entry, ...entries.slice(0, 499)];
+    entries = [entry, ...entries.slice(0, DISPLAY_LIMIT - 1)];
     totalQueries++;
 
     hostCounts.set(entry.host, (hostCounts.get(entry.host) || 0) + 1);
@@ -92,9 +94,6 @@
     return items;
   });
 
-  let currentPage = $state(0);
-  let pageSize = 100;
-
   function waitForBackend(): Promise<any> {
     const api = getBackend();
     if (api) return Promise.resolve(api);
@@ -110,7 +109,7 @@
     const api = await waitForBackend();
     try {
       const resp = await api.GetDNSRecordsFiltered(
-        pageSize, currentPage * pageSize,
+        DISPLAY_LIMIT, 0,
         "", "", "", searchQuery, 0, 0
       );
       if (resp?.records) {
@@ -159,13 +158,9 @@
   function onSearchChange() {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
-      currentPage = 0;
       loadHistory();
     }, 300);
   }
-
-  function nextPage() { currentPage++; loadHistory(); }
-  function prevPage() { if (currentPage > 0) { currentPage--; loadHistory(); } }
 
   function timeAgo(ms: number): string {
     const diff = Math.max(0, now - ms);
@@ -230,7 +225,7 @@
 <div class="dns-view" style="display:flex;flex-direction:column;height:100%">
   <div class="header">
     <h2>DNS Traffic</h2>
-    <span class="count">{filteredEntries.length} queries</span>
+    <span class="count">Last {filteredEntries.length.toLocaleString()} of {totalQueries.toLocaleString()} &middot; use SQL Console for deeper queries</span>
   </div>
 
   <div class="stats-row">
@@ -279,9 +274,9 @@
       oninput={onSearchChange}
     />
     <div class="filter-btns">
-      <button class="filter-btn" class:active={filterType === "all"} onclick={() => { filterType = "all"; currentPage = 0; loadHistory(); }}>All</button>
-      <button class="filter-btn" class:active={filterType === "dns"} onclick={() => { filterType = "dns"; currentPage = 0; loadHistory(); }}>DNS (53)</button>
-      <button class="filter-btn dot" class:active={filterType === "dot"} onclick={() => { filterType = "dot"; currentPage = 0; loadHistory(); }}>DoT (853)</button>
+      <button class="filter-btn" class:active={filterType === "all"} onclick={() => { filterType = "all"; loadHistory(); }}>All</button>
+      <button class="filter-btn" class:active={filterType === "dns"} onclick={() => { filterType = "dns"; loadHistory(); }}>DNS (53)</button>
+      <button class="filter-btn dot" class:active={filterType === "dot"} onclick={() => { filterType = "dot"; loadHistory(); }}>DoT (853)</button>
     </div>
   </div>
 
@@ -343,13 +338,6 @@
             {/each}
           </tbody>
         </table>
-      {/if}
-      {#if entries.length >= pageSize || currentPage > 0}
-        <div class="pagination">
-          <button onclick={prevPage} disabled={currentPage === 0}>Previous</button>
-          <span class="page-info">Page {currentPage + 1}</span>
-          <button onclick={nextPage} disabled={entries.length < pageSize}>Next</button>
-        </div>
       {/if}
     </div>
 
@@ -528,6 +516,7 @@
   .main-list {
     overflow-y: auto;
     min-height: 0;
+    background: #0d1117;
   }
 
   .main-list::-webkit-scrollbar { width: 4px; }
@@ -535,9 +524,6 @@
   .main-list::-webkit-scrollbar-thumb { background: #313244; border-radius: 2px; }
 
   .empty {
-    background: #161b22;
-    border: 1px dashed #21262d;
-    border-radius: 8px;
     padding: 3rem;
     text-align: center;
     color: #8b949e;
@@ -547,8 +533,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 1rem;
     padding: 4rem 2rem;
+    flex: 1;
+    min-height: 300px;
   }
 
   .spinner {
@@ -582,19 +571,24 @@
     color: #585b70;
   }
 
-  table { width: 100%; border-collapse: collapse; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
 
   th {
     text-align: left;
-    padding: 0.5rem 0.6rem;
-    font-size: 0.7rem;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
     color: #8b949e;
-    border-bottom: 1px solid #21262d;
+    background: #0d1117;
     position: sticky;
     top: 0;
-    background: #0f1117;
-    z-index: 1;
+    z-index: 5;
+    border-bottom: 2px solid #21262d;
+    box-shadow: 0 -20px 0 20px #0d1117;
+  }
+
+  tbody tr {
+    background: #0d1117;
   }
 
   td {
@@ -603,7 +597,9 @@
     font-size: 0.8rem;
   }
 
-  tr:hover td { background: #161b22; }
+  tbody tr:hover {
+    background: #161b22;
+  }
 
   .time-col { color: #585b70; font-size: 0.75rem; white-space: nowrap; }
   .time-ago { font-size: 0.6rem; color: #45475a; }
@@ -683,28 +679,6 @@
     font-size: 0.75rem;
     padding: 0.5rem 0;
   }
-
-  .pagination {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 0;
-  }
-
-  .pagination button {
-    background: #161b22;
-    border: 1px solid #30363d;
-    border-radius: 4px;
-    color: #e1e4e8;
-    padding: 0.3rem 0.6rem;
-    font-size: 0.75rem;
-    cursor: pointer;
-  }
-
-  .pagination button:hover { border-color: #58a6ff; }
-  .pagination button:disabled { opacity: 0.3; cursor: default; }
-  .pagination .page-info { font-size: 0.75rem; color: #8b949e; }
 
   @media (max-width: 900px) {
     .stats-row { grid-template-columns: repeat(2, 1fr); }

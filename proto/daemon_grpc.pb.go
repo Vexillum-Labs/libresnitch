@@ -25,6 +25,7 @@ const (
 	DaemonUI_AddRule_FullMethodName        = "/libresnitch.DaemonUI/AddRule"
 	DaemonUI_RemoveRule_FullMethodName     = "/libresnitch.DaemonUI/RemoveRule"
 	DaemonUI_ToggleRule_FullMethodName     = "/libresnitch.DaemonUI/ToggleRule"
+	DaemonUI_ConfirmRule_FullMethodName    = "/libresnitch.DaemonUI/ConfirmRule"
 	DaemonUI_GetStatistics_FullMethodName  = "/libresnitch.DaemonUI/GetStatistics"
 	DaemonUI_GetConnections_FullMethodName = "/libresnitch.DaemonUI/GetConnections"
 	DaemonUI_SetPaused_FullMethodName      = "/libresnitch.DaemonUI/SetPaused"
@@ -46,6 +47,7 @@ type DaemonUIClient interface {
 	AddRule(ctx context.Context, in *Rule, opts ...grpc.CallOption) (*RuleResponse, error)
 	RemoveRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
 	ToggleRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
+	ConfirmRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
 	GetStatistics(ctx context.Context, in *StatsRequest, opts ...grpc.CallOption) (*Statistics, error)
 	GetConnections(ctx context.Context, in *GetConnectionsRequest, opts ...grpc.CallOption) (*ConnectionList, error)
 	SetPaused(ctx context.Context, in *PauseRequest, opts ...grpc.CallOption) (*RuleResponse, error)
@@ -128,6 +130,16 @@ func (c *daemonUIClient) ToggleRule(ctx context.Context, in *RuleID, opts ...grp
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RuleResponse)
 	err := c.cc.Invoke(ctx, DaemonUI_ToggleRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) ConfirmRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_ConfirmRule_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -234,6 +246,7 @@ type DaemonUIServer interface {
 	AddRule(context.Context, *Rule) (*RuleResponse, error)
 	RemoveRule(context.Context, *RuleID) (*RuleResponse, error)
 	ToggleRule(context.Context, *RuleID) (*RuleResponse, error)
+	ConfirmRule(context.Context, *RuleID) (*RuleResponse, error)
 	GetStatistics(context.Context, *StatsRequest) (*Statistics, error)
 	GetConnections(context.Context, *GetConnectionsRequest) (*ConnectionList, error)
 	SetPaused(context.Context, *PauseRequest) (*RuleResponse, error)
@@ -270,6 +283,9 @@ func (UnimplementedDaemonUIServer) RemoveRule(context.Context, *RuleID) (*RuleRe
 }
 func (UnimplementedDaemonUIServer) ToggleRule(context.Context, *RuleID) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ToggleRule not implemented")
+}
+func (UnimplementedDaemonUIServer) ConfirmRule(context.Context, *RuleID) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmRule not implemented")
 }
 func (UnimplementedDaemonUIServer) GetStatistics(context.Context, *StatsRequest) (*Statistics, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetStatistics not implemented")
@@ -416,6 +432,24 @@ func _DaemonUI_ToggleRule_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DaemonUIServer).ToggleRule(ctx, req.(*RuleID))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_ConfirmRule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RuleID)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).ConfirmRule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_ConfirmRule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).ConfirmRule(ctx, req.(*RuleID))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -608,6 +642,10 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ToggleRule",
 			Handler:    _DaemonUI_ToggleRule_Handler,
+		},
+		{
+			MethodName: "ConfirmRule",
+			Handler:    _DaemonUI_ConfirmRule_Handler,
 		},
 		{
 			MethodName: "GetStatistics",

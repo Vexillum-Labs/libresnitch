@@ -222,12 +222,25 @@ func formatUptime(seconds uint64) string {
 }
 
 func (a *App) ShowWindow() {
+	a.mu.Lock()
+	wasPromptOnly := a.promptOnly
+	a.promptOnly = false
+	a.windowVisible = true
+	w, h := a.savedW, a.savedH
+	a.mu.Unlock()
+	if wasPromptOnly {
+		runtime.WindowSetSize(a.ctx, w, h)
+		runtime.WindowCenter(a.ctx)
+	}
 	runtime.WindowShow(a.ctx)
 	runtime.WindowSetAlwaysOnTop(a.ctx, true)
 	runtime.WindowSetAlwaysOnTop(a.ctx, false)
 }
 
 func (a *App) HideWindow() {
+	a.mu.Lock()
+	a.windowVisible = false
+	a.mu.Unlock()
 	runtime.WindowHide(a.ctx)
 }
 

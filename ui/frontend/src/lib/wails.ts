@@ -25,18 +25,31 @@ declare global {
             operand: string,
             duration: string
           ): Promise<void>;
+          AddRuleEx(
+            name: string,
+            action: string,
+            operator: string,
+            operand: string,
+            duration: string,
+            shadow: boolean,
+            trial: boolean
+          ): Promise<void>;
           RemoveRule(id: string): Promise<void>;
           ToggleRule(id: string): Promise<void>;
+          ConfirmRule(id: string): Promise<void>;
           IsConnected(): Promise<boolean>;
           SetPaused(paused: boolean): Promise<void>;
           GetPaused(): Promise<boolean>;
           Quit(): Promise<void>;
+          PromptDismissed(): Promise<void>;
+          IsPromptOnly(): Promise<boolean>;
           GetStatusText(): Promise<string>;
           LoadSettings(): Promise<Record<string, unknown>>;
           SaveSettings(
             daemonAddr: string,
             defaultAction: string,
-            promptTimeout: number
+            promptTimeout: number,
+            startMinimized: boolean
           ): Promise<void>;
           GetDNSRecords(limit: number): Promise<Record<string, unknown>>;
           GetDNSRecordsFiltered(

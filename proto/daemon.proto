@@ -11,6 +11,7 @@ service DaemonUI {
   rpc AddRule(Rule) returns (RuleResponse);
   rpc RemoveRule(RuleID) returns (RuleResponse);
   rpc ToggleRule(RuleID) returns (RuleResponse);
+  rpc ConfirmRule(RuleID) returns (RuleResponse);
   rpc GetStatistics(StatsRequest) returns (Statistics);
   rpc GetConnections(GetConnectionsRequest) returns (ConnectionList);
   rpc SetPaused(PauseRequest) returns (RuleResponse);
@@ -80,6 +81,9 @@ message Rule {
   string operand = 7;
   int32 priority = 8;
   int64 expires_at = 9;
+  bool shadow = 10;
+  bool trial = 11;
+  uint64 shadow_hits = 12;
 }
 
 message RuleID {

@@ -516,6 +516,9 @@ type Rule struct {
 	Operand       string                 `protobuf:"bytes,7,opt,name=operand,proto3" json:"operand,omitempty"`
 	Priority      int32                  `protobuf:"varint,8,opt,name=priority,proto3" json:"priority,omitempty"`
 	ExpiresAt     int64                  `protobuf:"varint,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Shadow        bool                   `protobuf:"varint,10,opt,name=shadow,proto3" json:"shadow,omitempty"`
+	Trial         bool                   `protobuf:"varint,11,opt,name=trial,proto3" json:"trial,omitempty"`
+	ShadowHits    uint64                 `protobuf:"varint,12,opt,name=shadow_hits,json=shadowHits,proto3" json:"shadow_hits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -609,6 +612,27 @@ func (x *Rule) GetPriority() int32 {
 func (x *Rule) GetExpiresAt() int64 {
 	if x != nil {
 		return x.ExpiresAt
+	}
+	return 0
+}
+
+func (x *Rule) GetShadow() bool {
+	if x != nil {
+		return x.Shadow
+	}
+	return false
+}
+
+func (x *Rule) GetTrial() bool {
+	if x != nil {
+		return x.Trial
+	}
+	return false
+}
+
+func (x *Rule) GetShadowHits() uint64 {
+	if x != nil {
+		return x.ShadowHits
 	}
 	return 0
 }
@@ -2074,7 +2098,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aVerdict\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\x04R\fconnectionId\x12+\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x13.libresnitch.ActionR\x06action\x121\n" +
-	"\bduration\x18\x03 \x01(\x0e2\x15.libresnitch.DurationR\bduration\"\x9e\x02\n" +
+	"\bduration\x18\x03 \x01(\x0e2\x15.libresnitch.DurationR\bduration\"\xed\x02\n" +
 	"\x04Rule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -2085,7 +2109,12 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aoperand\x18\a \x01(\tR\aoperand\x12\x1a\n" +
 	"\bpriority\x18\b \x01(\x05R\bpriority\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\t \x01(\x03R\texpiresAt\"\x18\n" +
+	"expires_at\x18\t \x01(\x03R\texpiresAt\x12\x16\n" +
+	"\x06shadow\x18\n" +
+	" \x01(\bR\x06shadow\x12\x14\n" +
+	"\x05trial\x18\v \x01(\bR\x05trial\x12\x1f\n" +
+	"\vshadow_hits\x18\f \x01(\x04R\n" +
+	"shadowHits\"\x18\n" +
 	"\x06RuleID\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x12\n" +
 	"\x10ListRulesRequest\"3\n" +
@@ -2201,7 +2230,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bDuration\x12\x11\n" +
 	"\rDURATION_ONCE\x10\x00\x12\x14\n" +
 	"\x10DURATION_SESSION\x10\x01\x12\x13\n" +
-	"\x0fDURATION_ALWAYS\x10\x022\xfd\a\n" +
+	"\x0fDURATION_ALWAYS\x10\x022\xbc\b\n" +
 	"\bDaemonUI\x12@\n" +
 	"\tSubscribe\x12\x1d.libresnitch.SubscribeRequest\x1a\x12.libresnitch.Event0\x01\x12@\n" +
 	"\rSubmitVerdict\x12\x14.libresnitch.Verdict\x1a\x19.libresnitch.RuleResponse\x12A\n" +
@@ -2210,7 +2239,8 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\n" +
 	"RemoveRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12<\n" +
 	"\n" +
-	"ToggleRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12C\n" +
+	"ToggleRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12=\n" +
+	"\vConfirmRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12C\n" +
 	"\rGetStatistics\x12\x19.libresnitch.StatsRequest\x1a\x17.libresnitch.Statistics\x12Q\n" +
 	"\x0eGetConnections\x12\".libresnitch.GetConnectionsRequest\x1a\x1b.libresnitch.ConnectionList\x12A\n" +
 	"\tSetPaused\x12\x19.libresnitch.PauseRequest\x1a\x19.libresnitch.RuleResponse\x129\n" +
@@ -2292,32 +2322,34 @@ var file_proto_daemon_proto_depIdxs = []int32{
 	7,  // 18: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
 	8,  // 19: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
 	8,  // 20: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
-	12, // 21: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
-	19, // 22: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
-	16, // 23: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
-	15, // 24: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
-	21, // 25: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
-	24, // 26: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
-	15, // 27: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
-	27, // 28: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
-	30, // 29: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
-	3,  // 30: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
-	11, // 31: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
-	10, // 32: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
-	11, // 33: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
-	11, // 34: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
-	11, // 35: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
-	13, // 36: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
-	20, // 37: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
-	11, // 38: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
-	17, // 39: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
-	23, // 40: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
-	25, // 41: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
-	26, // 42: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
-	28, // 43: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
-	11, // 44: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
-	30, // [30:45] is the sub-list for method output_type
-	15, // [15:30] is the sub-list for method input_type
+	8,  // 21: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
+	12, // 22: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
+	19, // 23: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
+	16, // 24: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
+	15, // 25: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
+	21, // 26: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
+	24, // 27: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
+	15, // 28: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
+	27, // 29: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
+	30, // 30: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
+	3,  // 31: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
+	11, // 32: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
+	10, // 33: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
+	11, // 34: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
+	11, // 35: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
+	11, // 36: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
+	11, // 37: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
+	13, // 38: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
+	20, // 39: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
+	11, // 40: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
+	17, // 41: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
+	23, // 42: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
+	25, // 43: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
+	26, // 44: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
+	28, // 45: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
+	11, // 46: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
+	31, // [31:47] is the sub-list for method output_type
+	15, // [15:31] is the sub-list for method input_type
 	15, // [15:15] is the sub-list for extension type_name
 	15, // [15:15] is the sub-list for extension extendee
 	0,  // [0:15] is the sub-list for field type_name
