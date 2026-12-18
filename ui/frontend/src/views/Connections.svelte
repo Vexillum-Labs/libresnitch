@@ -292,7 +292,7 @@
     <div class="export-msg" class:error={exportMessage.includes("failed")}>{exportMessage}</div>
   {/if}
 
-  <div class="content-row">
+  <div class="content-row" style="height: calc(100vh - 320px); min-height: 200px;">
     <div class="main-list">
       {#if hasData}
         <table>
@@ -478,9 +478,7 @@
   .connections {
     display: flex;
     flex-direction: column;
-    height: 100%;
     min-height: 0;
-    overflow: hidden;
   }
 
   .header {
