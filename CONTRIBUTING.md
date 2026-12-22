@@ -8,7 +8,7 @@ Thanks for your interest in contributing! LibreSnitch is an application-level fi
 
 - **Go 1.26+**
 - **Node.js 22+**
-- **Wails v2** — `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
+- **Wails v2** — `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1`
 - **System libraries** — `sudo apt install libgtk-3-dev libwebkit2gtk-4.1-dev` (Debian/Ubuntu)
 - **protoc** + Go plugins (only if editing `.proto` files)
 
