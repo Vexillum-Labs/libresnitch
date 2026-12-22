@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=LibreSnitch UI
+Comment=Application-level firewall UI
+Exec=/usr/local/bin/libresnitch-ui
+Icon=libresnitch
+Terminal=false
+Type=Application
+X-GNOME-Autostart-enabled=true
+StartupNotify=false

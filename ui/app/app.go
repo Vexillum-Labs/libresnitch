@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"time"
@@ -24,15 +26,23 @@ type App struct {
 	grpcConn   *grpc.ClientConn
 	daemonAddr string
 
-	mu        sync.RWMutex
-	connected bool
+	mu             sync.RWMutex
+	connected      bool
+	windowVisible  bool
+	promptOnly     bool
+	savedW, savedH int
 }
 
-func NewApp(daemonAddr string) *App {
+func NewApp(daemonAddr string, startHidden bool) *App {
 	if daemonAddr == "" {
 		daemonAddr = "localhost:50051"
 	}
-	return &App{daemonAddr: daemonAddr}
+	return &App{
+		daemonAddr:    daemonAddr,
+		windowVisible: !startHidden,
+		savedW:        1024,
+		savedH:        768,
+	}
 }
 
 func (a *App) Startup(ctx context.Context) {
@@ -48,7 +58,9 @@ func (a *App) Shutdown(ctx context.Context) {
 
 func (a *App) connectLoop() {
 	for {
+		fmt.Println("[UI] Connecting to daemon at", a.daemonAddr)
 		if err := a.connect(); err != nil {
+			fmt.Println("[UI] Connection failed:", err)
 			a.setConnected(false)
 			runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
 				"connected": false,
@@ -58,12 +70,14 @@ func (a *App) connectLoop() {
 			continue
 		}
 
+		fmt.Println("[UI] Connected to daemon")
 		a.setConnected(true)
 		runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
 			"connected": true,
 		})
 
 		a.subscribeEvents()
+		fmt.Println("[UI] Event stream ended, reconnecting...")
 		a.setConnected(false)
 		time.Sleep(2 * time.Second)
 	}
@@ -80,6 +94,7 @@ func (a *App) connect() error {
 	conn, err := grpc.DialContext(ctx, a.daemonAddr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithBlock(),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(64*1024*1024)),
 	)
 	if err != nil {
 		return fmt.Errorf("connect to daemon: %w", err)
@@ -93,21 +108,51 @@ func (a *App) connect() error {
 func (a *App) subscribeEvents() {
 	stream, err := a.client.Subscribe(context.Background(), &pb.SubscribeRequest{})
 	if err != nil {
+		fmt.Println("[UI] Subscribe failed:", err)
 		return
 	}
+	fmt.Println("[UI] Event stream started")
 
 	for {
 		evt, err := stream.Recv()
 		if err == io.EOF {
+			fmt.Println("[UI] Event stream EOF")
 			return
 		}
 		if err != nil {
+			fmt.Println("[UI] Event stream error:", err)
 			return
 		}
 
 		switch e := evt.Event.(type) {
 		case *pb.Event_Connection:
-			runtime.EventsEmit(a.ctx, "connection:new", connToMap(e.Connection))
+			go a.showForPrompt()
+			runtime.EventsEmit(a.ctx, "connection:prompt", connToMap(e.Connection))
+		case *pb.Event_ConnectionDecided:
+			rec := map[string]any{
+				"verdict":      e.ConnectionDecided.Verdict.String(),
+				"rule_name":    e.ConnectionDecided.RuleName,
+				"timestamp_ms": e.ConnectionDecided.TimestampMs,
+			}
+			if e.ConnectionDecided.Connection != nil {
+				c := e.ConnectionDecided.Connection
+				rec["id"] = c.Id
+				rec["protocol"] = c.Protocol
+				rec["src_ip"] = c.SrcIp
+				rec["src_port"] = c.SrcPort
+				rec["dst_ip"] = c.DstIp
+				rec["dst_port"] = c.DstPort
+				rec["dst_host"] = c.DstHost
+				if c.Process != nil {
+					rec["process"] = map[string]any{
+						"pid":     c.Process.Pid,
+						"comm":    c.Process.Comm,
+						"path":    c.Process.Path,
+						"cmdline": c.Process.Cmdline,
+					}
+				}
+			}
+			runtime.EventsEmit(a.ctx, "connection:new", rec)
 		case *pb.Event_StatsUpdate:
 			runtime.EventsEmit(a.ctx, "stats:update", map[string]any{
 				"total":   e.StatsUpdate.TotalConnections,
@@ -121,9 +166,78 @@ func (a *App) subscribeEvents() {
 				"running":     e.Status.Running,
 				"version":     e.Status.Version,
 				"interceptor": e.Status.Interceptor,
+				"paused":      e.Status.Paused,
 			})
 		}
 	}
+}
+
+func (a *App) showForPrompt() {
+	a.mu.Lock()
+	wasVisible := a.windowVisible
+	a.windowVisible = true
+	if !wasVisible {
+		a.promptOnly = true
+	}
+	a.mu.Unlock()
+
+	if !wasVisible {
+		if w, h := runtime.WindowGetSize(a.ctx); w > 0 && h > 0 {
+			a.mu.Lock()
+			a.savedW = w
+			a.savedH = h
+			a.mu.Unlock()
+		}
+		runtime.WindowSetMinSize(a.ctx, 520, 500)
+		runtime.WindowSetMaxSize(a.ctx, 520, 500)
+		runtime.WindowSetSize(a.ctx, 520, 500)
+		runtime.WindowCenter(a.ctx)
+		runtime.WindowShow(a.ctx)
+		runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		time.Sleep(100 * time.Millisecond)
+		runtime.WindowSetAlwaysOnTop(a.ctx, false)
+	} else {
+		runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		time.Sleep(100 * time.Millisecond)
+		runtime.WindowSetAlwaysOnTop(a.ctx, false)
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			if err := exec.Command("wmctrl", "-a", "LibreSnitch").Run(); err != nil {
+				exec.Command("xdotool", "search", "--name", "LibreSnitch", "windowactivate", "--sync").Run()
+			}
+		}()
+	}
+}
+
+func (a *App) PromptDismissed() {
+	a.mu.Lock()
+	po := a.promptOnly
+	if po {
+		a.promptOnly = false
+		a.windowVisible = false
+		w, h := a.savedW, a.savedH
+		a.mu.Unlock()
+		runtime.WindowSetMinSize(a.ctx, 520, 300)
+		runtime.WindowSetMaxSize(a.ctx, 0, 0)
+		runtime.WindowHide(a.ctx)
+		runtime.WindowSetSize(a.ctx, w, h)
+	} else {
+		a.mu.Unlock()
+	}
+}
+
+func (a *App) IsPromptOnly() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.promptOnly
+}
+
+func (a *App) OnBeforeClose(ctx context.Context) (prevent bool) {
+	a.mu.Lock()
+	a.windowVisible = false
+	a.mu.Unlock()
+	runtime.WindowHide(a.ctx)
+	return true
 }
 
 func (a *App) setConnected(c bool) {
@@ -139,7 +253,7 @@ func (a *App) IsConnected() bool {
 }
 
 func (a *App) GetVersion() string {
-	return "0.1.0-dev"
+	return "0.1.0-beta.1"
 }
 
 func (a *App) GetDaemonStatus() map[string]any {
@@ -150,6 +264,10 @@ func (a *App) GetDaemonStatus() map[string]any {
 	if err != nil {
 		return map[string]any{"connected": true, "error": err.Error()}
 	}
+	paused := false
+	if ps, err := a.client.GetPaused(context.Background(), &pb.Empty{}); err == nil {
+		paused = ps.Paused
+	}
 	return map[string]any{
 		"connected": true,
 		"total":     stats.TotalConnections,
@@ -157,7 +275,33 @@ func (a *App) GetDaemonStatus() map[string]any {
 		"denied":    stats.Denied,
 		"rules":     stats.ActiveRules,
 		"uptime":    stats.UptimeSeconds,
+		"paused":    paused,
 	}
+}
+
+func (a *App) SetPaused(paused bool) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.SetPaused(context.Background(), &pb.PauseRequest{Paused: paused})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
+func (a *App) GetPaused() bool {
+	if !a.IsConnected() {
+		return false
+	}
+	ps, err := a.client.GetPaused(context.Background(), &pb.Empty{})
+	if err != nil {
+		return false
+	}
+	return ps.Paused
 }
 
 func (a *App) GetRules() ([]map[string]any, error) {
@@ -171,12 +315,16 @@ func (a *App) GetRules() ([]map[string]any, error) {
 	out := make([]map[string]any, len(resp.Rules))
 	for i, r := range resp.Rules {
 		out[i] = map[string]any{
-			"id":       r.Id,
-			"name":     r.Name,
-			"enabled":  r.Enabled,
-			"action":   r.Action.String(),
-			"operator": r.OperatorType,
-			"operand":  r.Operand,
+			"id":          r.Id,
+			"name":        r.Name,
+			"enabled":     r.Enabled,
+			"action":      r.Action.String(),
+			"operator":    r.OperatorType,
+			"operand":     r.Operand,
+			"expires_at":  r.ExpiresAt,
+			"shadow":      r.Shadow,
+			"trial":       r.Trial,
+			"shadow_hits": r.ShadowHits,
 		}
 	}
 	return out, nil
@@ -208,7 +356,11 @@ func (a *App) SubmitVerdict(connectionID uint64, action string, duration string)
 	return err
 }
 
-func (a *App) AddRule(name, action, operator, operand string) error {
+func (a *App) AddRule(name, action, operator, operand, duration string) error {
+	return a.AddRuleEx(name, action, operator, operand, duration, false, false)
+}
+
+func (a *App) AddRuleEx(name, action, operator, operand, duration string, shadow, trial bool) error {
 	if !a.IsConnected() {
 		return fmt.Errorf("not connected to daemon")
 	}
@@ -218,14 +370,60 @@ func (a *App) AddRule(name, action, operator, operand string) error {
 		pbAction = pb.Action_ACTION_ALLOW
 	}
 
+	pbDuration := pb.Duration_DURATION_ALWAYS
+	switch duration {
+	case "session":
+		pbDuration = pb.Duration_DURATION_SESSION
+	case "once":
+		pbDuration = pb.Duration_DURATION_ONCE
+	}
+
+	ruleID := fmt.Sprintf("ui-%s-%d", action, time.Now().UnixMilli())
+
+	var expiresAt int64
+	switch duration {
+	case "5m":
+		expiresAt = time.Now().Add(5 * time.Minute).Unix()
+		name = fmt.Sprintf("%s (5m)", name)
+	case "30m":
+		expiresAt = time.Now().Add(30 * time.Minute).Unix()
+		name = fmt.Sprintf("%s (30m)", name)
+	case "1h":
+		expiresAt = time.Now().Add(1 * time.Hour).Unix()
+		name = fmt.Sprintf("%s (1h)", name)
+	}
+
+	if trial {
+		expiresAt = time.Now().Add(10 * time.Minute).Unix()
+		shadow = false
+	}
+
 	resp, err := a.client.AddRule(context.Background(), &pb.Rule{
+		Id:           ruleID,
 		Name:         name,
 		Enabled:      true,
 		Action:       pbAction,
-		Duration:     pb.Duration_DURATION_ALWAYS,
+		Duration:     pbDuration,
 		OperatorType: operator,
 		Operand:      operand,
+		ExpiresAt:    expiresAt,
+		Shadow:       shadow,
+		Trial:        trial,
 	})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
+func (a *App) ConfirmRule(id string) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.ConfirmRule(context.Background(), &pb.RuleID{Id: id})
 	if err != nil {
 		return err
 	}
@@ -263,49 +461,207 @@ func (a *App) ToggleRule(id string) error {
 	return nil
 }
 
-func (a *App) GetConnections(limit int) ([]map[string]any, error) {
+func (a *App) GetConnections(limit int) (map[string]any, error) {
+	return a.GetConnectionsFiltered(limit, 0, "", "", "", 0, "", "", "", 0, 0)
+}
+
+func (a *App) GetConnectionsFiltered(limit, offset int, process, dstHost, dstIP string, dstPort int, verdict, protocol, search string, sinceMs, untilMs int64) (map[string]any, error) {
+	if !a.IsConnected() {
+		log.Printf("[UI] GetConnectionsFiltered: not connected to daemon")
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	log.Printf("[UI] GetConnectionsFiltered: limit=%d offset=%d verdict=%q protocol=%q search=%q", limit, offset, verdict, protocol, search)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	resp, err := a.client.GetConnections(ctx, &pb.GetConnectionsRequest{
+		Limit:          uint32(limit),
+		Offset:         uint32(offset),
+		Process:        process,
+		DstHost:        dstHost,
+		DstIp:          dstIP,
+		DstPort:        int32(dstPort),
+		VerdictFilter:  verdict,
+		ProtocolFilter: protocol,
+		Search:         search,
+		SinceMs:        sinceMs,
+		UntilMs:        untilMs,
+	})
+	if err != nil {
+		log.Printf("[UI] GetConnectionsFiltered: gRPC error: %v", err)
+		return nil, err
+	}
+	log.Printf("[UI] GetConnectionsFiltered: got %d records, total_count=%d", len(resp.Records), resp.TotalCount)
+	out := make([]map[string]any, len(resp.Records))
+	for i, r := range resp.Records {
+		rec := connRecordToMap(r)
+		out[i] = rec
+	}
+	return map[string]any{
+		"records":     out,
+		"total_count": resp.TotalCount,
+	}, nil
+}
+
+func connRecordToMap(r *pb.ConnectionRecord) map[string]any {
+	rec := map[string]any{
+		"verdict":      r.Verdict.String(),
+		"rule_name":    r.RuleName,
+		"timestamp_ms": r.TimestampMs,
+	}
+	if r.Connection != nil {
+		rec["id"] = r.Connection.Id
+		rec["protocol"] = r.Connection.Protocol
+		rec["src_ip"] = r.Connection.SrcIp
+		rec["src_port"] = r.Connection.SrcPort
+		rec["dst_ip"] = r.Connection.DstIp
+		rec["dst_port"] = r.Connection.DstPort
+		rec["dst_host"] = r.Connection.DstHost
+		if r.Connection.Process != nil {
+			rec["process"] = map[string]any{
+				"pid":     r.Connection.Process.Pid,
+				"comm":    r.Connection.Process.Comm,
+				"path":    r.Connection.Process.Path,
+				"cmdline": r.Connection.Process.Cmdline,
+			}
+		}
+	}
+	return rec
+}
+
+func (a *App) GetDNSRecords(limit int) (map[string]any, error) {
+	return a.GetDNSRecordsFiltered(limit, 0, "", "", "", "", 0, 0)
+}
+
+func (a *App) GetDNSRecordsFiltered(limit, offset int, domain, process, ip, search string, sinceMs, untilMs int64) (map[string]any, error) {
 	if !a.IsConnected() {
 		return nil, fmt.Errorf("not connected to daemon")
 	}
-	resp, err := a.client.GetConnections(context.Background(), &pb.GetConnectionsRequest{
-		Limit: uint32(limit),
+	resp, err := a.client.GetDNSRecords(context.Background(), &pb.GetDNSRequest{
+		Limit:   uint32(limit),
+		Offset:  uint32(offset),
+		Domain:  domain,
+		Process: process,
+		Ip:      ip,
+		Search:  search,
+		SinceMs: sinceMs,
+		UntilMs: untilMs,
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]map[string]any, len(resp.Records))
+	records := make([]map[string]any, len(resp.Records))
 	for i, r := range resp.Records {
-		rec := map[string]any{
-			"verdict":      r.Verdict.String(),
-			"rule_name":    r.RuleName,
+		records[i] = map[string]any{
+			"domain":       r.Domain,
+			"ips":          r.Ips,
+			"query_type":   r.QueryType,
+			"process":      r.Process,
+			"process_path": r.ProcessPath,
 			"timestamp_ms": r.TimestampMs,
+			"ttl":          r.Ttl,
 		}
-		if r.Connection != nil {
-			rec["id"] = r.Connection.Id
-			rec["protocol"] = r.Connection.Protocol
-			rec["src_ip"] = r.Connection.SrcIp
-			rec["src_port"] = r.Connection.SrcPort
-			rec["dst_ip"] = r.Connection.DstIp
-			rec["dst_port"] = r.Connection.DstPort
-			rec["dst_host"] = r.Connection.DstHost
-			if r.Connection.Process != nil {
-				rec["process"] = map[string]any{
-					"pid":     r.Connection.Process.Pid,
-					"comm":    r.Connection.Process.Comm,
-					"path":    r.Connection.Process.Path,
-					"cmdline": r.Connection.Process.Cmdline,
-				}
-			}
-		}
-		out[i] = rec
 	}
-	return out, nil
+	return map[string]any{
+		"records":              records,
+		"total_queries":        resp.TotalQueries,
+		"active_cache_entries": resp.ActiveCacheEntries,
+		"total_count":          resp.TotalCount,
+	}, nil
+}
+
+func (a *App) ExportPCAP(process, dstHost, dstIP string, dstPort int, verdict, protocol, search string, sinceMs, untilMs int64, maxPackets int) (map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.ExportPCAP(context.Background(), &pb.ExportPCAPRequest{
+		Process:        process,
+		DstHost:        dstHost,
+		DstIp:          dstIP,
+		DstPort:        int32(dstPort),
+		VerdictFilter:  verdict,
+		ProtocolFilter: protocol,
+		Search:         search,
+		SinceMs:        sinceMs,
+		UntilMs:        untilMs,
+		MaxPackets:     int32(maxPackets),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	filePath := filepath.Join(os.TempDir(), fmt.Sprintf("libresnitch-export-%d.pcap", time.Now().Unix()))
+	if err := os.WriteFile(filePath, resp.PcapData, 0644); err != nil {
+		return nil, fmt.Errorf("write pcap file: %w", err)
+	}
+
+	return map[string]any{
+		"file_path":    filePath,
+		"packet_count": resp.PacketCount,
+	}, nil
+}
+
+func (a *App) GetDBStats() (map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.GetDBStats(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"size_mb":           resp.SizeMb,
+		"max_size_mb":       resp.MaxSizeMb,
+		"total_connections": resp.TotalConnections,
+		"total_dns_queries": resp.TotalDnsQueries,
+	}, nil
+}
+
+func (a *App) SetDBMaxSize(sizeMB int) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.SetDBMaxSize(context.Background(), &pb.DBMaxSizeRequest{
+		MaxSizeMb: int32(sizeMB),
+	})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
+func (a *App) QuerySQL(query string, maxRows int) (map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.QuerySQL(context.Background(), &pb.SQLRequest{
+		Query:   query,
+		MaxRows: int32(maxRows),
+	})
+	if err != nil {
+		return nil, err
+	}
+	if resp.Error != "" {
+		return map[string]any{"error": resp.Error}, nil
+	}
+	rows := make([][]string, len(resp.Rows))
+	for i, r := range resp.Rows {
+		rows[i] = r.Values
+	}
+	return map[string]any{
+		"columns":   resp.Columns,
+		"rows":      rows,
+		"row_count": resp.RowCount,
+	}, nil
 }
 
 type UISettings struct {
-	DaemonAddr    string `json:"daemon_addr"`
-	DefaultAction string `json:"default_action"`
-	PromptTimeout int    `json:"prompt_timeout"`
+	DaemonAddr     string `json:"daemon_addr"`
+	DefaultAction  string `json:"default_action"`
+	PromptTimeout  int    `json:"prompt_timeout"`
+	StartMinimized bool   `json:"start_minimized"`
 }
 
 func settingsPath() string {
@@ -318,9 +674,10 @@ func settingsPath() string {
 
 func (a *App) LoadSettings() map[string]any {
 	defaults := map[string]any{
-		"daemon_addr":    "localhost:50051",
-		"default_action": "prompt",
-		"prompt_timeout": 15,
+		"daemon_addr":     "localhost:50051",
+		"default_action":  "prompt",
+		"prompt_timeout":  15,
+		"start_minimized": false,
 	}
 	data, err := os.ReadFile(settingsPath())
 	if err != nil {
@@ -331,17 +688,19 @@ func (a *App) LoadSettings() map[string]any {
 		return defaults
 	}
 	return map[string]any{
-		"daemon_addr":    s.DaemonAddr,
-		"default_action": s.DefaultAction,
-		"prompt_timeout": s.PromptTimeout,
+		"daemon_addr":     s.DaemonAddr,
+		"default_action":  s.DefaultAction,
+		"prompt_timeout":  s.PromptTimeout,
+		"start_minimized": s.StartMinimized,
 	}
 }
 
-func (a *App) SaveSettings(daemonAddr string, defaultAction string, promptTimeout int) error {
+func (a *App) SaveSettings(daemonAddr string, defaultAction string, promptTimeout int, startMinimized bool) error {
 	s := UISettings{
-		DaemonAddr:    daemonAddr,
-		DefaultAction: defaultAction,
-		PromptTimeout: promptTimeout,
+		DaemonAddr:     daemonAddr,
+		DefaultAction:  defaultAction,
+		PromptTimeout:  promptTimeout,
+		StartMinimized: startMinimized,
 	}
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {

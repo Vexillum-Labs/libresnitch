@@ -1,25 +1,90 @@
 <script lang="ts">
-  let connected = $state(false);
-  let stats = $state({ total: 0, allowed: 0, denied: 0 });
+  import { getRuntime, getBackend } from "../lib/wails";
 
-  if (typeof window !== "undefined" && (window as any).runtime) {
-    const rt = (window as any).runtime;
+  let connected = $state(false);
+  let paused = $state(false);
+  let stats = $state({ total: 0, allowed: 0, denied: 0 });
+  let eventsRegistered = false;
+
+  function registerEvents(rt: any) {
+    if (eventsRegistered) return;
+    eventsRegistered = true;
 
     rt.EventsOn("daemon:status", (s: any) => {
       connected = s.connected;
     });
 
     rt.EventsOn("stats:update", (s: any) => {
+      connected = true;
       stats = { total: s.total, allowed: s.allowed, denied: s.denied };
     });
+
+    rt.EventsOn("connection:new", () => {
+      connected = true;
+    });
+
+    rt.EventsOn("daemon:info", (info: any) => {
+      connected = true;
+      if (info.paused !== undefined) {
+        paused = info.paused;
+      }
+    });
+  }
+
+  if (typeof window !== "undefined") {
+    // Poll for runtime availability
+    const tryRuntime = () => {
+      const rt = getRuntime();
+      if (rt) {
+        registerEvents(rt);
+        return true;
+      }
+      return false;
+    };
+    if (!tryRuntime()) {
+      const iv = setInterval(() => { if (tryRuntime()) clearInterval(iv); }, 100);
+    }
+
+    // Poll daemon status via backend as fallback
+    const pollStatus = async () => {
+      const api = getBackend();
+      if (!api) return;
+      try {
+        const status = await api.GetDaemonStatus();
+        if (status?.connected) {
+          connected = true;
+          if (status.paused !== undefined) paused = status.paused as boolean;
+          stats = {
+            total: (status.total as number) ?? 0,
+            allowed: (status.allowed as number) ?? 0,
+            denied: (status.denied as number) ?? 0,
+          };
+        }
+      } catch {}
+    };
+    // Initial poll after backend is ready
+    const waitBackend = setInterval(() => {
+      const api = getBackend();
+      if (api) {
+        clearInterval(waitBackend);
+        pollStatus();
+        setInterval(pollStatus, 3000);
+      }
+    }, 200);
   }
 </script>
 
 <div class="status-bar">
   <div class="left">
-    <span class="dot" class:online={connected}></span>
+    <span class="dot" class:online={connected && !paused} class:paused={connected && paused}></span>
     <span class="text">
-      {connected ? "Daemon connected" : "Daemon disconnected"}
+      {#if !connected}
+        Daemon disconnected
+      {:else if paused}
+        Paused — all traffic allowed
+      {:else}
+        Daemon connected
+      {/if}
     </span>
   </div>
   <div class="right">
@@ -61,6 +126,10 @@
 
   .dot.online {
     background: #3fb950;
+  }
+
+  .dot.paused {
+    background: #d29922;
   }
 
   .right {

@@ -2,9 +2,23 @@
 Name=LibreSnitch
 Comment=Application-level firewall for Linux
 Exec=/usr/local/bin/libresnitch-ui
-Icon=/usr/share/icons/hicolor/scalable/apps/libresnitch.svg
+Icon=libresnitch
 Terminal=false
 Type=Application
 Categories=System;Security;Network;
 Keywords=firewall;network;security;connections;
 StartupNotify=true
+StartupWMClass=LibreSnitch
+Actions=pause;resume;quit;
+
+[Desktop Action pause]
+Name=Pause Firewall
+Exec=/usr/local/bin/libresnitch-ui --action=pause
+
+[Desktop Action resume]
+Name=Resume Firewall
+Exec=/usr/local/bin/libresnitch-ui --action=resume
+
+[Desktop Action quit]
+Name=Quit
+Exec=/usr/local/bin/libresnitch-ui --action=quit

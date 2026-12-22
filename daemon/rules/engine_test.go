@@ -209,6 +209,44 @@ func TestPersistAndRemove(t *testing.T) {
 	}
 }
 
+func TestPriorityOrder(t *testing.T) {
+	e := NewEngine()
+	e.Add(&Rule{
+		ID:       "low",
+		Name:     "deny all curl",
+		Enabled:  true,
+		Action:   "deny",
+		Operator: "process_path",
+		Operand:  "/usr/bin/curl",
+		Priority: 0,
+	})
+	e.Add(&Rule{
+		ID:       "high",
+		Name:     "allow curl to github",
+		Enabled:  true,
+		Action:   "allow",
+		Operator: "dest_host",
+		Operand:  "github.com",
+		Priority: 10,
+	})
+
+	conn := &core.Connection{
+		Protocol: core.TCP,
+		DstIP:    net.ParseIP("140.82.121.3"),
+		DstHost:  "github.com",
+		DstPort:  443,
+		Process:  &core.ProcessInfo{Path: "/usr/bin/curl", Comm: "curl"},
+	}
+
+	r := e.Match(conn)
+	if r == nil {
+		t.Fatal("expected rule match")
+	}
+	if r.ID != "high" {
+		t.Fatalf("expected high-priority rule (allow), got %s (%s)", r.ID, r.Action)
+	}
+}
+
 func TestSessionRuleNotPersisted(t *testing.T) {
 	dir := t.TempDir()
 	e := NewEngine()

@@ -1,14 +1,17 @@
 package main
 
 import (
+	"encoding/binary"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
+	"github.com/Vexillum-Labs/libresnitch/daemon/db"
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
 	ebpftracker "github.com/Vexillum-Labs/libresnitch/daemon/ebpf"
 	"github.com/Vexillum-Labs/libresnitch/daemon/firewall"
@@ -21,13 +24,14 @@ import (
 )
 
 var (
-	version    = "0.1.0-dev"
-	configDir  = flag.String("config", "/etc/libresnitch", "configuration directory")
-	logLevel   = flag.String("log-level", "info", "log level (debug, info, warn, error)")
-	queueNum   = flag.Int("queue-num", 0, "netfilter queue number")
-	grpcAddr   = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
-	promptTime = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default-deny")
-	bpfObj     = flag.String("ebpf-obj", "/etc/libresnitch/opensnitch-procs.o", "path to compiled eBPF object")
+	version       = "0.1.0-beta.1"
+	configDir     = flag.String("config", "/etc/libresnitch", "configuration directory")
+	logLevel      = flag.String("log-level", "info", "log level (debug, info, warn, error)")
+	queueNum      = flag.Int("queue-num", 0, "netfilter queue number")
+	grpcAddr      = flag.String("grpc-addr", "localhost:50051", "gRPC listen address for UI")
+	promptTime    = flag.Int("prompt-timeout", 15, "seconds to wait for UI verdict before default action")
+	defaultAction = flag.String("default-action", "deny", "action when no UI responds (allow or deny)")
+	bpfObj        = flag.String("ebpf-obj", "/etc/libresnitch/opensnitch-procs.o", "path to compiled eBPF object")
 )
 
 func main() {
@@ -51,9 +55,12 @@ func main() {
 	if err := ruleEngine.LoadDir(cfg.RulesDir); err != nil {
 		log.Warn("load rules: %v", err)
 	}
+	ruleEngine.SeedDefaults()
+	ruleEngine.StartCleanup()
 	log.Info("loaded %d rules", len(ruleEngine.All()))
 
 	dnsTracker := dns.NewTracker()
+	defer dnsTracker.Stop()
 	dnsSniffer := dns.NewSniffer(dnsTracker, log)
 	if err := dnsSniffer.Start(); err != nil {
 		log.Warn("DNS sniffer failed (hostname resolution will be limited): %v", err)
@@ -72,9 +79,34 @@ func main() {
 		}
 	}
 
+	inodeCache := procmon.NewInodeCache()
+	inodeCache.Start(500 * time.Millisecond)
+	defer inodeCache.Stop()
+	procmon.SetCache(inodeCache)
+	log.Info("inode cache started (refreshes every 500ms)")
+
 	stats := statistics.New()
 
-	srv := server.New(ruleEngine, stats, version)
+	var database *db.DB
+	dbPath := cfg.DBPath
+	if dbPath == "" {
+		dbPath = "/var/lib/libresnitch/libresnitch.db"
+	}
+	database, err = db.Open(dbPath, cfg.DBMaxSizeMB)
+	if err != nil {
+		log.Warn("SQLite database failed (running without persistence): %v", err)
+	} else {
+		defer database.Close()
+		database.StartPruneLoop(5 * time.Minute)
+		log.Info("database opened at %s (max %d MB)", dbPath, cfg.DBMaxSizeMB)
+	}
+
+	defVerdict := core.VerdictDeny
+	if *defaultAction == "allow" {
+		defVerdict = core.VerdictAllow
+	}
+
+	srv := server.New(ruleEngine, stats, dnsTracker, database, version, defVerdict)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)
@@ -108,13 +140,17 @@ func main() {
 
 	log.Info("firewall active, intercepting connections on queue %d", qn)
 
+	dnsTracker.SetOnTrack(func(domain string, ips []string, queryType string, process, procPath string, ttl uint32) {
+		srv.RecordDNS(domain, ips, queryType, process, procPath, ttl)
+	})
+
 	srv.StartStatsBroadcast(2 * time.Second)
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
 	timeout := time.Duration(*promptTime) * time.Second
-	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats, srv, ebpf, timeout)
+	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats, srv, ebpf, inodeCache, timeout)
 
 	fmt.Println("LibreSnitch daemon is running. Press Ctrl+C to stop.")
 	<-sigCh
@@ -131,77 +167,120 @@ func processConnections(
 	stats *statistics.Stats,
 	srv *server.Server,
 	ebpf *ebpftracker.Tracker,
+	inodeCache *procmon.InodeCache,
 	promptTimeout time.Duration,
 ) {
+	// Semaphore to limit concurrent PID resolutions
+	sem := make(chan struct{}, 8)
+
 	for conn := range interceptor.Connections() {
-		var pid int32
-
-		// Try eBPF first (fast path), fall back to /proc scanning
-		if ebpf != nil {
-			if p, ok := ebpf.LookupPID(conn.ID); ok {
-				pid = int32(p)
-			}
-		}
-		if pid == 0 {
-			if p, err := procmon.FindPID(conn); err != nil {
-				log.Debug("resolve pid: %v", err)
-			} else {
-				pid = p
-			}
-		}
-		if pid != 0 {
-			conn.ProcessID = pid
-			info, err := procmon.Lookup(pid)
-			if err != nil {
-				log.Debug("lookup process %d: %v", pid, err)
-			} else {
-				conn.Process = info
-			}
+		if srv.IsPaused() {
+			interceptor.SetVerdict(conn.PacketID, core.VerdictAllow)
+			continue
 		}
 
-		if host := dnsTracker.Resolve(conn.DstIP.String()); host != "" {
-			conn.DstHost = host
-		}
+		sem <- struct{}{}
+		go func(conn *core.Connection) {
+			defer func() { <-sem }()
+			handleConnection(log, conn, interceptor, ruleEngine, dnsTracker, stats, srv, ebpf, inodeCache, promptTimeout)
+		}(conn)
+	}
+}
 
-		rule := ruleEngine.Match(conn)
+func handleConnection(
+	log *logger.Logger,
+	conn *core.Connection,
+	interceptor *firewall.NFQueueInterceptor,
+	ruleEngine *rules.Engine,
+	dnsTracker *dns.Tracker,
+	stats *statistics.Stats,
+	srv *server.Server,
+	ebpf *ebpftracker.Tracker,
+	inodeCache *procmon.InodeCache,
+	promptTimeout time.Duration,
+) {
+	var pid int32
 
-		var verdict core.Verdict
-		var ruleName string
-		if rule != nil {
-			ruleName = rule.Name
-			switch rule.Action {
-			case "allow":
-				verdict = core.VerdictAllow
-			case "deny":
-				verdict = core.VerdictDeny
-			}
-		} else {
-			verdict = srv.RequestVerdict(conn, promptTimeout)
-		}
-
-		procName := "unknown"
-		if conn.Process != nil {
-			procName = conn.Process.Comm
-		}
-
-		dst := conn.DstIP.String()
-		if conn.DstHost != "" {
-			dst = conn.DstHost
-		}
-
-		switch verdict {
-		case core.VerdictAllow:
-			stats.RecordAllowed()
-			log.Info("ALLOW %s -> %s:%d (%s)", conn.Protocol, dst, conn.DstPort, procName)
-		default:
-			stats.RecordDenied()
-			log.Info("DENY  %s -> %s:%d (%s)", conn.Protocol, dst, conn.DstPort, procName)
-		}
-
-		srv.RecordConnection(conn, verdict, ruleName)
-
-		if err := interceptor.SetVerdict(conn.PacketID, verdict); err != nil {
-			log.Error("set verdict: %v", err)
+	// Try eBPF first (fast path), fall back to /proc scanning
+	if ebpf != nil {
+		srcIP := ipToUint32LE(conn.SrcIP)
+		dstIP := ipToUint32LE(conn.DstIP)
+		if p, ok := ebpf.LookupByConn(srcIP, dstIP, conn.SrcPort, conn.DstPort); ok {
+			pid = int32(p)
 		}
 	}
+	if pid == 0 {
+		if p, err := procmon.FindPID(conn); err != nil {
+			log.Debug("resolve pid: %v", err)
+		} else {
+			pid = p
+		}
+	}
+	if pid != 0 {
+		conn.ProcessID = pid
+		// Try the cache first for process info
+		if info := inodeCache.LookupProcess(pid); info != nil {
+			conn.Process = info
+		} else if info, err := procmon.Lookup(pid); err != nil {
+			log.Debug("lookup process %d: %v", pid, err)
+		} else {
+			conn.Process = info
+		}
+	}
+
+	if host := dnsTracker.Resolve(conn.DstIP.String()); host != "" {
+		conn.DstHost = host
+	}
+
+	rule := ruleEngine.Match(conn)
+
+	var verdict core.Verdict
+	var ruleName string
+	if rule != nil {
+		ruleName = rule.Name
+		switch rule.Action {
+		case "allow":
+			verdict = core.VerdictAllow
+		case "deny":
+			verdict = core.VerdictDeny
+		}
+	} else if conn.Protocol == core.TCP {
+		verdict = srv.RequestVerdict(conn, promptTimeout)
+	} else {
+		verdict = srv.DefaultVerdict()
+	}
+
+	procName := "unknown"
+	if conn.Process != nil {
+		procName = conn.Process.Comm
+	}
+
+	dst := conn.DstIP.String()
+	if conn.DstHost != "" {
+		dst = conn.DstHost
+	}
+
+	switch verdict {
+	case core.VerdictAllow:
+		stats.RecordAllowed()
+		log.Info("ALLOW %s -> %s:%d (%s)", conn.Protocol, dst, conn.DstPort, procName)
+	default:
+		stats.RecordDenied()
+		log.Info("DENY  %s -> %s:%d (%s)", conn.Protocol, dst, conn.DstPort, procName)
+	}
+
+	srv.RecordConnection(conn, verdict, ruleName)
+	srv.BroadcastDecided(conn, verdict, ruleName)
+
+	if err := interceptor.SetVerdict(conn.PacketID, verdict); err != nil {
+		log.Error("set verdict: %v", err)
+	}
+}
+
+func ipToUint32LE(ip net.IP) uint32 {
+	ip4 := ip.To4()
+	if ip4 == nil {
+		return 0
+	}
+	return binary.LittleEndian.Uint32(ip4)
 }

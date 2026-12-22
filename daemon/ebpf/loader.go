@@ -28,6 +28,13 @@ type Event struct {
 	Comm       [16]byte
 }
 
+type connKey struct {
+	SrcIP   uint32
+	SrcPort uint16
+	DstIP   uint32
+	DstPort uint16
+}
+
 type Tracker struct {
 	log        *logger.Logger
 	collection *ebpf.Collection
@@ -36,15 +43,17 @@ type Tracker struct {
 	done       chan struct{}
 	wg         sync.WaitGroup
 
-	mu       sync.RWMutex
-	pidCache map[uint64]uint32 // socket cookie -> PID
+	mu        sync.RWMutex
+	pidCache  map[uint64]uint32  // socket cookie -> PID
+	connCache map[connKey]uint32 // connection tuple -> PID
 }
 
 func NewTracker(log *logger.Logger) *Tracker {
 	return &Tracker{
-		log:      log,
-		done:     make(chan struct{}),
-		pidCache: make(map[uint64]uint32),
+		log:       log,
+		done:      make(chan struct{}),
+		pidCache:  make(map[uint64]uint32),
+		connCache: make(map[connKey]uint32),
 	}
 }
 
@@ -123,6 +132,13 @@ func (t *Tracker) LookupPID(sockCookie uint64) (uint32, bool) {
 	return pid, ok
 }
 
+func (t *Tracker) LookupByConn(srcIP, dstIP uint32, srcPort, dstPort uint16) (uint32, bool) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	pid, ok := t.connCache[connKey{SrcIP: srcIP, SrcPort: srcPort, DstIP: dstIP, DstPort: dstPort}]
+	return pid, ok
+}
+
 func (t *Tracker) readEvents() {
 	defer t.wg.Done()
 
@@ -155,10 +171,20 @@ func (t *Tracker) readEvents() {
 
 		t.mu.Lock()
 		t.pidCache[evt.SockCookie] = evt.PID
+		key := connKey{SrcIP: evt.SrcIP, SrcPort: evt.SrcPort, DstIP: evt.DstIP, DstPort: evt.DstPort}
+		t.connCache[key] = evt.PID
 		if len(t.pidCache) > 100000 {
 			for k := range t.pidCache {
 				delete(t.pidCache, k)
 				if len(t.pidCache) <= 80000 {
+					break
+				}
+			}
+		}
+		if len(t.connCache) > 100000 {
+			for k := range t.connCache {
+				delete(t.connCache, k)
+				if len(t.connCache) <= 80000 {
 					break
 				}
 			}

@@ -13,6 +13,8 @@ type Config struct {
 	DefaultAction  string `json:"default_action"`
 	DefaultTimeout int    `json:"default_timeout"`
 	Interceptor    string `json:"interceptor"`
+	DBPath         string `json:"db_path"`
+	DBMaxSizeMB    int    `json:"db_max_size_mb"`
 }
 
 func Default() *Config {
@@ -23,6 +25,8 @@ func Default() *Config {
 		DefaultAction:  "prompt",
 		DefaultTimeout: 15,
 		Interceptor:    "ebpf",
+		DBPath:         "/var/lib/libresnitch/libresnitch.db",
+		DBMaxSizeMB:    256,
 	}
 }
 

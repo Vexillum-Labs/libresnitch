@@ -98,16 +98,31 @@ func (s *Sniffer) parsePacket(data []byte) {
 		return
 	}
 
+	grouped := make(map[string]struct {
+		ips       []string
+		queryType string
+		ttl       uint32
+	})
 	for _, answer := range dns.Answers {
 		if answer.Type != layers.DNSTypeA && answer.Type != layers.DNSTypeAAAA {
 			continue
 		}
-
 		domain := string(answer.Name)
 		ip := net.IP(answer.IP).String()
-
-		s.tracker.Track(domain, []string{ip}, answer.TTL)
-		s.log.Debug("DNS: %s -> %s (TTL %d)", domain, ip, answer.TTL)
+		qt := "A"
+		if answer.Type == layers.DNSTypeAAAA {
+			qt = "AAAA"
+		}
+		g := grouped[domain]
+		g.ips = append(g.ips, ip)
+		g.queryType = qt
+		g.ttl = answer.TTL
+		grouped[domain] = g
+	}
+	for domain, g := range grouped {
+		s.tracker.Track(domain, g.ips, g.ttl)
+		s.log.Debug("DNS: %s -> %v (TTL %d, %s)", domain, g.ips, g.ttl, g.queryType)
+		s.tracker.SetQueryType(domain, g.queryType)
 	}
 }
 

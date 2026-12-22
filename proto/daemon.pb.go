@@ -162,6 +162,7 @@ type Event struct {
 	//	*Event_Connection
 	//	*Event_StatsUpdate
 	//	*Event_Status
+	//	*Event_ConnectionDecided
 	Event         isEvent_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -231,6 +232,15 @@ func (x *Event) GetStatus() *DaemonStatus {
 	return nil
 }
 
+func (x *Event) GetConnectionDecided() *ConnectionRecord {
+	if x != nil {
+		if x, ok := x.Event.(*Event_ConnectionDecided); ok {
+			return x.ConnectionDecided
+		}
+	}
+	return nil
+}
+
 type isEvent_Event interface {
 	isEvent_Event()
 }
@@ -247,11 +257,17 @@ type Event_Status struct {
 	Status *DaemonStatus `protobuf:"bytes,3,opt,name=status,proto3,oneof"`
 }
 
+type Event_ConnectionDecided struct {
+	ConnectionDecided *ConnectionRecord `protobuf:"bytes,4,opt,name=connection_decided,json=connectionDecided,proto3,oneof"`
+}
+
 func (*Event_Connection) isEvent_Event() {}
 
 func (*Event_StatsUpdate) isEvent_Event() {}
 
 func (*Event_Status) isEvent_Event() {}
+
+func (*Event_ConnectionDecided) isEvent_Event() {}
 
 type Connection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -498,6 +514,11 @@ type Rule struct {
 	Duration      Duration               `protobuf:"varint,5,opt,name=duration,proto3,enum=libresnitch.Duration" json:"duration,omitempty"`
 	OperatorType  string                 `protobuf:"bytes,6,opt,name=operator_type,json=operatorType,proto3" json:"operator_type,omitempty"`
 	Operand       string                 `protobuf:"bytes,7,opt,name=operand,proto3" json:"operand,omitempty"`
+	Priority      int32                  `protobuf:"varint,8,opt,name=priority,proto3" json:"priority,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Shadow        bool                   `protobuf:"varint,10,opt,name=shadow,proto3" json:"shadow,omitempty"`
+	Trial         bool                   `protobuf:"varint,11,opt,name=trial,proto3" json:"trial,omitempty"`
+	ShadowHits    uint64                 `protobuf:"varint,12,opt,name=shadow_hits,json=shadowHits,proto3" json:"shadow_hits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -579,6 +600,41 @@ func (x *Rule) GetOperand() string {
 		return x.Operand
 	}
 	return ""
+}
+
+func (x *Rule) GetPriority() int32 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *Rule) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+func (x *Rule) GetShadow() bool {
+	if x != nil {
+		return x.Shadow
+	}
+	return false
+}
+
+func (x *Rule) GetTrial() bool {
+	if x != nil {
+		return x.Trial
+	}
+	return false
+}
+
+func (x *Rule) GetShadowHits() uint64 {
+	if x != nil {
+		return x.ShadowHits
+	}
+	return 0
 }
 
 type RuleID struct {
@@ -874,6 +930,7 @@ type DaemonStatus struct {
 	Running       bool                   `protobuf:"varint,1,opt,name=running,proto3" json:"running,omitempty"`
 	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	Interceptor   string                 `protobuf:"bytes,3,opt,name=interceptor,proto3" json:"interceptor,omitempty"`
+	Paused        bool                   `protobuf:"varint,4,opt,name=paused,proto3" json:"paused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -929,6 +986,137 @@ func (x *DaemonStatus) GetInterceptor() string {
 	return ""
 }
 
+func (x *DaemonStatus) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+type Empty struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Empty) Reset() {
+	*x = Empty{}
+	mi := &file_proto_daemon_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Empty) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Empty) ProtoMessage() {}
+
+func (x *Empty) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Empty.ProtoReflect.Descriptor instead.
+func (*Empty) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{13}
+}
+
+type PauseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Paused        bool                   `protobuf:"varint,1,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PauseRequest) Reset() {
+	*x = PauseRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PauseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PauseRequest) ProtoMessage() {}
+
+func (x *PauseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PauseRequest.ProtoReflect.Descriptor instead.
+func (*PauseRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PauseRequest) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+type PauseStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Paused        bool                   `protobuf:"varint,1,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PauseStatus) Reset() {
+	*x = PauseStatus{}
+	mi := &file_proto_daemon_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PauseStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PauseStatus) ProtoMessage() {}
+
+func (x *PauseStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PauseStatus.ProtoReflect.Descriptor instead.
+func (*PauseStatus) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PauseStatus) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
 type ConnectionRecord struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Connection    *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
@@ -941,7 +1129,7 @@ type ConnectionRecord struct {
 
 func (x *ConnectionRecord) Reset() {
 	*x = ConnectionRecord{}
-	mi := &file_proto_daemon_proto_msgTypes[13]
+	mi := &file_proto_daemon_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +1141,7 @@ func (x *ConnectionRecord) String() string {
 func (*ConnectionRecord) ProtoMessage() {}
 
 func (x *ConnectionRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_daemon_proto_msgTypes[13]
+	mi := &file_proto_daemon_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -966,7 +1154,7 @@ func (x *ConnectionRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionRecord.ProtoReflect.Descriptor instead.
 func (*ConnectionRecord) Descriptor() ([]byte, []int) {
-	return file_proto_daemon_proto_rawDescGZIP(), []int{13}
+	return file_proto_daemon_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ConnectionRecord) GetConnection() *Connection {
@@ -998,15 +1186,25 @@ func (x *ConnectionRecord) GetTimestampMs() int64 {
 }
 
 type GetConnectionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Limit          uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	Offset         uint32                 `protobuf:"varint,2,opt,name=offset,proto3" json:"offset,omitempty"`
+	Process        string                 `protobuf:"bytes,3,opt,name=process,proto3" json:"process,omitempty"`
+	DstHost        string                 `protobuf:"bytes,4,opt,name=dst_host,json=dstHost,proto3" json:"dst_host,omitempty"`
+	DstIp          string                 `protobuf:"bytes,5,opt,name=dst_ip,json=dstIp,proto3" json:"dst_ip,omitempty"`
+	DstPort        int32                  `protobuf:"varint,6,opt,name=dst_port,json=dstPort,proto3" json:"dst_port,omitempty"`
+	VerdictFilter  string                 `protobuf:"bytes,7,opt,name=verdict_filter,json=verdictFilter,proto3" json:"verdict_filter,omitempty"`
+	ProtocolFilter string                 `protobuf:"bytes,8,opt,name=protocol_filter,json=protocolFilter,proto3" json:"protocol_filter,omitempty"`
+	Search         string                 `protobuf:"bytes,9,opt,name=search,proto3" json:"search,omitempty"`
+	SinceMs        int64                  `protobuf:"varint,10,opt,name=since_ms,json=sinceMs,proto3" json:"since_ms,omitempty"`
+	UntilMs        int64                  `protobuf:"varint,11,opt,name=until_ms,json=untilMs,proto3" json:"until_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetConnectionsRequest) Reset() {
 	*x = GetConnectionsRequest{}
-	mi := &file_proto_daemon_proto_msgTypes[14]
+	mi := &file_proto_daemon_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1018,7 +1216,7 @@ func (x *GetConnectionsRequest) String() string {
 func (*GetConnectionsRequest) ProtoMessage() {}
 
 func (x *GetConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_daemon_proto_msgTypes[14]
+	mi := &file_proto_daemon_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1031,7 +1229,7 @@ func (x *GetConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*GetConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_proto_daemon_proto_rawDescGZIP(), []int{14}
+	return file_proto_daemon_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetConnectionsRequest) GetLimit() uint32 {
@@ -1041,16 +1239,87 @@ func (x *GetConnectionsRequest) GetLimit() uint32 {
 	return 0
 }
 
+func (x *GetConnectionsRequest) GetOffset() uint32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *GetConnectionsRequest) GetProcess() string {
+	if x != nil {
+		return x.Process
+	}
+	return ""
+}
+
+func (x *GetConnectionsRequest) GetDstHost() string {
+	if x != nil {
+		return x.DstHost
+	}
+	return ""
+}
+
+func (x *GetConnectionsRequest) GetDstIp() string {
+	if x != nil {
+		return x.DstIp
+	}
+	return ""
+}
+
+func (x *GetConnectionsRequest) GetDstPort() int32 {
+	if x != nil {
+		return x.DstPort
+	}
+	return 0
+}
+
+func (x *GetConnectionsRequest) GetVerdictFilter() string {
+	if x != nil {
+		return x.VerdictFilter
+	}
+	return ""
+}
+
+func (x *GetConnectionsRequest) GetProtocolFilter() string {
+	if x != nil {
+		return x.ProtocolFilter
+	}
+	return ""
+}
+
+func (x *GetConnectionsRequest) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+func (x *GetConnectionsRequest) GetSinceMs() int64 {
+	if x != nil {
+		return x.SinceMs
+	}
+	return 0
+}
+
+func (x *GetConnectionsRequest) GetUntilMs() int64 {
+	if x != nil {
+		return x.UntilMs
+	}
+	return 0
+}
+
 type ConnectionList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Records       []*ConnectionRecord    `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
+	TotalCount    int64                  `protobuf:"varint,2,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConnectionList) Reset() {
 	*x = ConnectionList{}
-	mi := &file_proto_daemon_proto_msgTypes[15]
+	mi := &file_proto_daemon_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1062,7 +1331,7 @@ func (x *ConnectionList) String() string {
 func (*ConnectionList) ProtoMessage() {}
 
 func (x *ConnectionList) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_daemon_proto_msgTypes[15]
+	mi := &file_proto_daemon_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1075,7 +1344,7 @@ func (x *ConnectionList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionList.ProtoReflect.Descriptor instead.
 func (*ConnectionList) Descriptor() ([]byte, []int) {
-	return file_proto_daemon_proto_rawDescGZIP(), []int{15}
+	return file_proto_daemon_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ConnectionList) GetRecords() []*ConnectionRecord {
@@ -1085,18 +1354,730 @@ func (x *ConnectionList) GetRecords() []*ConnectionRecord {
 	return nil
 }
 
+func (x *ConnectionList) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+type GetDNSRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	Offset        uint32                 `protobuf:"varint,2,opt,name=offset,proto3" json:"offset,omitempty"`
+	Domain        string                 `protobuf:"bytes,3,opt,name=domain,proto3" json:"domain,omitempty"`
+	Process       string                 `protobuf:"bytes,4,opt,name=process,proto3" json:"process,omitempty"`
+	Ip            string                 `protobuf:"bytes,5,opt,name=ip,proto3" json:"ip,omitempty"`
+	Search        string                 `protobuf:"bytes,6,opt,name=search,proto3" json:"search,omitempty"`
+	SinceMs       int64                  `protobuf:"varint,7,opt,name=since_ms,json=sinceMs,proto3" json:"since_ms,omitempty"`
+	UntilMs       int64                  `protobuf:"varint,8,opt,name=until_ms,json=untilMs,proto3" json:"until_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDNSRequest) Reset() {
+	*x = GetDNSRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDNSRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDNSRequest) ProtoMessage() {}
+
+func (x *GetDNSRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDNSRequest.ProtoReflect.Descriptor instead.
+func (*GetDNSRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetDNSRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *GetDNSRequest) GetOffset() uint32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *GetDNSRequest) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *GetDNSRequest) GetProcess() string {
+	if x != nil {
+		return x.Process
+	}
+	return ""
+}
+
+func (x *GetDNSRequest) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *GetDNSRequest) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+func (x *GetDNSRequest) GetSinceMs() int64 {
+	if x != nil {
+		return x.SinceMs
+	}
+	return 0
+}
+
+func (x *GetDNSRequest) GetUntilMs() int64 {
+	if x != nil {
+		return x.UntilMs
+	}
+	return 0
+}
+
+type DNSRecord struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Domain        string                 `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	Ips           []string               `protobuf:"bytes,2,rep,name=ips,proto3" json:"ips,omitempty"`
+	QueryType     string                 `protobuf:"bytes,3,opt,name=query_type,json=queryType,proto3" json:"query_type,omitempty"`
+	Process       string                 `protobuf:"bytes,4,opt,name=process,proto3" json:"process,omitempty"`
+	ProcessPath   string                 `protobuf:"bytes,5,opt,name=process_path,json=processPath,proto3" json:"process_path,omitempty"`
+	TimestampMs   int64                  `protobuf:"varint,6,opt,name=timestamp_ms,json=timestampMs,proto3" json:"timestamp_ms,omitempty"`
+	Ttl           uint32                 `protobuf:"varint,7,opt,name=ttl,proto3" json:"ttl,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSRecord) Reset() {
+	*x = DNSRecord{}
+	mi := &file_proto_daemon_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSRecord) ProtoMessage() {}
+
+func (x *DNSRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSRecord.ProtoReflect.Descriptor instead.
+func (*DNSRecord) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *DNSRecord) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *DNSRecord) GetIps() []string {
+	if x != nil {
+		return x.Ips
+	}
+	return nil
+}
+
+func (x *DNSRecord) GetQueryType() string {
+	if x != nil {
+		return x.QueryType
+	}
+	return ""
+}
+
+func (x *DNSRecord) GetProcess() string {
+	if x != nil {
+		return x.Process
+	}
+	return ""
+}
+
+func (x *DNSRecord) GetProcessPath() string {
+	if x != nil {
+		return x.ProcessPath
+	}
+	return ""
+}
+
+func (x *DNSRecord) GetTimestampMs() int64 {
+	if x != nil {
+		return x.TimestampMs
+	}
+	return 0
+}
+
+func (x *DNSRecord) GetTtl() uint32 {
+	if x != nil {
+		return x.Ttl
+	}
+	return 0
+}
+
+type DNSRecordList struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Records            []*DNSRecord           `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
+	TotalQueries       uint64                 `protobuf:"varint,2,opt,name=total_queries,json=totalQueries,proto3" json:"total_queries,omitempty"`
+	ActiveCacheEntries uint64                 `protobuf:"varint,3,opt,name=active_cache_entries,json=activeCacheEntries,proto3" json:"active_cache_entries,omitempty"`
+	TotalCount         int64                  `protobuf:"varint,4,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *DNSRecordList) Reset() {
+	*x = DNSRecordList{}
+	mi := &file_proto_daemon_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSRecordList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSRecordList) ProtoMessage() {}
+
+func (x *DNSRecordList) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSRecordList.ProtoReflect.Descriptor instead.
+func (*DNSRecordList) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *DNSRecordList) GetRecords() []*DNSRecord {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+func (x *DNSRecordList) GetTotalQueries() uint64 {
+	if x != nil {
+		return x.TotalQueries
+	}
+	return 0
+}
+
+func (x *DNSRecordList) GetActiveCacheEntries() uint64 {
+	if x != nil {
+		return x.ActiveCacheEntries
+	}
+	return 0
+}
+
+func (x *DNSRecordList) GetTotalCount() int64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+type ExportPCAPRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Process        string                 `protobuf:"bytes,1,opt,name=process,proto3" json:"process,omitempty"`
+	DstHost        string                 `protobuf:"bytes,2,opt,name=dst_host,json=dstHost,proto3" json:"dst_host,omitempty"`
+	DstIp          string                 `protobuf:"bytes,3,opt,name=dst_ip,json=dstIp,proto3" json:"dst_ip,omitempty"`
+	DstPort        int32                  `protobuf:"varint,4,opt,name=dst_port,json=dstPort,proto3" json:"dst_port,omitempty"`
+	VerdictFilter  string                 `protobuf:"bytes,5,opt,name=verdict_filter,json=verdictFilter,proto3" json:"verdict_filter,omitempty"`
+	ProtocolFilter string                 `protobuf:"bytes,6,opt,name=protocol_filter,json=protocolFilter,proto3" json:"protocol_filter,omitempty"`
+	Search         string                 `protobuf:"bytes,7,opt,name=search,proto3" json:"search,omitempty"`
+	SinceMs        int64                  `protobuf:"varint,8,opt,name=since_ms,json=sinceMs,proto3" json:"since_ms,omitempty"`
+	UntilMs        int64                  `protobuf:"varint,9,opt,name=until_ms,json=untilMs,proto3" json:"until_ms,omitempty"`
+	MaxPackets     int32                  `protobuf:"varint,10,opt,name=max_packets,json=maxPackets,proto3" json:"max_packets,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ExportPCAPRequest) Reset() {
+	*x = ExportPCAPRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportPCAPRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportPCAPRequest) ProtoMessage() {}
+
+func (x *ExportPCAPRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportPCAPRequest.ProtoReflect.Descriptor instead.
+func (*ExportPCAPRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ExportPCAPRequest) GetProcess() string {
+	if x != nil {
+		return x.Process
+	}
+	return ""
+}
+
+func (x *ExportPCAPRequest) GetDstHost() string {
+	if x != nil {
+		return x.DstHost
+	}
+	return ""
+}
+
+func (x *ExportPCAPRequest) GetDstIp() string {
+	if x != nil {
+		return x.DstIp
+	}
+	return ""
+}
+
+func (x *ExportPCAPRequest) GetDstPort() int32 {
+	if x != nil {
+		return x.DstPort
+	}
+	return 0
+}
+
+func (x *ExportPCAPRequest) GetVerdictFilter() string {
+	if x != nil {
+		return x.VerdictFilter
+	}
+	return ""
+}
+
+func (x *ExportPCAPRequest) GetProtocolFilter() string {
+	if x != nil {
+		return x.ProtocolFilter
+	}
+	return ""
+}
+
+func (x *ExportPCAPRequest) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+func (x *ExportPCAPRequest) GetSinceMs() int64 {
+	if x != nil {
+		return x.SinceMs
+	}
+	return 0
+}
+
+func (x *ExportPCAPRequest) GetUntilMs() int64 {
+	if x != nil {
+		return x.UntilMs
+	}
+	return 0
+}
+
+func (x *ExportPCAPRequest) GetMaxPackets() int32 {
+	if x != nil {
+		return x.MaxPackets
+	}
+	return 0
+}
+
+type ExportPCAPResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PcapData      []byte                 `protobuf:"bytes,1,opt,name=pcap_data,json=pcapData,proto3" json:"pcap_data,omitempty"`
+	PacketCount   int32                  `protobuf:"varint,2,opt,name=packet_count,json=packetCount,proto3" json:"packet_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportPCAPResponse) Reset() {
+	*x = ExportPCAPResponse{}
+	mi := &file_proto_daemon_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportPCAPResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportPCAPResponse) ProtoMessage() {}
+
+func (x *ExportPCAPResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportPCAPResponse.ProtoReflect.Descriptor instead.
+func (*ExportPCAPResponse) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ExportPCAPResponse) GetPcapData() []byte {
+	if x != nil {
+		return x.PcapData
+	}
+	return nil
+}
+
+func (x *ExportPCAPResponse) GetPacketCount() int32 {
+	if x != nil {
+		return x.PacketCount
+	}
+	return 0
+}
+
+type DBStatsResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	SizeMb           float64                `protobuf:"fixed64,1,opt,name=size_mb,json=sizeMb,proto3" json:"size_mb,omitempty"`
+	MaxSizeMb        int32                  `protobuf:"varint,2,opt,name=max_size_mb,json=maxSizeMb,proto3" json:"max_size_mb,omitempty"`
+	TotalConnections int64                  `protobuf:"varint,3,opt,name=total_connections,json=totalConnections,proto3" json:"total_connections,omitempty"`
+	TotalDnsQueries  int64                  `protobuf:"varint,4,opt,name=total_dns_queries,json=totalDnsQueries,proto3" json:"total_dns_queries,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *DBStatsResponse) Reset() {
+	*x = DBStatsResponse{}
+	mi := &file_proto_daemon_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DBStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DBStatsResponse) ProtoMessage() {}
+
+func (x *DBStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DBStatsResponse.ProtoReflect.Descriptor instead.
+func (*DBStatsResponse) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *DBStatsResponse) GetSizeMb() float64 {
+	if x != nil {
+		return x.SizeMb
+	}
+	return 0
+}
+
+func (x *DBStatsResponse) GetMaxSizeMb() int32 {
+	if x != nil {
+		return x.MaxSizeMb
+	}
+	return 0
+}
+
+func (x *DBStatsResponse) GetTotalConnections() int64 {
+	if x != nil {
+		return x.TotalConnections
+	}
+	return 0
+}
+
+func (x *DBStatsResponse) GetTotalDnsQueries() int64 {
+	if x != nil {
+		return x.TotalDnsQueries
+	}
+	return 0
+}
+
+type SQLRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	MaxRows       int32                  `protobuf:"varint,2,opt,name=max_rows,json=maxRows,proto3" json:"max_rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SQLRequest) Reset() {
+	*x = SQLRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SQLRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SQLRequest) ProtoMessage() {}
+
+func (x *SQLRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SQLRequest.ProtoReflect.Descriptor instead.
+func (*SQLRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SQLRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SQLRequest) GetMaxRows() int32 {
+	if x != nil {
+		return x.MaxRows
+	}
+	return 0
+}
+
+type SQLResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Columns       []string               `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
+	Rows          []*SQLRow              `protobuf:"bytes,2,rep,name=rows,proto3" json:"rows,omitempty"`
+	Error         string                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	RowCount      int32                  `protobuf:"varint,4,opt,name=row_count,json=rowCount,proto3" json:"row_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SQLResponse) Reset() {
+	*x = SQLResponse{}
+	mi := &file_proto_daemon_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SQLResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SQLResponse) ProtoMessage() {}
+
+func (x *SQLResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SQLResponse.ProtoReflect.Descriptor instead.
+func (*SQLResponse) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SQLResponse) GetColumns() []string {
+	if x != nil {
+		return x.Columns
+	}
+	return nil
+}
+
+func (x *SQLResponse) GetRows() []*SQLRow {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+func (x *SQLResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *SQLResponse) GetRowCount() int32 {
+	if x != nil {
+		return x.RowCount
+	}
+	return 0
+}
+
+type SQLRow struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SQLRow) Reset() {
+	*x = SQLRow{}
+	mi := &file_proto_daemon_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SQLRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SQLRow) ProtoMessage() {}
+
+func (x *SQLRow) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SQLRow.ProtoReflect.Descriptor instead.
+func (*SQLRow) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SQLRow) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+type DBMaxSizeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MaxSizeMb     int32                  `protobuf:"varint,1,opt,name=max_size_mb,json=maxSizeMb,proto3" json:"max_size_mb,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DBMaxSizeRequest) Reset() {
+	*x = DBMaxSizeRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DBMaxSizeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DBMaxSizeRequest) ProtoMessage() {}
+
+func (x *DBMaxSizeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DBMaxSizeRequest.ProtoReflect.Descriptor instead.
+func (*DBMaxSizeRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *DBMaxSizeRequest) GetMaxSizeMb() int32 {
+	if x != nil {
+		return x.MaxSizeMb
+	}
+	return 0
+}
+
 var File_proto_daemon_proto protoreflect.FileDescriptor
 
 const file_proto_daemon_proto_rawDesc = "" +
 	"\n" +
 	"\x12proto/daemon.proto\x12\vlibresnitch\"\x12\n" +
-	"\x10SubscribeRequest\"\xbe\x01\n" +
+	"\x10SubscribeRequest\"\x8e\x02\n" +
 	"\x05Event\x129\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x17.libresnitch.ConnectionH\x00R\n" +
 	"connection\x12<\n" +
 	"\fstats_update\x18\x02 \x01(\v2\x17.libresnitch.StatisticsH\x00R\vstatsUpdate\x123\n" +
-	"\x06status\x18\x03 \x01(\v2\x19.libresnitch.DaemonStatusH\x00R\x06statusB\a\n" +
+	"\x06status\x18\x03 \x01(\v2\x19.libresnitch.DaemonStatusH\x00R\x06status\x12N\n" +
+	"\x12connection_decided\x18\x04 \x01(\v2\x1d.libresnitch.ConnectionRecordH\x00R\x11connectionDecidedB\a\n" +
 	"\x05event\"\xeb\x01\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
@@ -1117,7 +2098,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aVerdict\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\x04R\fconnectionId\x12+\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x13.libresnitch.ActionR\x06action\x121\n" +
-	"\bduration\x18\x03 \x01(\x0e2\x15.libresnitch.DurationR\bduration\"\xe3\x01\n" +
+	"\bduration\x18\x03 \x01(\x0e2\x15.libresnitch.DurationR\bduration\"\xed\x02\n" +
 	"\x04Rule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -1125,7 +2106,15 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\x06action\x18\x04 \x01(\x0e2\x13.libresnitch.ActionR\x06action\x121\n" +
 	"\bduration\x18\x05 \x01(\x0e2\x15.libresnitch.DurationR\bduration\x12#\n" +
 	"\roperator_type\x18\x06 \x01(\tR\foperatorType\x12\x18\n" +
-	"\aoperand\x18\a \x01(\tR\aoperand\"\x18\n" +
+	"\aoperand\x18\a \x01(\tR\aoperand\x12\x1a\n" +
+	"\bpriority\x18\b \x01(\x05R\bpriority\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\t \x01(\x03R\texpiresAt\x12\x16\n" +
+	"\x06shadow\x18\n" +
+	" \x01(\bR\x06shadow\x12\x14\n" +
+	"\x05trial\x18\v \x01(\bR\x05trial\x12\x1f\n" +
+	"\vshadow_hits\x18\f \x01(\x04R\n" +
+	"shadowHits\"\x18\n" +
 	"\x06RuleID\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x12\n" +
 	"\x10ListRulesRequest\"3\n" +
@@ -1141,22 +2130,99 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aallowed\x18\x02 \x01(\x04R\aallowed\x12\x16\n" +
 	"\x06denied\x18\x03 \x01(\x04R\x06denied\x12!\n" +
 	"\factive_rules\x18\x04 \x01(\x04R\vactiveRules\x12%\n" +
-	"\x0euptime_seconds\x18\x05 \x01(\x01R\ruptimeSeconds\"d\n" +
+	"\x0euptime_seconds\x18\x05 \x01(\x01R\ruptimeSeconds\"|\n" +
 	"\fDaemonStatus\x12\x18\n" +
 	"\arunning\x18\x01 \x01(\bR\arunning\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12 \n" +
-	"\vinterceptor\x18\x03 \x01(\tR\vinterceptor\"\xba\x01\n" +
+	"\vinterceptor\x18\x03 \x01(\tR\vinterceptor\x12\x16\n" +
+	"\x06paused\x18\x04 \x01(\bR\x06paused\"\a\n" +
+	"\x05Empty\"&\n" +
+	"\fPauseRequest\x12\x16\n" +
+	"\x06paused\x18\x01 \x01(\bR\x06paused\"%\n" +
+	"\vPauseStatus\x12\x16\n" +
+	"\x06paused\x18\x01 \x01(\bR\x06paused\"\xba\x01\n" +
 	"\x10ConnectionRecord\x127\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x17.libresnitch.ConnectionR\n" +
 	"connection\x12-\n" +
 	"\averdict\x18\x02 \x01(\x0e2\x13.libresnitch.ActionR\averdict\x12\x1b\n" +
 	"\trule_name\x18\x03 \x01(\tR\bruleName\x12!\n" +
-	"\ftimestamp_ms\x18\x04 \x01(\x03R\vtimestampMs\"-\n" +
+	"\ftimestamp_ms\x18\x04 \x01(\x03R\vtimestampMs\"\xca\x02\n" +
 	"\x15GetConnectionsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\rR\x05limit\"I\n" +
+	"\x05limit\x18\x01 \x01(\rR\x05limit\x12\x16\n" +
+	"\x06offset\x18\x02 \x01(\rR\x06offset\x12\x18\n" +
+	"\aprocess\x18\x03 \x01(\tR\aprocess\x12\x19\n" +
+	"\bdst_host\x18\x04 \x01(\tR\adstHost\x12\x15\n" +
+	"\x06dst_ip\x18\x05 \x01(\tR\x05dstIp\x12\x19\n" +
+	"\bdst_port\x18\x06 \x01(\x05R\adstPort\x12%\n" +
+	"\x0everdict_filter\x18\a \x01(\tR\rverdictFilter\x12'\n" +
+	"\x0fprotocol_filter\x18\b \x01(\tR\x0eprotocolFilter\x12\x16\n" +
+	"\x06search\x18\t \x01(\tR\x06search\x12\x19\n" +
+	"\bsince_ms\x18\n" +
+	" \x01(\x03R\asinceMs\x12\x19\n" +
+	"\buntil_ms\x18\v \x01(\x03R\auntilMs\"j\n" +
 	"\x0eConnectionList\x127\n" +
-	"\arecords\x18\x01 \x03(\v2\x1d.libresnitch.ConnectionRecordR\arecords*?\n" +
+	"\arecords\x18\x01 \x03(\v2\x1d.libresnitch.ConnectionRecordR\arecords\x12\x1f\n" +
+	"\vtotal_count\x18\x02 \x01(\x03R\n" +
+	"totalCount\"\xcd\x01\n" +
+	"\rGetDNSRequest\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\rR\x05limit\x12\x16\n" +
+	"\x06offset\x18\x02 \x01(\rR\x06offset\x12\x16\n" +
+	"\x06domain\x18\x03 \x01(\tR\x06domain\x12\x18\n" +
+	"\aprocess\x18\x04 \x01(\tR\aprocess\x12\x0e\n" +
+	"\x02ip\x18\x05 \x01(\tR\x02ip\x12\x16\n" +
+	"\x06search\x18\x06 \x01(\tR\x06search\x12\x19\n" +
+	"\bsince_ms\x18\a \x01(\x03R\asinceMs\x12\x19\n" +
+	"\buntil_ms\x18\b \x01(\x03R\auntilMs\"\xc6\x01\n" +
+	"\tDNSRecord\x12\x16\n" +
+	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x10\n" +
+	"\x03ips\x18\x02 \x03(\tR\x03ips\x12\x1d\n" +
+	"\n" +
+	"query_type\x18\x03 \x01(\tR\tqueryType\x12\x18\n" +
+	"\aprocess\x18\x04 \x01(\tR\aprocess\x12!\n" +
+	"\fprocess_path\x18\x05 \x01(\tR\vprocessPath\x12!\n" +
+	"\ftimestamp_ms\x18\x06 \x01(\x03R\vtimestampMs\x12\x10\n" +
+	"\x03ttl\x18\a \x01(\rR\x03ttl\"\xb9\x01\n" +
+	"\rDNSRecordList\x120\n" +
+	"\arecords\x18\x01 \x03(\v2\x16.libresnitch.DNSRecordR\arecords\x12#\n" +
+	"\rtotal_queries\x18\x02 \x01(\x04R\ftotalQueries\x120\n" +
+	"\x14active_cache_entries\x18\x03 \x01(\x04R\x12activeCacheEntries\x12\x1f\n" +
+	"\vtotal_count\x18\x04 \x01(\x03R\n" +
+	"totalCount\"\xb9\x02\n" +
+	"\x11ExportPCAPRequest\x12\x18\n" +
+	"\aprocess\x18\x01 \x01(\tR\aprocess\x12\x19\n" +
+	"\bdst_host\x18\x02 \x01(\tR\adstHost\x12\x15\n" +
+	"\x06dst_ip\x18\x03 \x01(\tR\x05dstIp\x12\x19\n" +
+	"\bdst_port\x18\x04 \x01(\x05R\adstPort\x12%\n" +
+	"\x0everdict_filter\x18\x05 \x01(\tR\rverdictFilter\x12'\n" +
+	"\x0fprotocol_filter\x18\x06 \x01(\tR\x0eprotocolFilter\x12\x16\n" +
+	"\x06search\x18\a \x01(\tR\x06search\x12\x19\n" +
+	"\bsince_ms\x18\b \x01(\x03R\asinceMs\x12\x19\n" +
+	"\buntil_ms\x18\t \x01(\x03R\auntilMs\x12\x1f\n" +
+	"\vmax_packets\x18\n" +
+	" \x01(\x05R\n" +
+	"maxPackets\"T\n" +
+	"\x12ExportPCAPResponse\x12\x1b\n" +
+	"\tpcap_data\x18\x01 \x01(\fR\bpcapData\x12!\n" +
+	"\fpacket_count\x18\x02 \x01(\x05R\vpacketCount\"\xa3\x01\n" +
+	"\x0fDBStatsResponse\x12\x17\n" +
+	"\asize_mb\x18\x01 \x01(\x01R\x06sizeMb\x12\x1e\n" +
+	"\vmax_size_mb\x18\x02 \x01(\x05R\tmaxSizeMb\x12+\n" +
+	"\x11total_connections\x18\x03 \x01(\x03R\x10totalConnections\x12*\n" +
+	"\x11total_dns_queries\x18\x04 \x01(\x03R\x0ftotalDnsQueries\"=\n" +
+	"\n" +
+	"SQLRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x19\n" +
+	"\bmax_rows\x18\x02 \x01(\x05R\amaxRows\"\x83\x01\n" +
+	"\vSQLResponse\x12\x18\n" +
+	"\acolumns\x18\x01 \x03(\tR\acolumns\x12'\n" +
+	"\x04rows\x18\x02 \x03(\v2\x13.libresnitch.SQLRowR\x04rows\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\x12\x1b\n" +
+	"\trow_count\x18\x04 \x01(\x05R\browCount\" \n" +
+	"\x06SQLRow\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"2\n" +
+	"\x10DBMaxSizeRequest\x12\x1e\n" +
+	"\vmax_size_mb\x18\x01 \x01(\x05R\tmaxSizeMb*?\n" +
 	"\x06Action\x12\x12\n" +
 	"\x0eACTION_UNKNOWN\x10\x00\x12\x10\n" +
 	"\fACTION_ALLOW\x10\x01\x12\x0f\n" +
@@ -1164,7 +2230,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bDuration\x12\x11\n" +
 	"\rDURATION_ONCE\x10\x00\x12\x14\n" +
 	"\x10DURATION_SESSION\x10\x01\x12\x13\n" +
-	"\x0fDURATION_ALWAYS\x10\x022\x9e\x04\n" +
+	"\x0fDURATION_ALWAYS\x10\x022\xbc\b\n" +
 	"\bDaemonUI\x12@\n" +
 	"\tSubscribe\x12\x1d.libresnitch.SubscribeRequest\x1a\x12.libresnitch.Event0\x01\x12@\n" +
 	"\rSubmitVerdict\x12\x14.libresnitch.Verdict\x1a\x19.libresnitch.RuleResponse\x12A\n" +
@@ -1173,9 +2239,19 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\n" +
 	"RemoveRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12<\n" +
 	"\n" +
-	"ToggleRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12C\n" +
+	"ToggleRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12=\n" +
+	"\vConfirmRule\x12\x13.libresnitch.RuleID\x1a\x19.libresnitch.RuleResponse\x12C\n" +
 	"\rGetStatistics\x12\x19.libresnitch.StatsRequest\x1a\x17.libresnitch.Statistics\x12Q\n" +
-	"\x0eGetConnections\x12\".libresnitch.GetConnectionsRequest\x1a\x1b.libresnitch.ConnectionListB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
+	"\x0eGetConnections\x12\".libresnitch.GetConnectionsRequest\x1a\x1b.libresnitch.ConnectionList\x12A\n" +
+	"\tSetPaused\x12\x19.libresnitch.PauseRequest\x1a\x19.libresnitch.RuleResponse\x129\n" +
+	"\tGetPaused\x12\x12.libresnitch.Empty\x1a\x18.libresnitch.PauseStatus\x12G\n" +
+	"\rGetDNSRecords\x12\x1a.libresnitch.GetDNSRequest\x1a\x1a.libresnitch.DNSRecordList\x12M\n" +
+	"\n" +
+	"ExportPCAP\x12\x1e.libresnitch.ExportPCAPRequest\x1a\x1f.libresnitch.ExportPCAPResponse\x12>\n" +
+	"\n" +
+	"GetDBStats\x12\x12.libresnitch.Empty\x1a\x1c.libresnitch.DBStatsResponse\x12=\n" +
+	"\bQuerySQL\x12\x17.libresnitch.SQLRequest\x1a\x18.libresnitch.SQLResponse\x12H\n" +
+	"\fSetDBMaxSize\x12\x1d.libresnitch.DBMaxSizeRequest\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
 
 var (
 	file_proto_daemon_proto_rawDescOnce sync.Once
@@ -1190,7 +2266,7 @@ func file_proto_daemon_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_daemon_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_proto_daemon_proto_goTypes = []any{
 	(Action)(0),                   // 0: libresnitch.Action
 	(Duration)(0),                 // 1: libresnitch.Duration
@@ -1207,44 +2283,76 @@ var file_proto_daemon_proto_goTypes = []any{
 	(*StatsRequest)(nil),          // 12: libresnitch.StatsRequest
 	(*Statistics)(nil),            // 13: libresnitch.Statistics
 	(*DaemonStatus)(nil),          // 14: libresnitch.DaemonStatus
-	(*ConnectionRecord)(nil),      // 15: libresnitch.ConnectionRecord
-	(*GetConnectionsRequest)(nil), // 16: libresnitch.GetConnectionsRequest
-	(*ConnectionList)(nil),        // 17: libresnitch.ConnectionList
+	(*Empty)(nil),                 // 15: libresnitch.Empty
+	(*PauseRequest)(nil),          // 16: libresnitch.PauseRequest
+	(*PauseStatus)(nil),           // 17: libresnitch.PauseStatus
+	(*ConnectionRecord)(nil),      // 18: libresnitch.ConnectionRecord
+	(*GetConnectionsRequest)(nil), // 19: libresnitch.GetConnectionsRequest
+	(*ConnectionList)(nil),        // 20: libresnitch.ConnectionList
+	(*GetDNSRequest)(nil),         // 21: libresnitch.GetDNSRequest
+	(*DNSRecord)(nil),             // 22: libresnitch.DNSRecord
+	(*DNSRecordList)(nil),         // 23: libresnitch.DNSRecordList
+	(*ExportPCAPRequest)(nil),     // 24: libresnitch.ExportPCAPRequest
+	(*ExportPCAPResponse)(nil),    // 25: libresnitch.ExportPCAPResponse
+	(*DBStatsResponse)(nil),       // 26: libresnitch.DBStatsResponse
+	(*SQLRequest)(nil),            // 27: libresnitch.SQLRequest
+	(*SQLResponse)(nil),           // 28: libresnitch.SQLResponse
+	(*SQLRow)(nil),                // 29: libresnitch.SQLRow
+	(*DBMaxSizeRequest)(nil),      // 30: libresnitch.DBMaxSizeRequest
 }
 var file_proto_daemon_proto_depIdxs = []int32{
 	4,  // 0: libresnitch.Event.connection:type_name -> libresnitch.Connection
 	13, // 1: libresnitch.Event.stats_update:type_name -> libresnitch.Statistics
 	14, // 2: libresnitch.Event.status:type_name -> libresnitch.DaemonStatus
-	5,  // 3: libresnitch.Connection.process:type_name -> libresnitch.ProcessInfo
-	0,  // 4: libresnitch.Verdict.action:type_name -> libresnitch.Action
-	1,  // 5: libresnitch.Verdict.duration:type_name -> libresnitch.Duration
-	0,  // 6: libresnitch.Rule.action:type_name -> libresnitch.Action
-	1,  // 7: libresnitch.Rule.duration:type_name -> libresnitch.Duration
-	7,  // 8: libresnitch.RuleList.rules:type_name -> libresnitch.Rule
-	4,  // 9: libresnitch.ConnectionRecord.connection:type_name -> libresnitch.Connection
-	0,  // 10: libresnitch.ConnectionRecord.verdict:type_name -> libresnitch.Action
-	15, // 11: libresnitch.ConnectionList.records:type_name -> libresnitch.ConnectionRecord
-	2,  // 12: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
-	6,  // 13: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
-	9,  // 14: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
-	7,  // 15: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
-	8,  // 16: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
-	8,  // 17: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
-	12, // 18: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
-	16, // 19: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
-	3,  // 20: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
-	11, // 21: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
-	10, // 22: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
-	11, // 23: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
-	11, // 24: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
-	11, // 25: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
-	13, // 26: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
-	17, // 27: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
-	20, // [20:28] is the sub-list for method output_type
-	12, // [12:20] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	18, // 3: libresnitch.Event.connection_decided:type_name -> libresnitch.ConnectionRecord
+	5,  // 4: libresnitch.Connection.process:type_name -> libresnitch.ProcessInfo
+	0,  // 5: libresnitch.Verdict.action:type_name -> libresnitch.Action
+	1,  // 6: libresnitch.Verdict.duration:type_name -> libresnitch.Duration
+	0,  // 7: libresnitch.Rule.action:type_name -> libresnitch.Action
+	1,  // 8: libresnitch.Rule.duration:type_name -> libresnitch.Duration
+	7,  // 9: libresnitch.RuleList.rules:type_name -> libresnitch.Rule
+	4,  // 10: libresnitch.ConnectionRecord.connection:type_name -> libresnitch.Connection
+	0,  // 11: libresnitch.ConnectionRecord.verdict:type_name -> libresnitch.Action
+	18, // 12: libresnitch.ConnectionList.records:type_name -> libresnitch.ConnectionRecord
+	22, // 13: libresnitch.DNSRecordList.records:type_name -> libresnitch.DNSRecord
+	29, // 14: libresnitch.SQLResponse.rows:type_name -> libresnitch.SQLRow
+	2,  // 15: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
+	6,  // 16: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
+	9,  // 17: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
+	7,  // 18: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
+	8,  // 19: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
+	8,  // 20: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
+	8,  // 21: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
+	12, // 22: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
+	19, // 23: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
+	16, // 24: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
+	15, // 25: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
+	21, // 26: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
+	24, // 27: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
+	15, // 28: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
+	27, // 29: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
+	30, // 30: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
+	3,  // 31: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
+	11, // 32: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
+	10, // 33: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
+	11, // 34: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
+	11, // 35: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
+	11, // 36: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
+	11, // 37: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
+	13, // 38: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
+	20, // 39: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
+	11, // 40: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
+	17, // 41: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
+	23, // 42: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
+	25, // 43: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
+	26, // 44: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
+	28, // 45: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
+	11, // 46: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
+	31, // [31:47] is the sub-list for method output_type
+	15, // [15:31] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_proto_daemon_proto_init() }
@@ -1256,6 +2364,7 @@ func file_proto_daemon_proto_init() {
 		(*Event_Connection)(nil),
 		(*Event_StatsUpdate)(nil),
 		(*Event_Status)(nil),
+		(*Event_ConnectionDecided)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1263,7 +2372,7 @@ func file_proto_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_daemon_proto_rawDesc), len(file_proto_daemon_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -25,8 +25,16 @@ const (
 	DaemonUI_AddRule_FullMethodName        = "/libresnitch.DaemonUI/AddRule"
 	DaemonUI_RemoveRule_FullMethodName     = "/libresnitch.DaemonUI/RemoveRule"
 	DaemonUI_ToggleRule_FullMethodName     = "/libresnitch.DaemonUI/ToggleRule"
+	DaemonUI_ConfirmRule_FullMethodName    = "/libresnitch.DaemonUI/ConfirmRule"
 	DaemonUI_GetStatistics_FullMethodName  = "/libresnitch.DaemonUI/GetStatistics"
 	DaemonUI_GetConnections_FullMethodName = "/libresnitch.DaemonUI/GetConnections"
+	DaemonUI_SetPaused_FullMethodName      = "/libresnitch.DaemonUI/SetPaused"
+	DaemonUI_GetPaused_FullMethodName      = "/libresnitch.DaemonUI/GetPaused"
+	DaemonUI_GetDNSRecords_FullMethodName  = "/libresnitch.DaemonUI/GetDNSRecords"
+	DaemonUI_ExportPCAP_FullMethodName     = "/libresnitch.DaemonUI/ExportPCAP"
+	DaemonUI_GetDBStats_FullMethodName     = "/libresnitch.DaemonUI/GetDBStats"
+	DaemonUI_QuerySQL_FullMethodName       = "/libresnitch.DaemonUI/QuerySQL"
+	DaemonUI_SetDBMaxSize_FullMethodName   = "/libresnitch.DaemonUI/SetDBMaxSize"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -39,8 +47,16 @@ type DaemonUIClient interface {
 	AddRule(ctx context.Context, in *Rule, opts ...grpc.CallOption) (*RuleResponse, error)
 	RemoveRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
 	ToggleRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
+	ConfirmRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error)
 	GetStatistics(ctx context.Context, in *StatsRequest, opts ...grpc.CallOption) (*Statistics, error)
 	GetConnections(ctx context.Context, in *GetConnectionsRequest, opts ...grpc.CallOption) (*ConnectionList, error)
+	SetPaused(ctx context.Context, in *PauseRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	GetPaused(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*PauseStatus, error)
+	GetDNSRecords(ctx context.Context, in *GetDNSRequest, opts ...grpc.CallOption) (*DNSRecordList, error)
+	ExportPCAP(ctx context.Context, in *ExportPCAPRequest, opts ...grpc.CallOption) (*ExportPCAPResponse, error)
+	GetDBStats(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DBStatsResponse, error)
+	QuerySQL(ctx context.Context, in *SQLRequest, opts ...grpc.CallOption) (*SQLResponse, error)
+	SetDBMaxSize(ctx context.Context, in *DBMaxSizeRequest, opts ...grpc.CallOption) (*RuleResponse, error)
 }
 
 type daemonUIClient struct {
@@ -120,6 +136,16 @@ func (c *daemonUIClient) ToggleRule(ctx context.Context, in *RuleID, opts ...grp
 	return out, nil
 }
 
+func (c *daemonUIClient) ConfirmRule(ctx context.Context, in *RuleID, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_ConfirmRule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *daemonUIClient) GetStatistics(ctx context.Context, in *StatsRequest, opts ...grpc.CallOption) (*Statistics, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Statistics)
@@ -140,6 +166,76 @@ func (c *daemonUIClient) GetConnections(ctx context.Context, in *GetConnectionsR
 	return out, nil
 }
 
+func (c *daemonUIClient) SetPaused(ctx context.Context, in *PauseRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_SetPaused_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) GetPaused(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*PauseStatus, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PauseStatus)
+	err := c.cc.Invoke(ctx, DaemonUI_GetPaused_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) GetDNSRecords(ctx context.Context, in *GetDNSRequest, opts ...grpc.CallOption) (*DNSRecordList, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DNSRecordList)
+	err := c.cc.Invoke(ctx, DaemonUI_GetDNSRecords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) ExportPCAP(ctx context.Context, in *ExportPCAPRequest, opts ...grpc.CallOption) (*ExportPCAPResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExportPCAPResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_ExportPCAP_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) GetDBStats(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DBStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DBStatsResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_GetDBStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) QuerySQL(ctx context.Context, in *SQLRequest, opts ...grpc.CallOption) (*SQLResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SQLResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_QuerySQL_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) SetDBMaxSize(ctx context.Context, in *DBMaxSizeRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_SetDBMaxSize_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -150,8 +246,16 @@ type DaemonUIServer interface {
 	AddRule(context.Context, *Rule) (*RuleResponse, error)
 	RemoveRule(context.Context, *RuleID) (*RuleResponse, error)
 	ToggleRule(context.Context, *RuleID) (*RuleResponse, error)
+	ConfirmRule(context.Context, *RuleID) (*RuleResponse, error)
 	GetStatistics(context.Context, *StatsRequest) (*Statistics, error)
 	GetConnections(context.Context, *GetConnectionsRequest) (*ConnectionList, error)
+	SetPaused(context.Context, *PauseRequest) (*RuleResponse, error)
+	GetPaused(context.Context, *Empty) (*PauseStatus, error)
+	GetDNSRecords(context.Context, *GetDNSRequest) (*DNSRecordList, error)
+	ExportPCAP(context.Context, *ExportPCAPRequest) (*ExportPCAPResponse, error)
+	GetDBStats(context.Context, *Empty) (*DBStatsResponse, error)
+	QuerySQL(context.Context, *SQLRequest) (*SQLResponse, error)
+	SetDBMaxSize(context.Context, *DBMaxSizeRequest) (*RuleResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -180,11 +284,35 @@ func (UnimplementedDaemonUIServer) RemoveRule(context.Context, *RuleID) (*RuleRe
 func (UnimplementedDaemonUIServer) ToggleRule(context.Context, *RuleID) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ToggleRule not implemented")
 }
+func (UnimplementedDaemonUIServer) ConfirmRule(context.Context, *RuleID) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmRule not implemented")
+}
 func (UnimplementedDaemonUIServer) GetStatistics(context.Context, *StatsRequest) (*Statistics, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetStatistics not implemented")
 }
 func (UnimplementedDaemonUIServer) GetConnections(context.Context, *GetConnectionsRequest) (*ConnectionList, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetConnections not implemented")
+}
+func (UnimplementedDaemonUIServer) SetPaused(context.Context, *PauseRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetPaused not implemented")
+}
+func (UnimplementedDaemonUIServer) GetPaused(context.Context, *Empty) (*PauseStatus, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPaused not implemented")
+}
+func (UnimplementedDaemonUIServer) GetDNSRecords(context.Context, *GetDNSRequest) (*DNSRecordList, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDNSRecords not implemented")
+}
+func (UnimplementedDaemonUIServer) ExportPCAP(context.Context, *ExportPCAPRequest) (*ExportPCAPResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExportPCAP not implemented")
+}
+func (UnimplementedDaemonUIServer) GetDBStats(context.Context, *Empty) (*DBStatsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDBStats not implemented")
+}
+func (UnimplementedDaemonUIServer) QuerySQL(context.Context, *SQLRequest) (*SQLResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method QuerySQL not implemented")
+}
+func (UnimplementedDaemonUIServer) SetDBMaxSize(context.Context, *DBMaxSizeRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDBMaxSize not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -308,6 +436,24 @@ func _DaemonUI_ToggleRule_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_ConfirmRule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RuleID)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).ConfirmRule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_ConfirmRule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).ConfirmRule(ctx, req.(*RuleID))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DaemonUI_GetStatistics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(StatsRequest)
 	if err := dec(in); err != nil {
@@ -344,6 +490,132 @@ func _DaemonUI_GetConnections_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_SetPaused_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PauseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).SetPaused(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_SetPaused_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).SetPaused(ctx, req.(*PauseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_GetPaused_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetPaused(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetPaused_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetPaused(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_GetDNSRecords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDNSRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetDNSRecords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetDNSRecords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetDNSRecords(ctx, req.(*GetDNSRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_ExportPCAP_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExportPCAPRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).ExportPCAP(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_ExportPCAP_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).ExportPCAP(ctx, req.(*ExportPCAPRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_GetDBStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetDBStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetDBStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetDBStats(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_QuerySQL_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SQLRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).QuerySQL(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_QuerySQL_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).QuerySQL(ctx, req.(*SQLRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_SetDBMaxSize_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DBMaxSizeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).SetDBMaxSize(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_SetDBMaxSize_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).SetDBMaxSize(ctx, req.(*DBMaxSizeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -372,12 +644,44 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DaemonUI_ToggleRule_Handler,
 		},
 		{
+			MethodName: "ConfirmRule",
+			Handler:    _DaemonUI_ConfirmRule_Handler,
+		},
+		{
 			MethodName: "GetStatistics",
 			Handler:    _DaemonUI_GetStatistics_Handler,
 		},
 		{
 			MethodName: "GetConnections",
 			Handler:    _DaemonUI_GetConnections_Handler,
+		},
+		{
+			MethodName: "SetPaused",
+			Handler:    _DaemonUI_SetPaused_Handler,
+		},
+		{
+			MethodName: "GetPaused",
+			Handler:    _DaemonUI_GetPaused_Handler,
+		},
+		{
+			MethodName: "GetDNSRecords",
+			Handler:    _DaemonUI_GetDNSRecords_Handler,
+		},
+		{
+			MethodName: "ExportPCAP",
+			Handler:    _DaemonUI_ExportPCAP_Handler,
+		},
+		{
+			MethodName: "GetDBStats",
+			Handler:    _DaemonUI_GetDBStats_Handler,
+		},
+		{
+			MethodName: "QuerySQL",
+			Handler:    _DaemonUI_QuerySQL_Handler,
+		},
+		{
+			MethodName: "SetDBMaxSize",
+			Handler:    _DaemonUI_SetDBMaxSize_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

@@ -6,7 +6,13 @@ declare global {
           GetVersion(): Promise<string>;
           GetDaemonStatus(): Promise<Record<string, unknown>>;
           GetRules(): Promise<Record<string, unknown>[]>;
-          GetConnections(limit: number): Promise<Record<string, unknown>[]>;
+          GetConnections(limit: number): Promise<Record<string, unknown>>;
+          GetConnectionsFiltered(
+            limit: number, offset: number,
+            process: string, dstHost: string, dstIP: string, dstPort: number,
+            verdict: string, protocol: string, search: string,
+            sinceMs: number, untilMs: number
+          ): Promise<Record<string, unknown>>;
           SubmitVerdict(
             connectionID: number,
             action: string,
@@ -16,16 +22,73 @@ declare global {
             name: string,
             action: string,
             operator: string,
-            operand: string
+            operand: string,
+            duration: string
+          ): Promise<void>;
+          AddRuleEx(
+            name: string,
+            action: string,
+            operator: string,
+            operand: string,
+            duration: string,
+            shadow: boolean,
+            trial: boolean
           ): Promise<void>;
           RemoveRule(id: string): Promise<void>;
           ToggleRule(id: string): Promise<void>;
+          ConfirmRule(id: string): Promise<void>;
           IsConnected(): Promise<boolean>;
+          SetPaused(paused: boolean): Promise<void>;
+          GetPaused(): Promise<boolean>;
+          Quit(): Promise<void>;
+          PromptDismissed(): Promise<void>;
+          IsPromptOnly(): Promise<boolean>;
+          GetStatusText(): Promise<string>;
+          LoadSettings(): Promise<Record<string, unknown>>;
+          SaveSettings(
+            daemonAddr: string,
+            defaultAction: string,
+            promptTimeout: number,
+            startMinimized: boolean
+          ): Promise<void>;
+          GetDNSRecords(limit: number): Promise<Record<string, unknown>>;
+          GetDNSRecordsFiltered(
+            limit: number, offset: number,
+            domain: string, process: string, ip: string, search: string,
+            sinceMs: number, untilMs: number
+          ): Promise<Record<string, unknown>>;
+          ExportPCAP(
+            process: string, dstHost: string, dstIP: string, dstPort: number,
+            verdict: string, protocol: string, search: string,
+            sinceMs: number, untilMs: number, maxPackets: number
+          ): Promise<Record<string, unknown>>;
+          GetDBStats(): Promise<Record<string, unknown>>;
+          QuerySQL(query: string, maxRows: number): Promise<Record<string, unknown>>;
+          SetDBMaxSize(sizeMB: number): Promise<void>;
+          GeoLookup(ip: string): Promise<Record<string, unknown> | null>;
+          GeoLookupBatch(
+            ips: string[]
+          ): Promise<Record<string, Record<string, unknown>>>;
+          GeoLookupHosts(
+            hosts: string[]
+          ): Promise<Record<string, Record<string, unknown>>>;
+          GeoLookupHome(): Promise<Record<string, unknown>>;
         };
       };
+    };
+    runtime: {
+      EventsOn(event: string, callback: (...args: any[]) => void): void;
+      EventsOff(event: string): void;
+      WindowHide(): void;
+      WindowShow(): void;
     };
   }
 }
 
-export const backend =
-  typeof window !== "undefined" ? window.go?.app?.App : undefined;
+export function getBackend() {
+  return typeof window !== "undefined" ? window.go?.app?.App : undefined;
+}
+
+export function getRuntime() {
+  return typeof window !== "undefined" ? window.runtime : undefined;
+}
