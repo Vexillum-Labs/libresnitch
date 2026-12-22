@@ -24,7 +24,7 @@ import (
 )
 
 var (
-	version       = "0.1.0-dev"
+	version       = "0.1.0-beta.1"
 	configDir     = flag.String("config", "/etc/libresnitch", "configuration directory")
 	logLevel      = flag.String("log-level", "info", "log level (debug, info, warn, error)")
 	queueNum      = flag.Int("queue-num", 0, "netfilter queue number")

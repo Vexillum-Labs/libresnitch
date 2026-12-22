@@ -1,4 +1,4 @@
-VERSION := 0.1.0-dev
+VERSION := 0.1.0-beta.1
 DAEMON_BIN := libresnitch-daemon
 UI_BIN := libresnitch-ui
 BUILD_DIR := build

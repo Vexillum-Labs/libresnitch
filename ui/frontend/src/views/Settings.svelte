@@ -162,7 +162,7 @@
   <div class="section">
     <h3>About</h3>
     <div class="about-info">
-      <div><strong>LibreSnitch</strong> v0.1.0-dev</div>
+      <div><strong>LibreSnitch</strong> v0.1.0-beta.1</div>
       <div class="muted">Application-level firewall for Linux</div>
       <div class="muted">License: GPLv3</div>
       <div class="muted">

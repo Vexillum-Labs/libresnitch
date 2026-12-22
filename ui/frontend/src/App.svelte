@@ -154,7 +154,7 @@
         <img src="/icon.svg" alt="LibreSnitch" class="logo-icon" />
         <div class="logo-text">
           <h1>LibreSnitch</h1>
-          <span class="version">v0.1.0</span>
+          <span class="version">v0.1.0-beta.1</span>
         </div>
         <svg class="logo-chevron" class:open={logoMenuOpen} viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
           <path d="M3 5l3 3 3-3" />
@@ -184,7 +184,7 @@
           <div class="menu-about">
             <span class="about-name">LibreSnitch</span>
             <a class="about-link" href="https://github.com/Vexillum-Labs/libresnitch/releases" target="_blank" onclick={(e) => { e.stopPropagation(); openURL("https://github.com/Vexillum-Labs/libresnitch/releases"); e.preventDefault(); }}>
-              v0.1.0 &middot; GPL-3.0
+              v0.1.0-beta.1 &middot; GPL-3.0
             </a>
           </div>
           <div class="menu-divider"></div>
