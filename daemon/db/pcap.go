@@ -102,8 +102,8 @@ func buildSyntheticPacket(row ConnectionRow) []byte {
 	binary.BigEndian.PutUint16(transport[2:], row.DstPort)
 
 	if isTCP {
-		transport[12] = 0x50 // data offset = 5 (20 bytes)
-		transport[13] = 0x02 // SYN flag
+		transport[12] = 0x50                              // data offset = 5 (20 bytes)
+		transport[13] = 0x02                              // SYN flag
 		binary.BigEndian.PutUint16(transport[14:], 65535) // window
 	} else {
 		binary.BigEndian.PutUint16(transport[4:], uint16(transportLen))

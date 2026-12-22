@@ -1,6 +1,7 @@
 package procmon
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -84,6 +85,9 @@ func (c *InodeCache) refresh() {
 			continue
 		}
 
+		if pid < 0 || pid > math.MaxInt32 {
+			continue
+		}
 		pid32 := int32(pid)
 		for _, fd := range fds {
 			link, err := os.Readlink(filepath.Join(fdPath, fd.Name()))

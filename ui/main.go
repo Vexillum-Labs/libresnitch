@@ -51,11 +51,11 @@ func main() {
 	application.StartSystray(trayIcon)
 
 	err := wails.Run(&options.App{
-		Title:             "LibreSnitch",
-		Width:             1024,
-		Height:            768,
-		MinWidth:          520,
-		MinHeight:         300,
+		Title:         "LibreSnitch",
+		Width:         1024,
+		Height:        768,
+		MinWidth:      520,
+		MinHeight:     300,
 		StartHidden:   startHidden,
 		OnBeforeClose: application.OnBeforeClose,
 		AssetServer: &assetserver.Options{

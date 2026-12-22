@@ -14,12 +14,12 @@ import (
 )
 
 type DB struct {
-	db         *sql.DB
-	maxSizeMB  int
-	dbPath     string
+	db        *sql.DB
+	maxSizeMB int
+	dbPath    string
 
-	connCount  atomic.Int64
-	dnsCount   atomic.Int64
+	connCount atomic.Int64
+	dnsCount  atomic.Int64
 
 	batchMu    sync.Mutex
 	connBatch  []ConnectionRow
