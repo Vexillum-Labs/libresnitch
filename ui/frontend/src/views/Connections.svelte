@@ -112,13 +112,11 @@
     }
   }
 
-  let dbLoaded = false;
+  let dbLoaded = $state(false);
 
   async function fetchConnections() {
     const api = await waitForBackend();
     try {
-      const connected = await api.IsConnected();
-      if (!connected) return;
       const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
       const result = await api.GetConnectionsFiltered(
         DISPLAY_LIMIT, 0,
@@ -135,7 +133,6 @@
       fetchCount++;
     } catch (e: any) {
       appLog.error("Connections", `fetchConnections failed: ${e?.message ?? e}`);
-      fetchCount++;
     }
   }
 

@@ -124,12 +124,12 @@
       {#if processPath}
         <div class="row">
           <span class="label">Path</span>
-          <span class="value mono">{processPath}</span>
+          <span class="value mono truncate" title={processPath}>{processPath}</span>
         </div>
       {/if}
       <div class="row">
         <span class="label">Destination</span>
-        <span class="value mono">{destHost}:{destPort}</span>
+        <span class="value mono truncate" title="{destHost}:{destPort}">{destHost}:{destPort}</span>
       </div>
       <div class="row">
         <span class="label">Protocol</span>
@@ -138,7 +138,7 @@
       {#if connection.process?.cmdline}
         <div class="row">
           <span class="label">Command</span>
-          <span class="value mono small">{connection.process.cmdline}</span>
+          <span class="value mono small truncate" title={connection.process.cmdline}>{connection.process.cmdline}</span>
         </div>
       {/if}
       {#if connection.process?.pid}
@@ -253,6 +253,7 @@
     max-height: 100vh;
     border: none;
     border-radius: 0;
+    overflow: hidden;
   }
 
   .header {
@@ -316,7 +317,13 @@
   .value {
     color: #e1e4e8;
     font-weight: 500;
-    word-break: break-all;
+    min-width: 0;
+  }
+
+  .truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .mono { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.85rem; }
@@ -374,6 +381,12 @@
     color: #58a6ff;
     font-family: "SF Mono", "Fira Code", monospace;
     font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+    display: inline-block;
+    vertical-align: middle;
   }
 
   .trial-toggle {

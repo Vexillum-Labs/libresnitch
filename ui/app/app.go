@@ -188,7 +188,9 @@ func (a *App) showForPrompt() {
 			a.savedH = h
 			a.mu.Unlock()
 		}
-		runtime.WindowSetSize(a.ctx, 516, 440)
+		runtime.WindowSetMinSize(a.ctx, 520, 500)
+		runtime.WindowSetMaxSize(a.ctx, 520, 500)
+		runtime.WindowSetSize(a.ctx, 520, 500)
 		runtime.WindowCenter(a.ctx)
 		runtime.WindowShow(a.ctx)
 		runtime.WindowSetAlwaysOnTop(a.ctx, true)
@@ -215,6 +217,8 @@ func (a *App) PromptDismissed() {
 		a.windowVisible = false
 		w, h := a.savedW, a.savedH
 		a.mu.Unlock()
+		runtime.WindowSetMinSize(a.ctx, 520, 300)
+		runtime.WindowSetMaxSize(a.ctx, 0, 0)
 		runtime.WindowHide(a.ctx)
 		runtime.WindowSetSize(a.ctx, w, h)
 	} else {
@@ -249,7 +253,7 @@ func (a *App) IsConnected() bool {
 }
 
 func (a *App) GetVersion() string {
-	return "0.1.0-dev"
+	return "0.1.0-beta.1"
 }
 
 func (a *App) GetDaemonStatus() map[string]any {
