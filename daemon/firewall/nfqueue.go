@@ -2,9 +2,7 @@ package firewall
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
-	"net"
 	"time"
 
 	nfqueue "github.com/florianl/go-nfqueue/v2"
@@ -19,7 +17,8 @@ const defaultQueueNum = 0
 
 type NFQueueInterceptor struct {
 	queueNum uint16
-	nf       *nfqueue.Nfqueue
+	nf4      *nfqueue.Nfqueue
+	nf6      *nfqueue.Nfqueue
 	connCh   chan *core.Connection
 	ctx      context.Context
 	cancel   context.CancelFunc
@@ -39,22 +38,6 @@ func NewNFQueueInterceptor(queueNum uint16) *NFQueueInterceptor {
 func (i *NFQueueInterceptor) Start() error {
 	i.ctx, i.cancel = context.WithCancel(context.Background())
 
-	cfg := nfqueue.Config{
-		NfQueue:      i.queueNum,
-		MaxPacketLen: 0xFFFF,
-		MaxQueueLen:  0xFF,
-		Copymode:     nfqueue.NfQnlCopyPacket,
-		AfFamily:     uint8(unix.AF_INET),
-		ReadTimeout:  100 * time.Millisecond,
-		WriteTimeout: 100 * time.Millisecond,
-	}
-
-	nf, err := nfqueue.Open(&cfg)
-	if err != nil {
-		return fmt.Errorf("open nfqueue: %w", err)
-	}
-	i.nf = nf
-
 	fn := func(a nfqueue.Attribute) int {
 		conn := i.parsePacket(a)
 		if conn != nil {
@@ -65,23 +48,57 @@ func (i *NFQueueInterceptor) Start() error {
 		}
 		return 0
 	}
+	errFn := func(e error) int { return 0 }
 
-	if err := nf.RegisterWithErrorFunc(i.ctx, fn, func(e error) int {
-		return 0
-	}); err != nil {
-		nf.Close()
-		return fmt.Errorf("register nfqueue handler: %w", err)
+	nf4, err := i.openQueue(unix.AF_INET, fn, errFn)
+	if err != nil {
+		return fmt.Errorf("open nfqueue (IPv4): %w", err)
 	}
+	i.nf4 = nf4
+
+	nf6, err := i.openQueue(unix.AF_INET6, fn, errFn)
+	if err != nil {
+		nf4.Close()
+		return fmt.Errorf("open nfqueue (IPv6): %w", err)
+	}
+	i.nf6 = nf6
 
 	return nil
+}
+
+func (i *NFQueueInterceptor) openQueue(af uint8, fn func(nfqueue.Attribute) int, errFn func(error) int) (*nfqueue.Nfqueue, error) {
+	cfg := nfqueue.Config{
+		NfQueue:      i.queueNum,
+		MaxPacketLen: 0xFFFF,
+		MaxQueueLen:  0xFF,
+		Copymode:     nfqueue.NfQnlCopyPacket,
+		AfFamily:     af,
+		ReadTimeout:  100 * time.Millisecond,
+		WriteTimeout: 100 * time.Millisecond,
+	}
+
+	nf, err := nfqueue.Open(&cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := nf.RegisterWithErrorFunc(i.ctx, fn, errFn); err != nil {
+		nf.Close()
+		return nil, err
+	}
+
+	return nf, nil
 }
 
 func (i *NFQueueInterceptor) Stop() {
 	if i.cancel != nil {
 		i.cancel()
 	}
-	if i.nf != nil {
-		i.nf.Close()
+	if i.nf4 != nil {
+		i.nf4.Close()
+	}
+	if i.nf6 != nil {
+		i.nf6.Close()
 	}
 	close(i.connCh)
 }
@@ -91,14 +108,17 @@ func (i *NFQueueInterceptor) Connections() <-chan *core.Connection {
 }
 
 func (i *NFQueueInterceptor) SetVerdict(packetID uint32, verdict core.Verdict) error {
+	var nfVerdict int
 	switch verdict {
 	case core.VerdictAllow:
-		return i.nf.SetVerdict(packetID, nfqueue.NfAccept)
-	case core.VerdictDeny:
-		return i.nf.SetVerdict(packetID, nfqueue.NfDrop)
+		nfVerdict = nfqueue.NfAccept
 	default:
-		return i.nf.SetVerdict(packetID, nfqueue.NfDrop)
+		nfVerdict = nfqueue.NfDrop
 	}
+	if err := i.nf4.SetVerdict(packetID, nfVerdict); err != nil {
+		return i.nf6.SetVerdict(packetID, nfVerdict)
+	}
+	return nil
 }
 
 func (i *NFQueueInterceptor) parsePacket(a nfqueue.Attribute) *core.Connection {
@@ -166,12 +186,4 @@ func (i *NFQueueInterceptor) parseTransport(packet gopacket.Packet, conn *core.C
 		conn.SrcPort = uint16(udp.SrcPort)
 		conn.DstPort = uint16(udp.DstPort)
 	}
-}
-
-func ipToUint32(ip net.IP) uint32 {
-	ip = ip.To4()
-	if ip == nil {
-		return 0
-	}
-	return binary.BigEndian.Uint32(ip)
 }
