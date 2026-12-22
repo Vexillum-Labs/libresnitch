@@ -4,33 +4,24 @@ Application-level firewall for Linux. Intercepts outbound connections via NFQueu
 
 ## Architecture
 
-- **Daemon** (`daemon/`): Go binary, runs as root. NFQueue interceptor, eBPF process tracker, DNS sniffer, gRPC server, rules engine.
+- **Daemon** (`daemon/`): Go binary, runs as root. NFQueue interceptor (IPv4 + IPv6), eBPF process tracker, DNS sniffer, gRPC server, rules engine.
 - **UI** (`ui/`): Wails v2 desktop app. Go backend talks gRPC to daemon, Svelte 5 frontend.
 - **Proto** (`proto/`): gRPC service definition. Generated Go code is committed.
 - **eBPF** (`ebpf_prog/`): Optional C program for fast PID resolution at kernel level.
 
-## Build
+## Quick reference
 
 ```bash
-make all          # proto + daemon + ui
+make all          # build daemon + ui
 make daemon       # daemon only
-make ui           # frontend npm install + build, then Go binary
-make proto        # regenerate protobuf (requires protoc + go plugins)
+make ui           # frontend + Go binary
 make dev          # wails dev mode with hot reload
-```
-
-## Test
-
-```bash
-go test ./daemon/...     # all daemon tests
-go test ./internal/...   # config, logger tests
-```
-
-## Lint
-
-```bash
-go vet ./daemon/... ./internal/... ./proto/...
-gofmt -l .
+make proto        # regenerate protobuf
+make test         # go test ./daemon/... ./internal/...
+make lint         # go vet + gofmt check
+make run          # start daemon (sudo) + UI together
+make stop         # kill daemon + UI + clean iptables
+make install      # install system-wide
 ```
 
 ## Key conventions
@@ -43,3 +34,18 @@ gofmt -l .
 - DNS tracker entries expire based on TTL (minimum 60s)
 - The daemon requires root (NFQueue + iptables)
 - UI connects to daemon via gRPC on localhost:50051 by default
+- NFQueue uses queue N for IPv4 and queue N+1 for IPv6
+
+## CI/CD security
+
+- All GitHub Actions are pinned to commit SHAs, not version tags
+- Go tool installs use exact versions, never `@latest`
+- Dependabot monitors go modules, npm packages, and GitHub Actions
+
+## Agents
+
+Custom agents are defined in `.claude/agents/`:
+
+- **build** — build, test, lint workflows and requirements
+- **release** — version bumping, tagging, release process
+- **security-audit** — vulnerability scanning for code and dependencies
