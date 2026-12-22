@@ -9,7 +9,7 @@ LibreSnitch is a security tool that runs with elevated privileges (root for the 
 Instead, report them privately via one of these channels:
 
 - **GitHub Security Advisories**: [Report a vulnerability](https://github.com/Vexillum-Labs/libresnitch/security/advisories/new)
-- **Email**: security@vexillum.dev
+- **Email**: security@vexillumlabs.org
 
 ### What to include
 
