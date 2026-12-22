@@ -31,16 +31,16 @@ func NewIPTables(queueNum uint16) (*IPTables, error) {
 }
 
 func (f *IPTables) Enable() error {
-	if err := f.enableFamily(f.ipt4); err != nil {
+	if err := f.enableFamily(f.ipt4, f.queueNum); err != nil {
 		return fmt.Errorf("iptables: %w", err)
 	}
-	if err := f.enableFamily(f.ipt6); err != nil {
+	if err := f.enableFamily(f.ipt6, f.queueNum+1); err != nil {
 		return fmt.Errorf("ip6tables: %w", err)
 	}
 	return nil
 }
 
-func (f *IPTables) enableFamily(ipt *iptables.IPTables) error {
+func (f *IPTables) enableFamily(ipt *iptables.IPTables, queueNum uint16) error {
 	exists, err := ipt.ChainExists(table, chainName)
 	if err != nil {
 		return fmt.Errorf("check chain: %w", err)
@@ -51,7 +51,7 @@ func (f *IPTables) enableFamily(ipt *iptables.IPTables) error {
 		}
 	}
 
-	queueStr := strconv.Itoa(int(f.queueNum))
+	queueStr := strconv.Itoa(int(queueNum))
 
 	if err := ipt.AppendUnique(table, chainName, "-m", "conntrack", "--ctstate", "NEW", "-j", "NFQUEUE", "--queue-num", queueStr, "--queue-bypass"); err != nil {
 		return fmt.Errorf("add nfqueue rule: %w", err)

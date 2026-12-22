@@ -50,13 +50,13 @@ func (i *NFQueueInterceptor) Start() error {
 	}
 	errFn := func(e error) int { return 0 }
 
-	nf4, err := i.openQueue(unix.AF_INET, fn, errFn)
+	nf4, err := i.openQueue(i.queueNum, unix.AF_INET, fn, errFn)
 	if err != nil {
 		return fmt.Errorf("open nfqueue (IPv4): %w", err)
 	}
 	i.nf4 = nf4
 
-	nf6, err := i.openQueue(unix.AF_INET6, fn, errFn)
+	nf6, err := i.openQueue(i.queueNum+1, unix.AF_INET6, fn, errFn)
 	if err != nil {
 		nf4.Close()
 		return fmt.Errorf("open nfqueue (IPv6): %w", err)
@@ -66,9 +66,9 @@ func (i *NFQueueInterceptor) Start() error {
 	return nil
 }
 
-func (i *NFQueueInterceptor) openQueue(af uint8, fn func(nfqueue.Attribute) int, errFn func(error) int) (*nfqueue.Nfqueue, error) {
+func (i *NFQueueInterceptor) openQueue(queueNum uint16, af uint8, fn func(nfqueue.Attribute) int, errFn func(error) int) (*nfqueue.Nfqueue, error) {
 	cfg := nfqueue.Config{
-		NfQueue:      i.queueNum,
+		NfQueue:      queueNum,
 		MaxPacketLen: 0xFFFF,
 		MaxQueueLen:  0xFF,
 		Copymode:     nfqueue.NfQnlCopyPacket,
