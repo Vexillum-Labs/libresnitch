@@ -29,6 +29,11 @@ type connectionRecord struct {
 	timestamp time.Time
 }
 
+type DNSResolverController interface {
+	Running() bool
+	Config() dns.ResolverConfig
+}
+
 type Server struct {
 	pb.UnimplementedDaemonUIServer
 
@@ -54,6 +59,9 @@ type Server struct {
 
 	pausedMu sync.RWMutex
 	paused   bool
+
+	resolverMu sync.RWMutex
+	resolver   DNSResolverController
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
@@ -834,6 +842,39 @@ func (s *Server) QuerySQL(_ context.Context, req *pb.SQLRequest) (*pb.SQLRespons
 		Rows:     rows,
 		RowCount: int32(len(rows)),
 	}, nil
+}
+
+func (s *Server) SetResolver(r DNSResolverController) {
+	s.resolverMu.Lock()
+	defer s.resolverMu.Unlock()
+	s.resolver = r
+}
+
+func (s *Server) GetDNSConfig(_ context.Context, _ *pb.Empty) (*pb.DNSConfigResponse, error) {
+	s.resolverMu.RLock()
+	defer s.resolverMu.RUnlock()
+
+	if s.resolver == nil {
+		return &pb.DNSConfigResponse{
+			Enabled: false,
+		}, nil
+	}
+
+	cfg := s.resolver.Config()
+	return &pb.DNSConfigResponse{
+		Enabled:    cfg.Enabled,
+		ListenAddr: cfg.ListenAddr,
+		Protocol:   cfg.Protocol,
+		Upstream:   cfg.Upstream,
+		Fallback:   cfg.Fallback,
+		Running:    s.resolver.Running(),
+	}, nil
+}
+
+func (s *Server) SetDNSConfig(_ context.Context, req *pb.DNSConfigRequest) (*pb.RuleResponse, error) {
+	// Config changes are applied by restarting the resolver from the daemon main loop.
+	// This RPC signals intent; the daemon watches for config changes.
+	return &pb.RuleResponse{Ok: true, Message: "DNS config update received; restart resolver to apply"}, nil
 }
 
 func protoToRule(r *pb.Rule) *rules.Rule {

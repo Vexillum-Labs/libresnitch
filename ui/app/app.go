@@ -713,6 +713,43 @@ func (a *App) SaveSettings(daemonAddr string, defaultAction string, promptTimeou
 	return os.WriteFile(path, data, 0644)
 }
 
+func (a *App) GetDNSConfig() (map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.GetDNSConfig(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"enabled":     resp.Enabled,
+		"listen_addr": resp.ListenAddr,
+		"protocol":    resp.Protocol,
+		"upstream":    resp.Upstream,
+		"fallback":    resp.Fallback,
+		"running":     resp.Running,
+	}, nil
+}
+
+func (a *App) SetDNSConfig(enabled bool, protocol, upstream, fallback string) error {
+	if !a.IsConnected() {
+		return fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.SetDNSConfig(context.Background(), &pb.DNSConfigRequest{
+		Enabled:  enabled,
+		Protocol: protocol,
+		Upstream: upstream,
+		Fallback: fallback,
+	})
+	if err != nil {
+		return err
+	}
+	if !resp.Ok {
+		return fmt.Errorf("%s", resp.Message)
+	}
+	return nil
+}
+
 func connToMap(c *pb.Connection) map[string]any {
 	m := map[string]any{
 		"id":       c.Id,

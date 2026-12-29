@@ -35,6 +35,8 @@ const (
 	DaemonUI_GetDBStats_FullMethodName     = "/libresnitch.DaemonUI/GetDBStats"
 	DaemonUI_QuerySQL_FullMethodName       = "/libresnitch.DaemonUI/QuerySQL"
 	DaemonUI_SetDBMaxSize_FullMethodName   = "/libresnitch.DaemonUI/SetDBMaxSize"
+	DaemonUI_GetDNSConfig_FullMethodName   = "/libresnitch.DaemonUI/GetDNSConfig"
+	DaemonUI_SetDNSConfig_FullMethodName   = "/libresnitch.DaemonUI/SetDNSConfig"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -57,6 +59,9 @@ type DaemonUIClient interface {
 	GetDBStats(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DBStatsResponse, error)
 	QuerySQL(ctx context.Context, in *SQLRequest, opts ...grpc.CallOption) (*SQLResponse, error)
 	SetDBMaxSize(ctx context.Context, in *DBMaxSizeRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	// DNS resolver management
+	GetDNSConfig(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DNSConfigResponse, error)
+	SetDNSConfig(ctx context.Context, in *DNSConfigRequest, opts ...grpc.CallOption) (*RuleResponse, error)
 }
 
 type daemonUIClient struct {
@@ -236,6 +241,26 @@ func (c *daemonUIClient) SetDBMaxSize(ctx context.Context, in *DBMaxSizeRequest,
 	return out, nil
 }
 
+func (c *daemonUIClient) GetDNSConfig(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DNSConfigResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DNSConfigResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_GetDNSConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) SetDNSConfig(ctx context.Context, in *DNSConfigRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_SetDNSConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -256,6 +281,9 @@ type DaemonUIServer interface {
 	GetDBStats(context.Context, *Empty) (*DBStatsResponse, error)
 	QuerySQL(context.Context, *SQLRequest) (*SQLResponse, error)
 	SetDBMaxSize(context.Context, *DBMaxSizeRequest) (*RuleResponse, error)
+	// DNS resolver management
+	GetDNSConfig(context.Context, *Empty) (*DNSConfigResponse, error)
+	SetDNSConfig(context.Context, *DNSConfigRequest) (*RuleResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -313,6 +341,12 @@ func (UnimplementedDaemonUIServer) QuerySQL(context.Context, *SQLRequest) (*SQLR
 }
 func (UnimplementedDaemonUIServer) SetDBMaxSize(context.Context, *DBMaxSizeRequest) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetDBMaxSize not implemented")
+}
+func (UnimplementedDaemonUIServer) GetDNSConfig(context.Context, *Empty) (*DNSConfigResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDNSConfig not implemented")
+}
+func (UnimplementedDaemonUIServer) SetDNSConfig(context.Context, *DNSConfigRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDNSConfig not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -616,6 +650,42 @@ func _DaemonUI_SetDBMaxSize_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_GetDNSConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetDNSConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetDNSConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetDNSConfig(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_SetDNSConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DNSConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).SetDNSConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_SetDNSConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).SetDNSConfig(ctx, req.(*DNSConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -682,6 +752,14 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetDBMaxSize",
 			Handler:    _DaemonUI_SetDBMaxSize_Handler,
+		},
+		{
+			MethodName: "GetDNSConfig",
+			Handler:    _DaemonUI_GetDNSConfig_Handler,
+		},
+		{
+			MethodName: "SetDNSConfig",
+			Handler:    _DaemonUI_SetDNSConfig_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

@@ -6,15 +6,24 @@ import (
 	"path/filepath"
 )
 
+type DNSConfig struct {
+	Enabled    bool   `json:"enabled"`
+	ListenAddr string `json:"listen_addr"`
+	Protocol   string `json:"protocol"` // "doh", "dot", "plain"
+	Upstream   string `json:"upstream"`
+	Fallback   string `json:"fallback"`
+}
+
 type Config struct {
-	LogLevel       string `json:"log_level"`
-	RulesDir       string `json:"rules_dir"`
-	UISocket       string `json:"ui_socket"`
-	DefaultAction  string `json:"default_action"`
-	DefaultTimeout int    `json:"default_timeout"`
-	Interceptor    string `json:"interceptor"`
-	DBPath         string `json:"db_path"`
-	DBMaxSizeMB    int    `json:"db_max_size_mb"`
+	LogLevel       string    `json:"log_level"`
+	RulesDir       string    `json:"rules_dir"`
+	UISocket       string    `json:"ui_socket"`
+	DefaultAction  string    `json:"default_action"`
+	DefaultTimeout int       `json:"default_timeout"`
+	Interceptor    string    `json:"interceptor"`
+	DBPath         string    `json:"db_path"`
+	DBMaxSizeMB    int       `json:"db_max_size_mb"`
+	DNS            DNSConfig `json:"dns"`
 }
 
 func Default() *Config {
@@ -27,6 +36,13 @@ func Default() *Config {
 		Interceptor:    "ebpf",
 		DBPath:         "/var/lib/libresnitch/libresnitch.db",
 		DBMaxSizeMB:    256,
+		DNS: DNSConfig{
+			Enabled:    false,
+			ListenAddr: "127.0.0.53:53",
+			Protocol:   "doh",
+			Upstream:   "https://cloudflare-dns.com/dns-query",
+			Fallback:   "1.1.1.1:53",
+		},
 	}
 }
 
