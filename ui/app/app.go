@@ -1094,6 +1094,42 @@ func (a *App) AddSplitRoute(processPath, tunnelName string) (map[string]any, err
 	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
 }
 
+func (a *App) GetProxyStatus() (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.GetProxyStatus(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"socks5_running":     resp.Socks5Running,
+		"socks5_addr":        resp.Socks5Addr,
+		"socks5_connections": resp.Socks5Connections,
+		"http_running":       resp.HttpRunning,
+		"http_addr":          resp.HttpAddr,
+		"http_connections":   resp.HttpConnections,
+	}, nil
+}
+
+func (a *App) SetProxyConfig(socks5Enabled bool, socks5Addr, socks5Upstream string, httpEnabled bool, httpAddr, httpUpstream string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.SetProxyConfig(context.Background(), &pb.ProxyConfigRequest{
+		Socks5Enabled:  socks5Enabled,
+		Socks5Addr:     socks5Addr,
+		Socks5Upstream: socks5Upstream,
+		HttpEnabled:    httpEnabled,
+		HttpAddr:       httpAddr,
+		HttpUpstream:   httpUpstream,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
 func (a *App) StartDNSCrypt() (map[string]any, error) {
 	if a.client == nil {
 		return nil, fmt.Errorf("not connected")
