@@ -74,6 +74,7 @@ type Server struct {
 	tunnelMgr   *tunnel.Manager
 	splitTunnel *tunnel.SplitTunneling
 	multiHopMgr *tunnel.MultiHopManager
+	dnsCryptMgr *dns.DNSCryptManager
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
@@ -1177,4 +1178,77 @@ func (s *Server) DisconnectMultiHopChain(_ context.Context, req *pb.TunnelName) 
 		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
 	}
 	return &pb.RuleResponse{Ok: true, Message: "chain disconnected: " + req.Name}, nil
+}
+
+func (s *Server) SetDNSCryptManager(mgr *dns.DNSCryptManager) {
+	s.dnsCryptMgr = mgr
+}
+
+func (s *Server) GetDNSCryptStatus(_ context.Context, _ *pb.Empty) (*pb.DNSCryptStatusResponse, error) {
+	if s.dnsCryptMgr == nil {
+		return &pb.DNSCryptStatusResponse{}, nil
+	}
+	servers := s.dnsCryptMgr.ListServers()
+	resp := &pb.DNSCryptStatusResponse{
+		Running:    s.dnsCryptMgr.IsRunning(),
+		ListenAddr: s.dnsCryptMgr.ListenAddr(),
+	}
+	for _, srv := range servers {
+		resp.Servers = append(resp.Servers, &pb.DNSCryptServerInfo{
+			Name:      srv.Name,
+			Stamp:     srv.Stamp,
+			IsDefault: srv.IsDefault,
+		})
+	}
+	return resp, nil
+}
+
+func (s *Server) AddDNSCryptServer(_ context.Context, req *pb.DNSCryptServerRequest) (*pb.RuleResponse, error) {
+	if s.dnsCryptMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "dnscrypt not initialized"}, nil
+	}
+	if err := s.dnsCryptMgr.AddServer(req.Name, req.Stamp); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "server added: " + req.Name}, nil
+}
+
+func (s *Server) RemoveDNSCryptServer(_ context.Context, req *pb.NameRequest) (*pb.RuleResponse, error) {
+	if s.dnsCryptMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "dnscrypt not initialized"}, nil
+	}
+	if err := s.dnsCryptMgr.RemoveServer(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "server removed: " + req.Name}, nil
+}
+
+func (s *Server) SetDNSCryptDefault(_ context.Context, req *pb.NameRequest) (*pb.RuleResponse, error) {
+	if s.dnsCryptMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "dnscrypt not initialized"}, nil
+	}
+	if err := s.dnsCryptMgr.SetDefault(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "default set: " + req.Name}, nil
+}
+
+func (s *Server) StartDNSCrypt(_ context.Context, _ *pb.Empty) (*pb.RuleResponse, error) {
+	if s.dnsCryptMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "dnscrypt not initialized"}, nil
+	}
+	if err := s.dnsCryptMgr.Start(); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "dnscrypt-proxy started"}, nil
+}
+
+func (s *Server) StopDNSCrypt(_ context.Context, _ *pb.Empty) (*pb.RuleResponse, error) {
+	if s.dnsCryptMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "dnscrypt not initialized"}, nil
+	}
+	if err := s.dnsCryptMgr.Stop(); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "dnscrypt-proxy stopped"}, nil
 }

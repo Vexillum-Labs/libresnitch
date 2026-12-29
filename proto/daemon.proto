@@ -45,6 +45,14 @@ service DaemonUI {
   rpc RemoveMultiHopChain(TunnelName) returns (RuleResponse);
   rpc ConnectMultiHopChain(TunnelName) returns (RuleResponse);
   rpc DisconnectMultiHopChain(TunnelName) returns (RuleResponse);
+
+  // DNSCrypt management
+  rpc GetDNSCryptStatus(Empty) returns (DNSCryptStatusResponse);
+  rpc AddDNSCryptServer(DNSCryptServerRequest) returns (RuleResponse);
+  rpc RemoveDNSCryptServer(NameRequest) returns (RuleResponse);
+  rpc SetDNSCryptDefault(NameRequest) returns (RuleResponse);
+  rpc StartDNSCrypt(Empty) returns (RuleResponse);
+  rpc StopDNSCrypt(Empty) returns (RuleResponse);
 }
 
 message SubscribeRequest {}
@@ -343,4 +351,25 @@ message MultiHopChainState {
 
 message MultiHopChainList {
   repeated MultiHopChainState chains = 1;
+}
+
+message NameRequest {
+  string name = 1;
+}
+
+message DNSCryptServerRequest {
+  string name = 1;
+  string stamp = 2;
+}
+
+message DNSCryptServerInfo {
+  string name = 1;
+  string stamp = 2;
+  bool is_default = 3;
+}
+
+message DNSCryptStatusResponse {
+  bool running = 1;
+  string listen_addr = 2;
+  repeated DNSCryptServerInfo servers = 3;
 }

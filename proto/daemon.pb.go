@@ -3009,6 +3009,222 @@ func (x *MultiHopChainList) GetChains() []*MultiHopChainState {
 	return nil
 }
 
+type NameRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NameRequest) Reset() {
+	*x = NameRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NameRequest) ProtoMessage() {}
+
+func (x *NameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NameRequest.ProtoReflect.Descriptor instead.
+func (*NameRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *NameRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type DNSCryptServerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Stamp         string                 `protobuf:"bytes,2,opt,name=stamp,proto3" json:"stamp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSCryptServerRequest) Reset() {
+	*x = DNSCryptServerRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSCryptServerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSCryptServerRequest) ProtoMessage() {}
+
+func (x *DNSCryptServerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSCryptServerRequest.ProtoReflect.Descriptor instead.
+func (*DNSCryptServerRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *DNSCryptServerRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DNSCryptServerRequest) GetStamp() string {
+	if x != nil {
+		return x.Stamp
+	}
+	return ""
+}
+
+type DNSCryptServerInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Stamp         string                 `protobuf:"bytes,2,opt,name=stamp,proto3" json:"stamp,omitempty"`
+	IsDefault     bool                   `protobuf:"varint,3,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSCryptServerInfo) Reset() {
+	*x = DNSCryptServerInfo{}
+	mi := &file_proto_daemon_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSCryptServerInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSCryptServerInfo) ProtoMessage() {}
+
+func (x *DNSCryptServerInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSCryptServerInfo.ProtoReflect.Descriptor instead.
+func (*DNSCryptServerInfo) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *DNSCryptServerInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DNSCryptServerInfo) GetStamp() string {
+	if x != nil {
+		return x.Stamp
+	}
+	return ""
+}
+
+func (x *DNSCryptServerInfo) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
+}
+
+type DNSCryptStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Running       bool                   `protobuf:"varint,1,opt,name=running,proto3" json:"running,omitempty"`
+	ListenAddr    string                 `protobuf:"bytes,2,opt,name=listen_addr,json=listenAddr,proto3" json:"listen_addr,omitempty"`
+	Servers       []*DNSCryptServerInfo  `protobuf:"bytes,3,rep,name=servers,proto3" json:"servers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSCryptStatusResponse) Reset() {
+	*x = DNSCryptStatusResponse{}
+	mi := &file_proto_daemon_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSCryptStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSCryptStatusResponse) ProtoMessage() {}
+
+func (x *DNSCryptStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSCryptStatusResponse.ProtoReflect.Descriptor instead.
+func (*DNSCryptStatusResponse) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *DNSCryptStatusResponse) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+func (x *DNSCryptStatusResponse) GetListenAddr() string {
+	if x != nil {
+		return x.ListenAddr
+	}
+	return ""
+}
+
+func (x *DNSCryptStatusResponse) GetServers() []*DNSCryptServerInfo {
+	if x != nil {
+		return x.Servers
+	}
+	return nil
+}
+
 var File_proto_daemon_proto protoreflect.FileDescriptor
 
 const file_proto_daemon_proto_rawDesc = "" +
@@ -3241,7 +3457,22 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\x06active\x18\x02 \x01(\bR\x06active\x12,\n" +
 	"\x04hops\x18\x03 \x03(\v2\x18.libresnitch.MultiHopHopR\x04hops\"L\n" +
 	"\x11MultiHopChainList\x127\n" +
-	"\x06chains\x18\x01 \x03(\v2\x1f.libresnitch.MultiHopChainStateR\x06chains*?\n" +
+	"\x06chains\x18\x01 \x03(\v2\x1f.libresnitch.MultiHopChainStateR\x06chains\"!\n" +
+	"\vNameRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"A\n" +
+	"\x15DNSCryptServerRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05stamp\x18\x02 \x01(\tR\x05stamp\"]\n" +
+	"\x12DNSCryptServerInfo\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05stamp\x18\x02 \x01(\tR\x05stamp\x12\x1d\n" +
+	"\n" +
+	"is_default\x18\x03 \x01(\bR\tisDefault\"\x8e\x01\n" +
+	"\x16DNSCryptStatusResponse\x12\x18\n" +
+	"\arunning\x18\x01 \x01(\bR\arunning\x12\x1f\n" +
+	"\vlisten_addr\x18\x02 \x01(\tR\n" +
+	"listenAddr\x129\n" +
+	"\aservers\x18\x03 \x03(\v2\x1f.libresnitch.DNSCryptServerInfoR\aservers*?\n" +
 	"\x06Action\x12\x12\n" +
 	"\x0eACTION_UNKNOWN\x10\x00\x12\x10\n" +
 	"\fACTION_ALLOW\x10\x01\x12\x0f\n" +
@@ -3249,7 +3480,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bDuration\x12\x11\n" +
 	"\rDURATION_ONCE\x10\x00\x12\x14\n" +
 	"\x10DURATION_SESSION\x10\x01\x12\x13\n" +
-	"\x0fDURATION_ALWAYS\x10\x022\x8c\x12\n" +
+	"\x0fDURATION_ALWAYS\x10\x022\xc5\x15\n" +
 	"\bDaemonUI\x12@\n" +
 	"\tSubscribe\x12\x1d.libresnitch.SubscribeRequest\x1a\x12.libresnitch.Event0\x01\x12@\n" +
 	"\rSubmitVerdict\x12\x14.libresnitch.Verdict\x1a\x19.libresnitch.RuleResponse\x12A\n" +
@@ -3288,7 +3519,13 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\x10AddMultiHopChain\x12!.libresnitch.MultiHopChainRequest\x1a\x19.libresnitch.RuleResponse\x12I\n" +
 	"\x13RemoveMultiHopChain\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12J\n" +
 	"\x14ConnectMultiHopChain\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12M\n" +
-	"\x17DisconnectMultiHopChain\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
+	"\x17DisconnectMultiHopChain\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12L\n" +
+	"\x11GetDNSCryptStatus\x12\x12.libresnitch.Empty\x1a#.libresnitch.DNSCryptStatusResponse\x12R\n" +
+	"\x11AddDNSCryptServer\x12\".libresnitch.DNSCryptServerRequest\x1a\x19.libresnitch.RuleResponse\x12K\n" +
+	"\x14RemoveDNSCryptServer\x12\x18.libresnitch.NameRequest\x1a\x19.libresnitch.RuleResponse\x12I\n" +
+	"\x12SetDNSCryptDefault\x12\x18.libresnitch.NameRequest\x1a\x19.libresnitch.RuleResponse\x12>\n" +
+	"\rStartDNSCrypt\x12\x12.libresnitch.Empty\x1a\x19.libresnitch.RuleResponse\x12=\n" +
+	"\fStopDNSCrypt\x12\x12.libresnitch.Empty\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
 
 var (
 	file_proto_daemon_proto_rawDescOnce sync.Once
@@ -3303,55 +3540,59 @@ func file_proto_daemon_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_daemon_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_proto_daemon_proto_goTypes = []any{
-	(Action)(0),                   // 0: libresnitch.Action
-	(Duration)(0),                 // 1: libresnitch.Duration
-	(*SubscribeRequest)(nil),      // 2: libresnitch.SubscribeRequest
-	(*Event)(nil),                 // 3: libresnitch.Event
-	(*Connection)(nil),            // 4: libresnitch.Connection
-	(*ProcessInfo)(nil),           // 5: libresnitch.ProcessInfo
-	(*Verdict)(nil),               // 6: libresnitch.Verdict
-	(*Rule)(nil),                  // 7: libresnitch.Rule
-	(*RuleID)(nil),                // 8: libresnitch.RuleID
-	(*ListRulesRequest)(nil),      // 9: libresnitch.ListRulesRequest
-	(*RuleList)(nil),              // 10: libresnitch.RuleList
-	(*RuleResponse)(nil),          // 11: libresnitch.RuleResponse
-	(*StatsRequest)(nil),          // 12: libresnitch.StatsRequest
-	(*Statistics)(nil),            // 13: libresnitch.Statistics
-	(*DaemonStatus)(nil),          // 14: libresnitch.DaemonStatus
-	(*Empty)(nil),                 // 15: libresnitch.Empty
-	(*PauseRequest)(nil),          // 16: libresnitch.PauseRequest
-	(*PauseStatus)(nil),           // 17: libresnitch.PauseStatus
-	(*ConnectionRecord)(nil),      // 18: libresnitch.ConnectionRecord
-	(*GetConnectionsRequest)(nil), // 19: libresnitch.GetConnectionsRequest
-	(*ConnectionList)(nil),        // 20: libresnitch.ConnectionList
-	(*GetDNSRequest)(nil),         // 21: libresnitch.GetDNSRequest
-	(*DNSRecord)(nil),             // 22: libresnitch.DNSRecord
-	(*DNSRecordList)(nil),         // 23: libresnitch.DNSRecordList
-	(*ExportPCAPRequest)(nil),     // 24: libresnitch.ExportPCAPRequest
-	(*ExportPCAPResponse)(nil),    // 25: libresnitch.ExportPCAPResponse
-	(*DBStatsResponse)(nil),       // 26: libresnitch.DBStatsResponse
-	(*SQLRequest)(nil),            // 27: libresnitch.SQLRequest
-	(*SQLResponse)(nil),           // 28: libresnitch.SQLResponse
-	(*SQLRow)(nil),                // 29: libresnitch.SQLRow
-	(*DBMaxSizeRequest)(nil),      // 30: libresnitch.DBMaxSizeRequest
-	(*DNSConfigResponse)(nil),     // 31: libresnitch.DNSConfigResponse
-	(*DNSConfigRequest)(nil),      // 32: libresnitch.DNSConfigRequest
-	(*TunnelName)(nil),            // 33: libresnitch.TunnelName
-	(*TunnelConfig)(nil),          // 34: libresnitch.TunnelConfig
-	(*TunnelPeer)(nil),            // 35: libresnitch.TunnelPeer
-	(*TunnelState)(nil),           // 36: libresnitch.TunnelState
-	(*TunnelList)(nil),            // 37: libresnitch.TunnelList
-	(*SplitRouteRequest)(nil),     // 38: libresnitch.SplitRouteRequest
-	(*SplitRoute)(nil),            // 39: libresnitch.SplitRoute
-	(*SplitRouteList)(nil),        // 40: libresnitch.SplitRouteList
-	(*SplitEnabledRequest)(nil),   // 41: libresnitch.SplitEnabledRequest
-	(*SplitEnabledResponse)(nil),  // 42: libresnitch.SplitEnabledResponse
-	(*MultiHopChainRequest)(nil),  // 43: libresnitch.MultiHopChainRequest
-	(*MultiHopHop)(nil),           // 44: libresnitch.MultiHopHop
-	(*MultiHopChainState)(nil),    // 45: libresnitch.MultiHopChainState
-	(*MultiHopChainList)(nil),     // 46: libresnitch.MultiHopChainList
+	(Action)(0),                    // 0: libresnitch.Action
+	(Duration)(0),                  // 1: libresnitch.Duration
+	(*SubscribeRequest)(nil),       // 2: libresnitch.SubscribeRequest
+	(*Event)(nil),                  // 3: libresnitch.Event
+	(*Connection)(nil),             // 4: libresnitch.Connection
+	(*ProcessInfo)(nil),            // 5: libresnitch.ProcessInfo
+	(*Verdict)(nil),                // 6: libresnitch.Verdict
+	(*Rule)(nil),                   // 7: libresnitch.Rule
+	(*RuleID)(nil),                 // 8: libresnitch.RuleID
+	(*ListRulesRequest)(nil),       // 9: libresnitch.ListRulesRequest
+	(*RuleList)(nil),               // 10: libresnitch.RuleList
+	(*RuleResponse)(nil),           // 11: libresnitch.RuleResponse
+	(*StatsRequest)(nil),           // 12: libresnitch.StatsRequest
+	(*Statistics)(nil),             // 13: libresnitch.Statistics
+	(*DaemonStatus)(nil),           // 14: libresnitch.DaemonStatus
+	(*Empty)(nil),                  // 15: libresnitch.Empty
+	(*PauseRequest)(nil),           // 16: libresnitch.PauseRequest
+	(*PauseStatus)(nil),            // 17: libresnitch.PauseStatus
+	(*ConnectionRecord)(nil),       // 18: libresnitch.ConnectionRecord
+	(*GetConnectionsRequest)(nil),  // 19: libresnitch.GetConnectionsRequest
+	(*ConnectionList)(nil),         // 20: libresnitch.ConnectionList
+	(*GetDNSRequest)(nil),          // 21: libresnitch.GetDNSRequest
+	(*DNSRecord)(nil),              // 22: libresnitch.DNSRecord
+	(*DNSRecordList)(nil),          // 23: libresnitch.DNSRecordList
+	(*ExportPCAPRequest)(nil),      // 24: libresnitch.ExportPCAPRequest
+	(*ExportPCAPResponse)(nil),     // 25: libresnitch.ExportPCAPResponse
+	(*DBStatsResponse)(nil),        // 26: libresnitch.DBStatsResponse
+	(*SQLRequest)(nil),             // 27: libresnitch.SQLRequest
+	(*SQLResponse)(nil),            // 28: libresnitch.SQLResponse
+	(*SQLRow)(nil),                 // 29: libresnitch.SQLRow
+	(*DBMaxSizeRequest)(nil),       // 30: libresnitch.DBMaxSizeRequest
+	(*DNSConfigResponse)(nil),      // 31: libresnitch.DNSConfigResponse
+	(*DNSConfigRequest)(nil),       // 32: libresnitch.DNSConfigRequest
+	(*TunnelName)(nil),             // 33: libresnitch.TunnelName
+	(*TunnelConfig)(nil),           // 34: libresnitch.TunnelConfig
+	(*TunnelPeer)(nil),             // 35: libresnitch.TunnelPeer
+	(*TunnelState)(nil),            // 36: libresnitch.TunnelState
+	(*TunnelList)(nil),             // 37: libresnitch.TunnelList
+	(*SplitRouteRequest)(nil),      // 38: libresnitch.SplitRouteRequest
+	(*SplitRoute)(nil),             // 39: libresnitch.SplitRoute
+	(*SplitRouteList)(nil),         // 40: libresnitch.SplitRouteList
+	(*SplitEnabledRequest)(nil),    // 41: libresnitch.SplitEnabledRequest
+	(*SplitEnabledResponse)(nil),   // 42: libresnitch.SplitEnabledResponse
+	(*MultiHopChainRequest)(nil),   // 43: libresnitch.MultiHopChainRequest
+	(*MultiHopHop)(nil),            // 44: libresnitch.MultiHopHop
+	(*MultiHopChainState)(nil),     // 45: libresnitch.MultiHopChainState
+	(*MultiHopChainList)(nil),      // 46: libresnitch.MultiHopChainList
+	(*NameRequest)(nil),            // 47: libresnitch.NameRequest
+	(*DNSCryptServerRequest)(nil),  // 48: libresnitch.DNSCryptServerRequest
+	(*DNSCryptServerInfo)(nil),     // 49: libresnitch.DNSCryptServerInfo
+	(*DNSCryptStatusResponse)(nil), // 50: libresnitch.DNSCryptStatusResponse
 }
 var file_proto_daemon_proto_depIdxs = []int32{
 	4,  // 0: libresnitch.Event.connection:type_name -> libresnitch.Connection
@@ -3374,77 +3615,90 @@ var file_proto_daemon_proto_depIdxs = []int32{
 	39, // 17: libresnitch.SplitRouteList.routes:type_name -> libresnitch.SplitRoute
 	44, // 18: libresnitch.MultiHopChainState.hops:type_name -> libresnitch.MultiHopHop
 	45, // 19: libresnitch.MultiHopChainList.chains:type_name -> libresnitch.MultiHopChainState
-	2,  // 20: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
-	6,  // 21: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
-	9,  // 22: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
-	7,  // 23: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
-	8,  // 24: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
-	8,  // 25: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
-	8,  // 26: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
-	12, // 27: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
-	19, // 28: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
-	16, // 29: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
-	15, // 30: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
-	21, // 31: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
-	24, // 32: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
-	15, // 33: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
-	27, // 34: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
-	30, // 35: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
-	15, // 36: libresnitch.DaemonUI.GetDNSConfig:input_type -> libresnitch.Empty
-	32, // 37: libresnitch.DaemonUI.SetDNSConfig:input_type -> libresnitch.DNSConfigRequest
-	15, // 38: libresnitch.DaemonUI.ListTunnels:input_type -> libresnitch.Empty
-	34, // 39: libresnitch.DaemonUI.ImportTunnel:input_type -> libresnitch.TunnelConfig
-	33, // 40: libresnitch.DaemonUI.RemoveTunnel:input_type -> libresnitch.TunnelName
-	33, // 41: libresnitch.DaemonUI.TunnelUp:input_type -> libresnitch.TunnelName
-	33, // 42: libresnitch.DaemonUI.TunnelDown:input_type -> libresnitch.TunnelName
-	15, // 43: libresnitch.DaemonUI.GetSplitRoutes:input_type -> libresnitch.Empty
-	38, // 44: libresnitch.DaemonUI.AddSplitRoute:input_type -> libresnitch.SplitRouteRequest
-	38, // 45: libresnitch.DaemonUI.RemoveSplitRoute:input_type -> libresnitch.SplitRouteRequest
-	41, // 46: libresnitch.DaemonUI.SetSplitEnabled:input_type -> libresnitch.SplitEnabledRequest
-	15, // 47: libresnitch.DaemonUI.GetSplitEnabled:input_type -> libresnitch.Empty
-	15, // 48: libresnitch.DaemonUI.ListMultiHopChains:input_type -> libresnitch.Empty
-	43, // 49: libresnitch.DaemonUI.AddMultiHopChain:input_type -> libresnitch.MultiHopChainRequest
-	33, // 50: libresnitch.DaemonUI.RemoveMultiHopChain:input_type -> libresnitch.TunnelName
-	33, // 51: libresnitch.DaemonUI.ConnectMultiHopChain:input_type -> libresnitch.TunnelName
-	33, // 52: libresnitch.DaemonUI.DisconnectMultiHopChain:input_type -> libresnitch.TunnelName
-	3,  // 53: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
-	11, // 54: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
-	10, // 55: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
-	11, // 56: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
-	11, // 57: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
-	11, // 58: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
-	11, // 59: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
-	13, // 60: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
-	20, // 61: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
-	11, // 62: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
-	17, // 63: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
-	23, // 64: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
-	25, // 65: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
-	26, // 66: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
-	28, // 67: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
-	11, // 68: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
-	31, // 69: libresnitch.DaemonUI.GetDNSConfig:output_type -> libresnitch.DNSConfigResponse
-	11, // 70: libresnitch.DaemonUI.SetDNSConfig:output_type -> libresnitch.RuleResponse
-	37, // 71: libresnitch.DaemonUI.ListTunnels:output_type -> libresnitch.TunnelList
-	11, // 72: libresnitch.DaemonUI.ImportTunnel:output_type -> libresnitch.RuleResponse
-	11, // 73: libresnitch.DaemonUI.RemoveTunnel:output_type -> libresnitch.RuleResponse
-	11, // 74: libresnitch.DaemonUI.TunnelUp:output_type -> libresnitch.RuleResponse
-	11, // 75: libresnitch.DaemonUI.TunnelDown:output_type -> libresnitch.RuleResponse
-	40, // 76: libresnitch.DaemonUI.GetSplitRoutes:output_type -> libresnitch.SplitRouteList
-	11, // 77: libresnitch.DaemonUI.AddSplitRoute:output_type -> libresnitch.RuleResponse
-	11, // 78: libresnitch.DaemonUI.RemoveSplitRoute:output_type -> libresnitch.RuleResponse
-	11, // 79: libresnitch.DaemonUI.SetSplitEnabled:output_type -> libresnitch.RuleResponse
-	42, // 80: libresnitch.DaemonUI.GetSplitEnabled:output_type -> libresnitch.SplitEnabledResponse
-	46, // 81: libresnitch.DaemonUI.ListMultiHopChains:output_type -> libresnitch.MultiHopChainList
-	11, // 82: libresnitch.DaemonUI.AddMultiHopChain:output_type -> libresnitch.RuleResponse
-	11, // 83: libresnitch.DaemonUI.RemoveMultiHopChain:output_type -> libresnitch.RuleResponse
-	11, // 84: libresnitch.DaemonUI.ConnectMultiHopChain:output_type -> libresnitch.RuleResponse
-	11, // 85: libresnitch.DaemonUI.DisconnectMultiHopChain:output_type -> libresnitch.RuleResponse
-	53, // [53:86] is the sub-list for method output_type
-	20, // [20:53] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	49, // 20: libresnitch.DNSCryptStatusResponse.servers:type_name -> libresnitch.DNSCryptServerInfo
+	2,  // 21: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
+	6,  // 22: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
+	9,  // 23: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
+	7,  // 24: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
+	8,  // 25: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
+	8,  // 26: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
+	8,  // 27: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
+	12, // 28: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
+	19, // 29: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
+	16, // 30: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
+	15, // 31: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
+	21, // 32: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
+	24, // 33: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
+	15, // 34: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
+	27, // 35: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
+	30, // 36: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
+	15, // 37: libresnitch.DaemonUI.GetDNSConfig:input_type -> libresnitch.Empty
+	32, // 38: libresnitch.DaemonUI.SetDNSConfig:input_type -> libresnitch.DNSConfigRequest
+	15, // 39: libresnitch.DaemonUI.ListTunnels:input_type -> libresnitch.Empty
+	34, // 40: libresnitch.DaemonUI.ImportTunnel:input_type -> libresnitch.TunnelConfig
+	33, // 41: libresnitch.DaemonUI.RemoveTunnel:input_type -> libresnitch.TunnelName
+	33, // 42: libresnitch.DaemonUI.TunnelUp:input_type -> libresnitch.TunnelName
+	33, // 43: libresnitch.DaemonUI.TunnelDown:input_type -> libresnitch.TunnelName
+	15, // 44: libresnitch.DaemonUI.GetSplitRoutes:input_type -> libresnitch.Empty
+	38, // 45: libresnitch.DaemonUI.AddSplitRoute:input_type -> libresnitch.SplitRouteRequest
+	38, // 46: libresnitch.DaemonUI.RemoveSplitRoute:input_type -> libresnitch.SplitRouteRequest
+	41, // 47: libresnitch.DaemonUI.SetSplitEnabled:input_type -> libresnitch.SplitEnabledRequest
+	15, // 48: libresnitch.DaemonUI.GetSplitEnabled:input_type -> libresnitch.Empty
+	15, // 49: libresnitch.DaemonUI.ListMultiHopChains:input_type -> libresnitch.Empty
+	43, // 50: libresnitch.DaemonUI.AddMultiHopChain:input_type -> libresnitch.MultiHopChainRequest
+	33, // 51: libresnitch.DaemonUI.RemoveMultiHopChain:input_type -> libresnitch.TunnelName
+	33, // 52: libresnitch.DaemonUI.ConnectMultiHopChain:input_type -> libresnitch.TunnelName
+	33, // 53: libresnitch.DaemonUI.DisconnectMultiHopChain:input_type -> libresnitch.TunnelName
+	15, // 54: libresnitch.DaemonUI.GetDNSCryptStatus:input_type -> libresnitch.Empty
+	48, // 55: libresnitch.DaemonUI.AddDNSCryptServer:input_type -> libresnitch.DNSCryptServerRequest
+	47, // 56: libresnitch.DaemonUI.RemoveDNSCryptServer:input_type -> libresnitch.NameRequest
+	47, // 57: libresnitch.DaemonUI.SetDNSCryptDefault:input_type -> libresnitch.NameRequest
+	15, // 58: libresnitch.DaemonUI.StartDNSCrypt:input_type -> libresnitch.Empty
+	15, // 59: libresnitch.DaemonUI.StopDNSCrypt:input_type -> libresnitch.Empty
+	3,  // 60: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
+	11, // 61: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
+	10, // 62: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
+	11, // 63: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
+	11, // 64: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
+	11, // 65: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
+	11, // 66: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
+	13, // 67: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
+	20, // 68: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
+	11, // 69: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
+	17, // 70: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
+	23, // 71: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
+	25, // 72: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
+	26, // 73: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
+	28, // 74: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
+	11, // 75: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
+	31, // 76: libresnitch.DaemonUI.GetDNSConfig:output_type -> libresnitch.DNSConfigResponse
+	11, // 77: libresnitch.DaemonUI.SetDNSConfig:output_type -> libresnitch.RuleResponse
+	37, // 78: libresnitch.DaemonUI.ListTunnels:output_type -> libresnitch.TunnelList
+	11, // 79: libresnitch.DaemonUI.ImportTunnel:output_type -> libresnitch.RuleResponse
+	11, // 80: libresnitch.DaemonUI.RemoveTunnel:output_type -> libresnitch.RuleResponse
+	11, // 81: libresnitch.DaemonUI.TunnelUp:output_type -> libresnitch.RuleResponse
+	11, // 82: libresnitch.DaemonUI.TunnelDown:output_type -> libresnitch.RuleResponse
+	40, // 83: libresnitch.DaemonUI.GetSplitRoutes:output_type -> libresnitch.SplitRouteList
+	11, // 84: libresnitch.DaemonUI.AddSplitRoute:output_type -> libresnitch.RuleResponse
+	11, // 85: libresnitch.DaemonUI.RemoveSplitRoute:output_type -> libresnitch.RuleResponse
+	11, // 86: libresnitch.DaemonUI.SetSplitEnabled:output_type -> libresnitch.RuleResponse
+	42, // 87: libresnitch.DaemonUI.GetSplitEnabled:output_type -> libresnitch.SplitEnabledResponse
+	46, // 88: libresnitch.DaemonUI.ListMultiHopChains:output_type -> libresnitch.MultiHopChainList
+	11, // 89: libresnitch.DaemonUI.AddMultiHopChain:output_type -> libresnitch.RuleResponse
+	11, // 90: libresnitch.DaemonUI.RemoveMultiHopChain:output_type -> libresnitch.RuleResponse
+	11, // 91: libresnitch.DaemonUI.ConnectMultiHopChain:output_type -> libresnitch.RuleResponse
+	11, // 92: libresnitch.DaemonUI.DisconnectMultiHopChain:output_type -> libresnitch.RuleResponse
+	50, // 93: libresnitch.DaemonUI.GetDNSCryptStatus:output_type -> libresnitch.DNSCryptStatusResponse
+	11, // 94: libresnitch.DaemonUI.AddDNSCryptServer:output_type -> libresnitch.RuleResponse
+	11, // 95: libresnitch.DaemonUI.RemoveDNSCryptServer:output_type -> libresnitch.RuleResponse
+	11, // 96: libresnitch.DaemonUI.SetDNSCryptDefault:output_type -> libresnitch.RuleResponse
+	11, // 97: libresnitch.DaemonUI.StartDNSCrypt:output_type -> libresnitch.RuleResponse
+	11, // 98: libresnitch.DaemonUI.StopDNSCrypt:output_type -> libresnitch.RuleResponse
+	60, // [60:99] is the sub-list for method output_type
+	21, // [21:60] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_proto_daemon_proto_init() }
@@ -3464,7 +3718,7 @@ func file_proto_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_daemon_proto_rawDesc), len(file_proto_daemon_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   45,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

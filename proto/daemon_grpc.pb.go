@@ -52,6 +52,12 @@ const (
 	DaemonUI_RemoveMultiHopChain_FullMethodName     = "/libresnitch.DaemonUI/RemoveMultiHopChain"
 	DaemonUI_ConnectMultiHopChain_FullMethodName    = "/libresnitch.DaemonUI/ConnectMultiHopChain"
 	DaemonUI_DisconnectMultiHopChain_FullMethodName = "/libresnitch.DaemonUI/DisconnectMultiHopChain"
+	DaemonUI_GetDNSCryptStatus_FullMethodName       = "/libresnitch.DaemonUI/GetDNSCryptStatus"
+	DaemonUI_AddDNSCryptServer_FullMethodName       = "/libresnitch.DaemonUI/AddDNSCryptServer"
+	DaemonUI_RemoveDNSCryptServer_FullMethodName    = "/libresnitch.DaemonUI/RemoveDNSCryptServer"
+	DaemonUI_SetDNSCryptDefault_FullMethodName      = "/libresnitch.DaemonUI/SetDNSCryptDefault"
+	DaemonUI_StartDNSCrypt_FullMethodName           = "/libresnitch.DaemonUI/StartDNSCrypt"
+	DaemonUI_StopDNSCrypt_FullMethodName            = "/libresnitch.DaemonUI/StopDNSCrypt"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -94,6 +100,13 @@ type DaemonUIClient interface {
 	RemoveMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
 	ConnectMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
 	DisconnectMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
+	// DNSCrypt management
+	GetDNSCryptStatus(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DNSCryptStatusResponse, error)
+	AddDNSCryptServer(ctx context.Context, in *DNSCryptServerRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	RemoveDNSCryptServer(ctx context.Context, in *NameRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	SetDNSCryptDefault(ctx context.Context, in *NameRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	StartDNSCrypt(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RuleResponse, error)
+	StopDNSCrypt(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RuleResponse, error)
 }
 
 type daemonUIClient struct {
@@ -443,6 +456,66 @@ func (c *daemonUIClient) DisconnectMultiHopChain(ctx context.Context, in *Tunnel
 	return out, nil
 }
 
+func (c *daemonUIClient) GetDNSCryptStatus(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DNSCryptStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DNSCryptStatusResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_GetDNSCryptStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) AddDNSCryptServer(ctx context.Context, in *DNSCryptServerRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_AddDNSCryptServer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) RemoveDNSCryptServer(ctx context.Context, in *NameRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_RemoveDNSCryptServer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) SetDNSCryptDefault(ctx context.Context, in *NameRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_SetDNSCryptDefault_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) StartDNSCrypt(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_StartDNSCrypt_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) StopDNSCrypt(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_StopDNSCrypt_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -483,6 +556,13 @@ type DaemonUIServer interface {
 	RemoveMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error)
 	ConnectMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error)
 	DisconnectMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error)
+	// DNSCrypt management
+	GetDNSCryptStatus(context.Context, *Empty) (*DNSCryptStatusResponse, error)
+	AddDNSCryptServer(context.Context, *DNSCryptServerRequest) (*RuleResponse, error)
+	RemoveDNSCryptServer(context.Context, *NameRequest) (*RuleResponse, error)
+	SetDNSCryptDefault(context.Context, *NameRequest) (*RuleResponse, error)
+	StartDNSCrypt(context.Context, *Empty) (*RuleResponse, error)
+	StopDNSCrypt(context.Context, *Empty) (*RuleResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -591,6 +671,24 @@ func (UnimplementedDaemonUIServer) ConnectMultiHopChain(context.Context, *Tunnel
 }
 func (UnimplementedDaemonUIServer) DisconnectMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DisconnectMultiHopChain not implemented")
+}
+func (UnimplementedDaemonUIServer) GetDNSCryptStatus(context.Context, *Empty) (*DNSCryptStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDNSCryptStatus not implemented")
+}
+func (UnimplementedDaemonUIServer) AddDNSCryptServer(context.Context, *DNSCryptServerRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddDNSCryptServer not implemented")
+}
+func (UnimplementedDaemonUIServer) RemoveDNSCryptServer(context.Context, *NameRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveDNSCryptServer not implemented")
+}
+func (UnimplementedDaemonUIServer) SetDNSCryptDefault(context.Context, *NameRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDNSCryptDefault not implemented")
+}
+func (UnimplementedDaemonUIServer) StartDNSCrypt(context.Context, *Empty) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartDNSCrypt not implemented")
+}
+func (UnimplementedDaemonUIServer) StopDNSCrypt(context.Context, *Empty) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StopDNSCrypt not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -1200,6 +1298,114 @@ func _DaemonUI_DisconnectMultiHopChain_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_GetDNSCryptStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetDNSCryptStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetDNSCryptStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetDNSCryptStatus(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_AddDNSCryptServer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DNSCryptServerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).AddDNSCryptServer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_AddDNSCryptServer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).AddDNSCryptServer(ctx, req.(*DNSCryptServerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_RemoveDNSCryptServer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(NameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).RemoveDNSCryptServer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_RemoveDNSCryptServer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).RemoveDNSCryptServer(ctx, req.(*NameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_SetDNSCryptDefault_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(NameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).SetDNSCryptDefault(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_SetDNSCryptDefault_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).SetDNSCryptDefault(ctx, req.(*NameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_StartDNSCrypt_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).StartDNSCrypt(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_StartDNSCrypt_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).StartDNSCrypt(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_StopDNSCrypt_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).StopDNSCrypt(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_StopDNSCrypt_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).StopDNSCrypt(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1334,6 +1540,30 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DisconnectMultiHopChain",
 			Handler:    _DaemonUI_DisconnectMultiHopChain_Handler,
+		},
+		{
+			MethodName: "GetDNSCryptStatus",
+			Handler:    _DaemonUI_GetDNSCryptStatus_Handler,
+		},
+		{
+			MethodName: "AddDNSCryptServer",
+			Handler:    _DaemonUI_AddDNSCryptServer_Handler,
+		},
+		{
+			MethodName: "RemoveDNSCryptServer",
+			Handler:    _DaemonUI_RemoveDNSCryptServer_Handler,
+		},
+		{
+			MethodName: "SetDNSCryptDefault",
+			Handler:    _DaemonUI_SetDNSCryptDefault_Handler,
+		},
+		{
+			MethodName: "StartDNSCrypt",
+			Handler:    _DaemonUI_StartDNSCrypt_Handler,
+		},
+		{
+			MethodName: "StopDNSCrypt",
+			Handler:    _DaemonUI_StopDNSCrypt_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
