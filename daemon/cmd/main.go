@@ -136,6 +136,37 @@ func main() {
 				defer resolver.Stop()
 				srv.SetResolver(resolver)
 
+				// Set up DNS blocklists if configured
+				if cfg.Blocklist.Enabled {
+					blCfg := dns.BlocklistConfig{
+						Enabled:     cfg.Blocklist.Enabled,
+						ListsDir:    cfg.Blocklist.ListsDir,
+						UpdateHours: cfg.Blocklist.UpdateHours,
+						Allowlist:   cfg.Blocklist.Allowlist,
+					}
+					if blCfg.ListsDir == "" {
+						blCfg.ListsDir = "/var/lib/libresnitch/blocklists"
+					}
+					for _, l := range cfg.Blocklist.Lists {
+						blCfg.Lists = append(blCfg.Lists, dns.BlocklistEntry{
+							Name: l.Name, URL: l.URL, Enabled: l.Enabled, Format: l.Format,
+						})
+					}
+					if len(blCfg.Lists) == 0 {
+						defaultCfg := dns.DefaultBlocklistConfig()
+						blCfg.Lists = defaultCfg.Lists
+					}
+					blocklist := dns.NewBlocklist(blCfg, log)
+					if err := blocklist.Load(); err != nil {
+						log.Warn("DNS blocklist load failed: %v", err)
+					} else {
+						resolver.SetBlocklist(blocklist)
+						blocklist.StartUpdateLoop()
+						defer blocklist.Stop()
+						log.Info("DNS blocklists active (%d domains)", blocklist.DomainCount())
+					}
+				}
+
 				dnsNAT, err := firewall.NewDNSNAT(resolverCfg.ListenAddr)
 				if err != nil {
 					log.Warn("DNS NAT init failed: %v", err)
