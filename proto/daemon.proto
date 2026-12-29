@@ -177,6 +177,7 @@ message DNSRecord {
   string process_path = 5;
   int64 timestamp_ms = 6;
   uint32 ttl = 7;
+  double latency_ms = 8;
 }
 
 message DNSRecordList {

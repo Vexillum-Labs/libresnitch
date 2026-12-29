@@ -699,6 +699,7 @@ func (s *Server) getDNSFromDB(req *pb.GetDNSRequest) (*pb.DNSRecordList, error) 
 			ProcessPath: r.ProcessPath,
 			TimestampMs: r.TimestampMS,
 			Ttl:         r.TTL,
+			LatencyMs:   r.LatencyMs,
 		}
 	}
 	return &pb.DNSRecordList{
@@ -735,7 +736,7 @@ func (s *Server) getDNSFromMemory(req *pb.GetDNSRequest) (*pb.DNSRecordList, err
 	}, nil
 }
 
-func (s *Server) RecordDNS(domain string, ips []string, queryType string, process, procPath string, ttl uint32) {
+func (s *Server) RecordDNS(domain string, ips []string, queryType string, process, procPath string, ttl uint32, latencyMs float64) {
 	if s.database == nil {
 		return
 	}
@@ -747,6 +748,7 @@ func (s *Server) RecordDNS(domain string, ips []string, queryType string, proces
 		ProcessPath: procPath,
 		TTL:         ttl,
 		TimestampMS: time.Now().UnixMilli(),
+		LatencyMs:   latencyMs,
 	})
 }
 
