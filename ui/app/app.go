@@ -770,3 +770,235 @@ func connToMap(c *pb.Connection) map[string]any {
 	}
 	return m
 }
+
+func (a *App) ListTunnels() ([]map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.ListTunnels(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	var out []map[string]any
+	for _, t := range resp.Tunnels {
+		out = append(out, map[string]any{
+			"name":       t.Name,
+			"active":     t.Active,
+			"endpoint":   t.Endpoint,
+			"address":    t.Address,
+			"public_key": t.PublicKey,
+		})
+	}
+	return out, nil
+}
+
+func (a *App) ImportTunnelConfig(configText string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+
+	cfg, pErr := parseWireGuardConfigText(configText)
+	if pErr != nil {
+		return map[string]any{"ok": false, "message": pErr.Error()}, nil
+	}
+
+	resp, err := a.client.ImportTunnel(context.Background(), cfg)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func parseWireGuardConfigText(text string) (*pb.TunnelConfig, error) {
+	cfg := &pb.TunnelConfig{}
+	var currentPeer *pb.TunnelPeer
+	section := ""
+
+	for _, rawLine := range splitLines(text) {
+		line := trimSpace(rawLine)
+		if line == "" || line[0] == '#' {
+			continue
+		}
+		lower := toLower(line)
+		if lower == "[interface]" {
+			section = "interface"
+			currentPeer = nil
+			continue
+		}
+		if lower == "[peer]" {
+			section = "peer"
+			currentPeer = &pb.TunnelPeer{}
+			cfg.Peers = append(cfg.Peers, currentPeer)
+			continue
+		}
+
+		k, v, ok := cutEquals(line)
+		if !ok {
+			continue
+		}
+
+		switch section {
+		case "interface":
+			switch toLower(k) {
+			case "privatekey":
+				cfg.PrivateKey = v
+			case "address":
+				cfg.Address = append(cfg.Address, splitCSV(v)...)
+			case "dns":
+				cfg.Dns = append(cfg.Dns, splitCSV(v)...)
+			case "mtu":
+				var n int32
+				fmt.Sscanf(v, "%d", &n)
+				cfg.Mtu = n
+			}
+		case "peer":
+			if currentPeer == nil {
+				continue
+			}
+			switch toLower(k) {
+			case "publickey":
+				currentPeer.PublicKey = v
+			case "presharedkey":
+				currentPeer.PresharedKey = v
+			case "endpoint":
+				currentPeer.Endpoint = v
+			case "allowedips":
+				currentPeer.AllowedIps = append(currentPeer.AllowedIps, splitCSV(v)...)
+			case "persistentkeepalive":
+				var n int32
+				fmt.Sscanf(v, "%d", &n)
+				currentPeer.PersistentKeepalive = n
+			}
+		}
+	}
+
+	if cfg.PrivateKey == "" {
+		return nil, fmt.Errorf("missing PrivateKey in [Interface]")
+	}
+	if len(cfg.Peers) == 0 {
+		return nil, fmt.Errorf("no [Peer] section found")
+	}
+
+	// derive name from endpoint
+	if cfg.Name == "" && len(cfg.Peers) > 0 && cfg.Peers[0].Endpoint != "" {
+		cfg.Name = cfg.Peers[0].Endpoint
+		if idx := indexByte(cfg.Name, ':'); idx > 0 {
+			cfg.Name = cfg.Name[:idx]
+		}
+	}
+
+	return cfg, nil
+}
+
+func splitLines(s string) []string {
+	var lines []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\n' {
+			lines = append(lines, s[start:i])
+			start = i + 1
+		}
+	}
+	if start < len(s) {
+		lines = append(lines, s[start:])
+	}
+	return lines
+}
+
+func trimSpace(s string) string {
+	i, j := 0, len(s)
+	for i < j && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r') {
+		i++
+	}
+	for j > i && (s[j-1] == ' ' || s[j-1] == '\t' || s[j-1] == '\r') {
+		j--
+	}
+	return s[i:j]
+}
+
+func toLower(s string) string {
+	b := make([]byte, len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		b[i] = c
+	}
+	return string(b)
+}
+
+func cutEquals(s string) (string, string, bool) {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '=' {
+			return trimSpace(s[:i]), trimSpace(s[i+1:]), true
+		}
+	}
+	return "", "", false
+}
+
+func splitCSV(s string) []string {
+	var out []string
+	for _, part := range splitBy(s, ',') {
+		t := trimSpace(part)
+		if t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func splitBy(s string, sep byte) []string {
+	var parts []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == sep {
+			parts = append(parts, s[start:i])
+			start = i + 1
+		}
+	}
+	parts = append(parts, s[start:])
+	return parts
+}
+
+func indexByte(s string, b byte) int {
+	for i := 0; i < len(s); i++ {
+		if s[i] == b {
+			return i
+		}
+	}
+	return -1
+}
+
+func (a *App) TunnelUp(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.TunnelUp(context.Background(), &pb.TunnelName{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) TunnelDown(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.TunnelDown(context.Background(), &pb.TunnelName{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) RemoveTunnel(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.RemoveTunnel(context.Background(), &pb.TunnelName{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}

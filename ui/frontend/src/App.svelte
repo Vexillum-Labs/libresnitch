@@ -8,6 +8,7 @@
   import DNS from "./views/DNS.svelte";
   import SQLConsole from "./views/SQLConsole.svelte";
   import Logs from "./views/Logs.svelte";
+  import VPN from "./views/VPN.svelte";
   import Prompt from "./components/Prompt.svelte";
   import StatusBar from "./components/StatusBar.svelte";
   import { getBackend, getRuntime } from "./lib/wails";
@@ -23,7 +24,7 @@
 
   let visited: Record<string, boolean> = $state({
     dashboard: true, connections: false, dns: false, processes: false,
-    rules: false, analytics: false, sql: false, logs: false, settings: false,
+    rules: false, analytics: false, vpn: false, sql: false, logs: false, settings: false,
   });
 
   $effect(() => { visited[currentView] = true; });
@@ -244,6 +245,14 @@
           <span class="nav-label">Analytics</span>
         </button>
       </li>
+      <li class:active={currentView === "vpn"}>
+        <button type="button" onclick={() => (currentView = "vpn")} title="VPN">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="16" height="8" rx="4" /><circle cx="14" cy="10" r="2.5" fill="currentColor" opacity="0.3" /><line x1="5" y1="10" x2="10" y2="10" />
+          </svg>
+          <span class="nav-label">VPN</span>
+        </button>
+      </li>
       <li class:active={currentView === "sql"}>
         <button type="button" onclick={() => (currentView = "sql")} title="SQL Console">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -286,6 +295,7 @@
       {#if visited.processes}<div class="view view-no-scroll" class:active={currentView === "processes"}><Processes /></div>{/if}
       {#if visited.rules}<div class="view view-no-scroll" class:active={currentView === "rules"}><Rules /></div>{/if}
       {#if visited.analytics}<div class="view view-hidden-scroll" class:active={currentView === "analytics"}><Analytics /></div>{/if}
+      {#if visited.vpn}<div class="view view-hidden-scroll" class:active={currentView === "vpn"}><VPN /></div>{/if}
       {#if visited.sql}<div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>{/if}
       {#if visited.logs}<div class="view view-no-scroll" class:active={currentView === "logs"}><Logs /></div>{/if}
       {#if visited.settings}<div class="view view-hidden-scroll" class:active={currentView === "settings"}><Settings /></div>{/if}

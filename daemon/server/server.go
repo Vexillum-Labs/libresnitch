@@ -17,6 +17,7 @@ import (
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
+	"github.com/Vexillum-Labs/libresnitch/daemon/tunnel"
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
 
@@ -69,6 +70,8 @@ type Server struct {
 
 	resolverMu sync.RWMutex
 	resolver   DNSResolverController
+
+	tunnelMgr *tunnel.Manager
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
@@ -958,4 +961,82 @@ func protoToRule(r *pb.Rule) *rules.Rule {
 		Shadow:    r.Shadow,
 		Trial:     r.Trial,
 	}
+}
+
+func (s *Server) SetTunnelManager(mgr *tunnel.Manager) {
+	s.tunnelMgr = mgr
+}
+
+func (s *Server) ListTunnels(_ context.Context, _ *pb.Empty) (*pb.TunnelList, error) {
+	if s.tunnelMgr == nil {
+		return &pb.TunnelList{}, nil
+	}
+	states := s.tunnelMgr.List()
+	out := make([]*pb.TunnelState, len(states))
+	for i, ts := range states {
+		out[i] = &pb.TunnelState{
+			Name:      ts.Name,
+			Active:    ts.Active,
+			Endpoint:  ts.Endpoint,
+			Address:   ts.Address,
+			PublicKey: ts.PublicKey,
+		}
+	}
+	return &pb.TunnelList{Tunnels: out}, nil
+}
+
+func (s *Server) ImportTunnel(_ context.Context, req *pb.TunnelConfig) (*pb.RuleResponse, error) {
+	if s.tunnelMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "tunnel manager not initialized"}, nil
+	}
+	cfg := &tunnel.WireGuardConfig{
+		Name:       req.Name,
+		PrivateKey: req.PrivateKey,
+		Address:    req.Address,
+		DNS:        req.Dns,
+		MTU:        int(req.Mtu),
+	}
+	for _, p := range req.Peers {
+		cfg.Peers = append(cfg.Peers, tunnel.PeerConfig{
+			PublicKey:           p.PublicKey,
+			PresharedKey:        p.PresharedKey,
+			Endpoint:            p.Endpoint,
+			AllowedIPs:          p.AllowedIps,
+			PersistentKeepalive: int(p.PersistentKeepalive),
+		})
+	}
+	if err := s.tunnelMgr.ImportConfig(cfg); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "tunnel imported: " + req.Name}, nil
+}
+
+func (s *Server) RemoveTunnel(_ context.Context, req *pb.TunnelName) (*pb.RuleResponse, error) {
+	if s.tunnelMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "tunnel manager not initialized"}, nil
+	}
+	if err := s.tunnelMgr.RemoveTunnel(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "tunnel removed: " + req.Name}, nil
+}
+
+func (s *Server) TunnelUp(_ context.Context, req *pb.TunnelName) (*pb.RuleResponse, error) {
+	if s.tunnelMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "tunnel manager not initialized"}, nil
+	}
+	if err := s.tunnelMgr.Up(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "tunnel up: " + req.Name}, nil
+}
+
+func (s *Server) TunnelDown(_ context.Context, req *pb.TunnelName) (*pb.RuleResponse, error) {
+	if s.tunnelMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "tunnel manager not initialized"}, nil
+	}
+	if err := s.tunnelMgr.Down(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "tunnel down: " + req.Name}, nil
 }
