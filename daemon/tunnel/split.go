@@ -145,7 +145,7 @@ func (s *SplitTunneling) applyRoute(processPath string) error {
 		return nil
 	}
 
-	ifName := s.mgr.ifName(tunnelName)
+	ifName := s.mgr.IfName(tunnelName)
 	tableStr := fmt.Sprintf("%d", splitTable)
 	markStr := fmt.Sprintf("0x%x", splitMark)
 

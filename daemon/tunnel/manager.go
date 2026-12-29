@@ -109,7 +109,7 @@ func (m *Manager) Up(name string) error {
 		return fmt.Errorf("tunnel %q already active", name)
 	}
 
-	ifName := m.ifName(name)
+	ifName := m.IfName(name)
 
 	if err := run("ip", "link", "add", ifName, "type", "wireguard"); err != nil {
 		return fmt.Errorf("create interface: %w", err)
@@ -157,7 +157,7 @@ func (m *Manager) Down(name string) error {
 }
 
 func (m *Manager) bringDown(name string) error {
-	ifName := m.ifName(name)
+	ifName := m.IfName(name)
 	if err := run("ip", "link", "del", ifName); err != nil {
 		return fmt.Errorf("delete interface %s: %w", ifName, err)
 	}
@@ -209,7 +209,7 @@ func (m *Manager) StopAll() {
 	}
 }
 
-func (m *Manager) ifName(tunnelName string) string {
+func (m *Manager) IfName(tunnelName string) string {
 	name := "ls-" + tunnelName
 	if len(name) > 15 {
 		name = name[:15]

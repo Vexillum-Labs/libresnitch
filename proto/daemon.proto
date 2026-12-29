@@ -38,6 +38,13 @@ service DaemonUI {
   rpc RemoveSplitRoute(SplitRouteRequest) returns (RuleResponse);
   rpc SetSplitEnabled(SplitEnabledRequest) returns (RuleResponse);
   rpc GetSplitEnabled(Empty) returns (SplitEnabledResponse);
+
+  // Multi-hop WireGuard
+  rpc ListMultiHopChains(Empty) returns (MultiHopChainList);
+  rpc AddMultiHopChain(MultiHopChainRequest) returns (RuleResponse);
+  rpc RemoveMultiHopChain(TunnelName) returns (RuleResponse);
+  rpc ConnectMultiHopChain(TunnelName) returns (RuleResponse);
+  rpc DisconnectMultiHopChain(TunnelName) returns (RuleResponse);
 }
 
 message SubscribeRequest {}
@@ -315,4 +322,25 @@ message SplitEnabledRequest {
 
 message SplitEnabledResponse {
   bool enabled = 1;
+}
+
+message MultiHopChainRequest {
+  string name = 1;
+  repeated string tunnel_names = 2;
+}
+
+message MultiHopHop {
+  string tunnel_name = 1;
+  string interface_name = 2;
+  string endpoint = 3;
+}
+
+message MultiHopChainState {
+  string name = 1;
+  bool active = 2;
+  repeated MultiHopHop hops = 3;
+}
+
+message MultiHopChainList {
+  repeated MultiHopChainState chains = 1;
 }
