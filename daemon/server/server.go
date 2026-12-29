@@ -71,7 +71,8 @@ type Server struct {
 	resolverMu sync.RWMutex
 	resolver   DNSResolverController
 
-	tunnelMgr *tunnel.Manager
+	tunnelMgr   *tunnel.Manager
+	splitTunnel *tunnel.SplitTunneling
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
@@ -1039,4 +1040,73 @@ func (s *Server) TunnelDown(_ context.Context, req *pb.TunnelName) (*pb.RuleResp
 		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
 	}
 	return &pb.RuleResponse{Ok: true, Message: "tunnel down: " + req.Name}, nil
+}
+
+func (s *Server) SetSplitTunneling(st *tunnel.SplitTunneling) {
+	s.splitTunnel = st
+}
+
+func (s *Server) GetSplitRoutes(_ context.Context, _ *pb.Empty) (*pb.SplitRouteList, error) {
+	if s.splitTunnel == nil {
+		return &pb.SplitRouteList{}, nil
+	}
+	routes := s.splitTunnel.ListRoutes()
+	out := make([]*pb.SplitRoute, len(routes))
+	for i, r := range routes {
+		out[i] = &pb.SplitRoute{
+			ProcessPath: r.ProcessPath,
+			TunnelName:  r.TunnelName,
+		}
+	}
+	return &pb.SplitRouteList{
+		Routes:  out,
+		Enabled: s.splitTunnel.IsEnabled(),
+	}, nil
+}
+
+func (s *Server) AddSplitRoute(_ context.Context, req *pb.SplitRouteRequest) (*pb.RuleResponse, error) {
+	if s.splitTunnel == nil {
+		return &pb.RuleResponse{Ok: false, Message: "split tunneling not initialized"}, nil
+	}
+	if err := s.splitTunnel.AddRoute(req.ProcessPath, req.TunnelName); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: fmt.Sprintf("route added: %s → %s", req.ProcessPath, req.TunnelName)}, nil
+}
+
+func (s *Server) RemoveSplitRoute(_ context.Context, req *pb.SplitRouteRequest) (*pb.RuleResponse, error) {
+	if s.splitTunnel == nil {
+		return &pb.RuleResponse{Ok: false, Message: "split tunneling not initialized"}, nil
+	}
+	if err := s.splitTunnel.RemoveRoute(req.ProcessPath); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "route removed: " + req.ProcessPath}, nil
+}
+
+func (s *Server) SetSplitEnabled(_ context.Context, req *pb.SplitEnabledRequest) (*pb.RuleResponse, error) {
+	if s.splitTunnel == nil {
+		return &pb.RuleResponse{Ok: false, Message: "split tunneling not initialized"}, nil
+	}
+	var err error
+	if req.Enabled {
+		err = s.splitTunnel.Enable()
+	} else {
+		err = s.splitTunnel.Disable()
+	}
+	if err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	state := "disabled"
+	if req.Enabled {
+		state = "enabled"
+	}
+	return &pb.RuleResponse{Ok: true, Message: "split tunneling " + state}, nil
+}
+
+func (s *Server) GetSplitEnabled(_ context.Context, _ *pb.Empty) (*pb.SplitEnabledResponse, error) {
+	if s.splitTunnel == nil {
+		return &pb.SplitEnabledResponse{Enabled: false}, nil
+	}
+	return &pb.SplitEnabledResponse{Enabled: s.splitTunnel.IsEnabled()}, nil
 }

@@ -1002,3 +1002,61 @@ func (a *App) RemoveTunnel(name string) (map[string]any, error) {
 	}
 	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
 }
+
+func (a *App) GetSplitRoutes() (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.GetSplitRoutes(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	var routes []map[string]any
+	for _, r := range resp.Routes {
+		routes = append(routes, map[string]any{
+			"process_path": r.ProcessPath,
+			"tunnel_name":  r.TunnelName,
+		})
+	}
+	return map[string]any{"routes": routes, "enabled": resp.Enabled}, nil
+}
+
+func (a *App) AddSplitRoute(processPath, tunnelName string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.AddSplitRoute(context.Background(), &pb.SplitRouteRequest{
+		ProcessPath: processPath,
+		TunnelName:  tunnelName,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) RemoveSplitRoute(processPath string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.RemoveSplitRoute(context.Background(), &pb.SplitRouteRequest{
+		ProcessPath: processPath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) SetSplitEnabled(enabled bool) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.SetSplitEnabled(context.Background(), &pb.SplitEnabledRequest{
+		Enabled: enabled,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}

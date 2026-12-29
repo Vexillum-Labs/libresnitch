@@ -80,6 +80,10 @@ declare global {
           TunnelUp(name: string): Promise<Record<string, unknown>>;
           TunnelDown(name: string): Promise<Record<string, unknown>>;
           RemoveTunnel(name: string): Promise<Record<string, unknown>>;
+          GetSplitRoutes(): Promise<Record<string, unknown>>;
+          AddSplitRoute(processPath: string, tunnelName: string): Promise<Record<string, unknown>>;
+          RemoveSplitRoute(processPath: string): Promise<Record<string, unknown>>;
+          SetSplitEnabled(enabled: boolean): Promise<Record<string, unknown>>;
         };
       };
     };
