@@ -348,6 +348,35 @@ func (e *Engine) All() []*Rule {
 	return out
 }
 
+type BulkAddResult struct {
+	Added   int
+	Skipped int
+}
+
+func (e *Engine) BulkAdd(rules []*Rule) BulkAddResult {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	var result BulkAddResult
+	for _, r := range rules {
+		found := false
+		for _, existing := range e.rules {
+			if existing.Operator == r.Operator && existing.Operand == r.Operand && existing.Action == r.Action && existing.Enabled {
+				found = true
+				break
+			}
+		}
+		if found {
+			result.Skipped++
+			continue
+		}
+		e.rules[r.ID] = r
+		e.saveRule(r)
+		result.Added++
+	}
+	return result
+}
+
 func (e *Engine) saveRule(r *Rule) error {
 	if e.rulesDir == "" || r.Duration == "session" {
 		return nil

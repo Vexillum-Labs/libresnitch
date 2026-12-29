@@ -27,6 +27,16 @@
   let formTrial = $state(false);
   let now = $state(Date.now() / 1000);
 
+  // Bulk import state
+  let showBulkImport = $state(false);
+  let bulkAction = $state("deny");
+  let bulkOperator = $state("dest_host");
+  let bulkFormat = $state("lines");
+  let bulkText = $state("");
+  let bulkPriority = $state(50);
+  let bulkResult: any = $state(null);
+  let bulkImporting = $state(false);
+
   let nowTimer: number;
 
   $effect(() => {
@@ -84,6 +94,23 @@
     } catch (e) {
       console.error("toggle rule:", e);
     }
+  }
+
+  async function bulkImport() {
+    if (!bulkText.trim()) return;
+    const backend = getBackend();
+    if (!backend) return;
+    bulkImporting = true;
+    bulkResult = null;
+    try {
+      bulkResult = await backend.BulkAddRules(bulkAction, bulkOperator, bulkFormat, bulkText, bulkPriority);
+      if (bulkResult.ok) {
+        await loadRules();
+      }
+    } catch (e: any) {
+      bulkResult = { ok: false, message: e?.message ?? String(e) };
+    }
+    bulkImporting = false;
   }
 
   async function addRule() {
@@ -200,8 +227,11 @@
     <h2>Firewall Rules</h2>
     <div class="header-right">
       <span class="count">{filteredRules.length} of {rules.length}</span>
-      <button class="add-btn" onclick={() => (showForm = !showForm)}>
+      <button class="add-btn" onclick={() => { showForm = !showForm; showBulkImport = false; }}>
         {showForm ? "Cancel" : "+ Add Rule"}
+      </button>
+      <button class="import-btn" onclick={() => { showBulkImport = !showBulkImport; showForm = false; }}>
+        {showBulkImport ? "Cancel" : "Import List"}
       </button>
       <button class="refresh" onclick={loadRules}>Refresh</button>
     </div>
@@ -335,6 +365,57 @@
       {/if}
       <div class="form-actions">
         <button class="save-btn" onclick={addRule}>Save Rule</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if showBulkImport}
+    <div class="form-card">
+      <h3 class="bulk-title">Import Domain/IP List</h3>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="bulk-action">Action</label>
+          <select id="bulk-action" bind:value={bulkAction}>
+            <option value="deny">Deny (block)</option>
+            <option value="allow">Allow</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="bulk-operator">Type</label>
+          <select id="bulk-operator" bind:value={bulkOperator}>
+            <option value="dest_host">Domains</option>
+            <option value="dest_ip">IP addresses</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="bulk-format">Format</label>
+          <select id="bulk-format" bind:value={bulkFormat}>
+            <option value="lines">One per line</option>
+            <option value="hosts">Hosts file (0.0.0.0 domain)</option>
+            <option value="csv">CSV (first column)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="bulk-text">Paste list below</label>
+        <textarea
+          id="bulk-text"
+          bind:value={bulkText}
+          rows="8"
+          placeholder={"Example:\nads.example.com\ntracker.net\nmalware.site.org"}
+          class="bulk-textarea"
+        ></textarea>
+        <span class="form-hint">{bulkText.split("\n").filter(l => l.trim() && !l.startsWith("#")).length} entries detected</span>
+      </div>
+      {#if bulkResult}
+        <div class="bulk-result" class:bulk-success={bulkResult.ok} class:bulk-error={!bulkResult.ok}>
+          {bulkResult.message}
+        </div>
+      {/if}
+      <div class="form-actions">
+        <button class="save-btn" onclick={bulkImport} disabled={bulkImporting || !bulkText.trim()}>
+          {bulkImporting ? "Importing..." : "Import Rules"}
+        </button>
       </div>
     </div>
   {/if}
@@ -628,6 +709,58 @@
 
   .add-btn:hover {
     background: #2ea043;
+  }
+
+  .import-btn {
+    background: #1f6feb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .import-btn:hover { background: #388bfd; }
+
+  .bulk-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+    color: #e1e4e8;
+  }
+
+  .bulk-textarea {
+    width: 100%;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    color: #e1e4e8;
+    font-family: monospace;
+    font-size: 0.8rem;
+    resize: vertical;
+  }
+  .bulk-textarea:focus {
+    outline: none;
+    border-color: #58a6ff;
+  }
+
+  .bulk-result {
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    margin-bottom: 0.5rem;
+  }
+  .bulk-success {
+    background: rgba(35, 134, 54, 0.15);
+    color: #3fb950;
+    border: 1px solid rgba(35, 134, 54, 0.3);
+  }
+  .bulk-error {
+    background: rgba(248, 81, 73, 0.15);
+    color: #f85149;
+    border: 1px solid rgba(248, 81, 73, 0.3);
   }
 
   .refresh {

@@ -61,6 +61,9 @@ service DaemonUI {
   // App categorization
   rpc GetAppCategories(Empty) returns (AppCategoryList);
   rpc GetAppCategory(AppCategoryRequest) returns (AppCategory);
+
+  // Bulk import
+  rpc BulkAddRules(BulkAddRulesRequest) returns (BulkAddRulesResponse);
 }
 
 message SubscribeRequest {}
@@ -418,4 +421,20 @@ message AppCategoryRequest {
 message AppCategoryList {
   repeated AppCategory apps = 1;
   int32 total = 2;
+}
+
+message BulkAddRulesRequest {
+  string action = 1;        // "allow" or "deny"
+  string operator = 2;      // "dest_host", "dest_ip", etc.
+  repeated string operands = 3;
+  string format = 4;        // "lines", "hosts", "csv"
+  string raw_text = 5;      // alternative: raw text to parse
+  int32  priority = 6;
+}
+
+message BulkAddRulesResponse {
+  bool  ok = 1;
+  int32 added = 2;
+  int32 skipped = 3;
+  string message = 4;
 }

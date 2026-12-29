@@ -953,6 +953,86 @@ func (s *Server) SetDNSConfig(_ context.Context, req *pb.DNSConfigRequest) (*pb.
 	return &pb.RuleResponse{Ok: true, Message: "DNS config update received; restart resolver to apply"}, nil
 }
 
+func (s *Server) BulkAddRules(_ context.Context, req *pb.BulkAddRulesRequest) (*pb.BulkAddRulesResponse, error) {
+	operands := req.Operands
+
+	// If raw_text is provided, parse it into operands
+	if req.RawText != "" {
+		operands = parseBulkText(req.RawText, req.Format)
+	}
+
+	if len(operands) == 0 {
+		return &pb.BulkAddRulesResponse{Ok: false, Message: "no entries to import"}, nil
+	}
+
+	action := req.Action
+	if action == "" {
+		action = "deny"
+	}
+	operator := req.Operator
+	if operator == "" {
+		operator = "dest_host"
+	}
+	priority := int(req.Priority)
+	if priority == 0 {
+		priority = 50
+	}
+
+	var bulkRules []*rules.Rule
+	for _, operand := range operands {
+		operand = strings.TrimSpace(operand)
+		if operand == "" || operand[0] == '#' || operand[0] == '!' {
+			continue
+		}
+		ruleID := fmt.Sprintf("bulk-%s-%s-%d", operator, operand, time.Now().UnixNano())
+		ruleName := fmt.Sprintf("%s %s", action, operand)
+		bulkRules = append(bulkRules, &rules.Rule{
+			ID:       ruleID,
+			Name:     ruleName,
+			Enabled:  true,
+			Action:   action,
+			Duration: "always",
+			Operator: operator,
+			Operand:  operand,
+			Priority: priority,
+		})
+	}
+
+	result := s.ruleEngine.BulkAdd(bulkRules)
+	return &pb.BulkAddRulesResponse{
+		Ok:      true,
+		Added:   int32(result.Added),
+		Skipped: int32(result.Skipped),
+		Message: fmt.Sprintf("added %d rules, skipped %d duplicates", result.Added, result.Skipped),
+	}, nil
+}
+
+func parseBulkText(text, format string) []string {
+	lines := strings.Split(text, "\n")
+	var result []string
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || line[0] == '#' || line[0] == '!' {
+			continue
+		}
+		switch format {
+		case "hosts":
+			fields := strings.Fields(line)
+			if len(fields) >= 2 && (fields[0] == "0.0.0.0" || fields[0] == "127.0.0.1") {
+				result = append(result, fields[1])
+			}
+		case "csv":
+			fields := strings.Split(line, ",")
+			if len(fields) > 0 {
+				result = append(result, strings.TrimSpace(fields[0]))
+			}
+		default:
+			result = append(result, line)
+		}
+	}
+	return result
+}
+
 func protoToRule(r *pb.Rule) *rules.Rule {
 	action := "deny"
 	if r.Action == pb.Action_ACTION_ALLOW {
