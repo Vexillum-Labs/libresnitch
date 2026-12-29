@@ -60,6 +60,8 @@ const (
 	DaemonUI_StopDNSCrypt_FullMethodName            = "/libresnitch.DaemonUI/StopDNSCrypt"
 	DaemonUI_GetProxyStatus_FullMethodName          = "/libresnitch.DaemonUI/GetProxyStatus"
 	DaemonUI_SetProxyConfig_FullMethodName          = "/libresnitch.DaemonUI/SetProxyConfig"
+	DaemonUI_GetAppCategories_FullMethodName        = "/libresnitch.DaemonUI/GetAppCategories"
+	DaemonUI_GetAppCategory_FullMethodName          = "/libresnitch.DaemonUI/GetAppCategory"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -112,6 +114,9 @@ type DaemonUIClient interface {
 	// Proxy management
 	GetProxyStatus(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*ProxyStatusResponse, error)
 	SetProxyConfig(ctx context.Context, in *ProxyConfigRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	// App categorization
+	GetAppCategories(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*AppCategoryList, error)
+	GetAppCategory(ctx context.Context, in *AppCategoryRequest, opts ...grpc.CallOption) (*AppCategory, error)
 }
 
 type daemonUIClient struct {
@@ -541,6 +546,26 @@ func (c *daemonUIClient) SetProxyConfig(ctx context.Context, in *ProxyConfigRequ
 	return out, nil
 }
 
+func (c *daemonUIClient) GetAppCategories(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*AppCategoryList, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppCategoryList)
+	err := c.cc.Invoke(ctx, DaemonUI_GetAppCategories_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) GetAppCategory(ctx context.Context, in *AppCategoryRequest, opts ...grpc.CallOption) (*AppCategory, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppCategory)
+	err := c.cc.Invoke(ctx, DaemonUI_GetAppCategory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -591,6 +616,9 @@ type DaemonUIServer interface {
 	// Proxy management
 	GetProxyStatus(context.Context, *Empty) (*ProxyStatusResponse, error)
 	SetProxyConfig(context.Context, *ProxyConfigRequest) (*RuleResponse, error)
+	// App categorization
+	GetAppCategories(context.Context, *Empty) (*AppCategoryList, error)
+	GetAppCategory(context.Context, *AppCategoryRequest) (*AppCategory, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -723,6 +751,12 @@ func (UnimplementedDaemonUIServer) GetProxyStatus(context.Context, *Empty) (*Pro
 }
 func (UnimplementedDaemonUIServer) SetProxyConfig(context.Context, *ProxyConfigRequest) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetProxyConfig not implemented")
+}
+func (UnimplementedDaemonUIServer) GetAppCategories(context.Context, *Empty) (*AppCategoryList, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAppCategories not implemented")
+}
+func (UnimplementedDaemonUIServer) GetAppCategory(context.Context, *AppCategoryRequest) (*AppCategory, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAppCategory not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -1476,6 +1510,42 @@ func _DaemonUI_SetProxyConfig_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_GetAppCategories_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetAppCategories(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetAppCategories_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetAppCategories(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_GetAppCategory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppCategoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetAppCategory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetAppCategory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetAppCategory(ctx, req.(*AppCategoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1642,6 +1712,14 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetProxyConfig",
 			Handler:    _DaemonUI_SetProxyConfig_Handler,
+		},
+		{
+			MethodName: "GetAppCategories",
+			Handler:    _DaemonUI_GetAppCategories_Handler,
+		},
+		{
+			MethodName: "GetAppCategory",
+			Handler:    _DaemonUI_GetAppCategory_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

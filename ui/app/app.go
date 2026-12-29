@@ -145,10 +145,13 @@ func (a *App) subscribeEvents() {
 				rec["dst_host"] = c.DstHost
 				if c.Process != nil {
 					rec["process"] = map[string]any{
-						"pid":     c.Process.Pid,
-						"comm":    c.Process.Comm,
-						"path":    c.Process.Path,
-						"cmdline": c.Process.Cmdline,
+						"pid":      c.Process.Pid,
+						"comm":     c.Process.Comm,
+						"path":     c.Process.Path,
+						"cmdline":  c.Process.Cmdline,
+						"category": c.Process.Category,
+						"app_name": c.Process.AppName,
+						"app_icon": c.Process.AppIcon,
 					}
 				}
 			}
@@ -518,10 +521,13 @@ func connRecordToMap(r *pb.ConnectionRecord) map[string]any {
 		rec["dst_host"] = r.Connection.DstHost
 		if r.Connection.Process != nil {
 			rec["process"] = map[string]any{
-				"pid":     r.Connection.Process.Pid,
-				"comm":    r.Connection.Process.Comm,
-				"path":    r.Connection.Process.Path,
-				"cmdline": r.Connection.Process.Cmdline,
+				"pid":      r.Connection.Process.Pid,
+				"comm":     r.Connection.Process.Comm,
+				"path":     r.Connection.Process.Path,
+				"cmdline":  r.Connection.Process.Cmdline,
+				"category": r.Connection.Process.Category,
+				"app_name": r.Connection.Process.AppName,
+				"app_icon": r.Connection.Process.AppIcon,
 			}
 		}
 	}
@@ -762,10 +768,13 @@ func connToMap(c *pb.Connection) map[string]any {
 	}
 	if c.Process != nil {
 		m["process"] = map[string]any{
-			"pid":     c.Process.Pid,
-			"comm":    c.Process.Comm,
-			"path":    c.Process.Path,
-			"cmdline": c.Process.Cmdline,
+			"pid":      c.Process.Pid,
+			"comm":     c.Process.Comm,
+			"path":     c.Process.Path,
+			"cmdline":  c.Process.Cmdline,
+			"category": c.Process.Category,
+			"app_name": c.Process.AppName,
+			"app_icon": c.Process.AppIcon,
 		}
 	}
 	return m
@@ -1250,4 +1259,44 @@ func (a *App) StopDNSCrypt() (map[string]any, error) {
 		return nil, err
 	}
 	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) GetAppCategories() ([]map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.GetAppCategories(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	var result []map[string]any
+	for _, app := range resp.Apps {
+		result = append(result, map[string]any{
+			"exec_path":  app.ExecPath,
+			"name":       app.Name,
+			"icon":       app.Icon,
+			"category":   app.Category,
+			"categories": app.Categories,
+		})
+	}
+	return result, nil
+}
+
+func (a *App) GetAppCategory(execPath string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.GetAppCategory(context.Background(), &pb.AppCategoryRequest{
+		ExecPath: execPath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"exec_path":  resp.ExecPath,
+		"name":       resp.Name,
+		"icon":       resp.Icon,
+		"category":   resp.Category,
+		"categories": resp.Categories,
+	}, nil
 }

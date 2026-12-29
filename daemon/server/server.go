@@ -15,6 +15,7 @@ import (
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
 	"github.com/Vexillum-Labs/libresnitch/daemon/db"
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
+	"github.com/Vexillum-Labs/libresnitch/daemon/procmon"
 	"github.com/Vexillum-Labs/libresnitch/daemon/proxy"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
@@ -79,6 +80,7 @@ type Server struct {
 	dnsCryptMgr *dns.DNSCryptManager
 	socks5      *proxy.SOCKS5Server
 	httpPx      *proxy.HTTPProxyServer
+	categoryDB  *procmon.CategoryDB
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
@@ -218,7 +220,7 @@ func (s *Server) Subscribe(_ *pb.SubscribeRequest, stream grpc.ServerStreamingSe
 func (s *Server) BroadcastConnection(conn *core.Connection) {
 	evt := &pb.Event{
 		Event: &pb.Event_Connection{
-			Connection: coreConnToProto(conn),
+			Connection: coreConnToProto(conn, s.categoryDB),
 		},
 	}
 
@@ -241,7 +243,7 @@ func (s *Server) BroadcastDecided(conn *core.Connection, verdict core.Verdict, r
 	evt := &pb.Event{
 		Event: &pb.Event_ConnectionDecided{
 			ConnectionDecided: &pb.ConnectionRecord{
-				Connection:  coreConnToProto(conn),
+				Connection:  coreConnToProto(conn, s.categoryDB),
 				Verdict:     action,
 				RuleName:    ruleName,
 				TimestampMs: time.Now().UnixMilli(),
@@ -625,7 +627,7 @@ func (s *Server) getConnectionsFromMemory(req *pb.GetConnectionsRequest) (*pb.Co
 			action = pb.Action_ACTION_ALLOW
 		}
 		records[limit-1-i] = &pb.ConnectionRecord{
-			Connection:  coreConnToProto(rec.conn),
+			Connection:  coreConnToProto(rec.conn, s.categoryDB),
 			Verdict:     action,
 			RuleName:    rec.ruleName,
 			TimestampMs: rec.timestamp.UnixMilli(),
@@ -676,7 +678,7 @@ func (s *Server) broadcastStats() {
 	}
 }
 
-func coreConnToProto(c *core.Connection) *pb.Connection {
+func coreConnToProto(c *core.Connection, cdb *procmon.CategoryDB) *pb.Connection {
 	pc := &pb.Connection{
 		Id:      c.ID,
 		SrcIp:   c.SrcIP.String(),
@@ -692,12 +694,20 @@ func coreConnToProto(c *core.Connection) *pb.Connection {
 		pc.Protocol = "UDP"
 	}
 	if c.Process != nil {
-		pc.Process = &pb.ProcessInfo{
+		pi := &pb.ProcessInfo{
 			Pid:     c.ProcessID,
 			Comm:    c.Process.Comm,
 			Path:    c.Process.Path,
 			Cmdline: c.Process.CmdLine,
 		}
+		if cdb != nil {
+			if app := cdb.Lookup(c.Process.Path); app != nil {
+				pi.Category = app.Category
+				pi.AppName = app.Name
+				pi.AppIcon = app.Icon
+			}
+		}
+		pc.Process = pi
 	}
 	return pc
 }
@@ -1144,6 +1154,28 @@ func (s *Server) ListMultiHopChains(_ context.Context, _ *pb.Empty) (*pb.MultiHo
 	return list, nil
 }
 
+func (s *Server) SetCategoryDB(cdb *procmon.CategoryDB) {
+	s.categoryDB = cdb
+}
+
+func (s *Server) GetAppCategories(_ context.Context, _ *pb.Empty) (*pb.AppCategoryList, error) {
+	if s.categoryDB == nil {
+		return &pb.AppCategoryList{}, nil
+	}
+	apps := s.categoryDB.AllApps()
+	list := &pb.AppCategoryList{Total: int32(len(apps))}
+	for _, a := range apps {
+		list.Apps = append(list.Apps, &pb.AppCategory{
+			ExecPath:   a.Exec,
+			Name:       a.Name,
+			Icon:       a.Icon,
+			Category:   a.Category,
+			Categories: a.Categories,
+		})
+	}
+	return list, nil
+}
+
 func (s *Server) AddMultiHopChain(_ context.Context, req *pb.MultiHopChainRequest) (*pb.RuleResponse, error) {
 	if s.multiHopMgr == nil {
 		return &pb.RuleResponse{Ok: false, Message: "multi-hop manager not initialized"}, nil
@@ -1310,4 +1342,21 @@ func (s *Server) SetProxyConfig(_ context.Context, req *pb.ProxyConfigRequest) (
 	}
 
 	return &pb.RuleResponse{Ok: true, Message: "proxy configuration updated"}, nil
+}
+
+func (s *Server) GetAppCategory(_ context.Context, req *pb.AppCategoryRequest) (*pb.AppCategory, error) {
+	if s.categoryDB == nil {
+		return &pb.AppCategory{}, nil
+	}
+	app := s.categoryDB.Lookup(req.ExecPath)
+	if app == nil {
+		return &pb.AppCategory{ExecPath: req.ExecPath, Category: "Other"}, nil
+	}
+	return &pb.AppCategory{
+		ExecPath:   app.Exec,
+		Name:       app.Name,
+		Icon:       app.Icon,
+		Category:   app.Category,
+		Categories: app.Categories,
+	}, nil
 }

@@ -106,7 +106,12 @@ func main() {
 		defVerdict = core.VerdictAllow
 	}
 
+	categoryDB := procmon.NewCategoryDB()
+	categoryDB.Scan()
+	log.Info("scanned %d desktop apps for categorization", categoryDB.Count())
+
 	srv := server.New(ruleEngine, stats, dnsTracker, database, version, defVerdict)
+	srv.SetCategoryDB(categoryDB)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)
