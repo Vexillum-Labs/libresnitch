@@ -212,8 +212,8 @@ func main() {
 
 	log.Info("firewall active, intercepting connections on queue %d", qn)
 
-	dnsTracker.SetOnTrack(func(domain string, ips []string, queryType string, process, procPath string, ttl uint32) {
-		srv.RecordDNS(domain, ips, queryType, process, procPath, ttl)
+	dnsTracker.SetOnTrack(func(domain string, ips []string, queryType string, process, procPath string, ttl uint32, latencyMs float64) {
+		srv.RecordDNS(domain, ips, queryType, process, procPath, ttl, latencyMs)
 	})
 
 	srv.StartStatsBroadcast(2 * time.Second)

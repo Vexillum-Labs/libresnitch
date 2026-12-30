@@ -26,7 +26,7 @@ type QueryRecord struct {
 
 const maxQueryHistory = 500
 
-type TrackCallback func(domain string, ips []string, queryType string, process, procPath string, ttl uint32)
+type TrackCallback func(domain string, ips []string, queryType string, process, procPath string, ttl uint32, latencyMs float64)
 
 type Tracker struct {
 	mu      sync.RWMutex
@@ -70,6 +70,15 @@ func (t *Tracker) Resolve(ip string) string {
 }
 
 func (t *Tracker) Track(domain string, ips []string, ttl uint32) {
+	t.trackWithLatency(domain, ips, ttl, 0)
+}
+
+func (t *Tracker) TrackResolved(domain string, ips []string, ttl uint32, rtt time.Duration) {
+	ms := float64(rtt) / float64(time.Millisecond)
+	t.trackWithLatency(domain, ips, ttl, ms)
+}
+
+func (t *Tracker) trackWithLatency(domain string, ips []string, ttl uint32, latencyMs float64) {
 	t.mu.Lock()
 	ttlDur := time.Duration(ttl) * time.Second
 	if ttlDur < minTTL {
@@ -89,6 +98,7 @@ func (t *Tracker) Track(domain string, ips []string, ttl uint32) {
 		QueryType: "A",
 		TTL:       ttl,
 		Timestamp: time.Now(),
+		LatencyMs: latencyMs,
 	})
 	if len(t.queryHistory) > maxQueryHistory {
 		t.queryHistory = t.queryHistory[len(t.queryHistory)-maxQueryHistory:]
@@ -96,7 +106,7 @@ func (t *Tracker) Track(domain string, ips []string, ttl uint32) {
 	t.queryMu.Unlock()
 
 	if t.onTrack != nil {
-		t.onTrack(domain, ips, "A", "", "", ttl)
+		t.onTrack(domain, ips, "A", "", "", ttl, latencyMs)
 	}
 }
 

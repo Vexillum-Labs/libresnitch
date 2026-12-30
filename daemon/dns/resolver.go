@@ -230,9 +230,8 @@ func (r *Resolver) feedTracker(req, resp *dns.Msg, rtt time.Duration) {
 	}
 
 	if len(ips) > 0 {
-		r.tracker.Track(domain, ips, ttl)
+		r.tracker.TrackResolved(domain, ips, ttl, rtt)
 		r.tracker.SetQueryType(domain, queryType)
-		r.tracker.SetLatency(domain, rtt)
 		r.log.Debug("DNS resolved: %s -> %v (%s, %s, TTL %d)", domain, ips, queryType, rtt, ttl)
 	}
 }

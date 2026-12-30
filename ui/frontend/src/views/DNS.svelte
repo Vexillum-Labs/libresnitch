@@ -29,7 +29,15 @@
     verdict: string;
     timestamp: number;
     ttl: number;
+    latencyMs: number;
   };
+
+  function latencyColor(ms: number): string {
+    if (ms <= 0) return "#585b70";
+    if (ms < 50) return "#a6e3a1";
+    if (ms < 150) return "#f9e2af";
+    return "#f38ba8";
+  }
 
   const DISPLAY_LIMIT = 500;
 
@@ -63,6 +71,7 @@
       verdict: conn.verdict || "",
       timestamp: conn.timestamp_ms || Date.now(),
       ttl: 0,
+      latencyMs: conn.latency_ms || 0,
     };
 
     entries = [entry, ...entries.slice(0, DISPLAY_LIMIT - 1)];
@@ -131,6 +140,7 @@
             verdict: "",
             timestamp: r.timestamp_ms || Date.now(),
             ttl: r.ttl || 0,
+            latencyMs: r.latency_ms || 0,
           };
           entries.push(entry);
           hostCounts.set(entry.host, (hostCounts.get(entry.host) || 0) + 1);
@@ -186,6 +196,12 @@
     }
     return buckets;
   }
+
+  let avgLatency = $derived.by(() => {
+    const withLatency = entries.filter(e => e.latencyMs > 0);
+    if (withLatency.length === 0) return 0;
+    return withLatency.reduce((s, e) => s + e.latencyMs, 0) / withLatency.length;
+  });
 
   let sparklineData = $derived(buildSparkline());
   let sparklineMax = $derived(Math.max(1, ...sparklineData));
@@ -257,6 +273,14 @@
         <span class="stat-label">DoT (port 853)</span>
       </Tooltip>
     </div>
+    <div class="stat-card">
+      <span class="stat-value" style:color={latencyColor(avgLatency)}>
+        {avgLatency > 0 ? `${avgLatency.toFixed(0)}ms` : "—"}
+      </span>
+      <Tooltip text="Average time for DNS queries to get a response from the upstream resolver. Green (<50ms) is fast, yellow (<150ms) is normal, red is slow.">
+        <span class="stat-label">Avg Latency</span>
+      </Tooltip>
+    </div>
   </div>
 
   <div class="sparkline-panel">
@@ -307,6 +331,7 @@
               <th>Domain</th>
               <th>Resolved IPs</th>
               <th>Type</th>
+              <th>Latency</th>
               <th>TTL</th>
               <th>Status</th>
             </tr>
@@ -331,6 +356,9 @@
                   {:else}
                     {entry.queryType}
                   {/if}
+                </td>
+                <td class="latency-col" style:color={latencyColor(entry.latencyMs)}>
+                  {entry.latencyMs > 0 ? `${entry.latencyMs.toFixed(1)}ms` : "—"}
                 </td>
                 <td class="ttl-col">{entry.ttl > 0 ? `${entry.ttl}s` : "—"}</td>
                 <td>
@@ -406,7 +434,7 @@
 
   .stats-row {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 8px;
     margin-bottom: 0.75rem;
   }
@@ -612,6 +640,7 @@
   .ip-col { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.7rem; color: #a6adc8; }
   .type-col { color: #89dceb; font-size: 0.75rem; font-weight: 600; }
   .type-label { border-bottom: 1px dotted #585b70; }
+  .latency-col { font-size: 0.75rem; font-weight: 600; font-family: "SF Mono", "Fira Code", monospace; white-space: nowrap; }
   .ttl-col { color: #585b70; font-size: 0.75rem; }
 
   .verdict-badge {

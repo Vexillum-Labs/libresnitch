@@ -1470,6 +1470,7 @@ type DNSRecord struct {
 	ProcessPath   string                 `protobuf:"bytes,5,opt,name=process_path,json=processPath,proto3" json:"process_path,omitempty"`
 	TimestampMs   int64                  `protobuf:"varint,6,opt,name=timestamp_ms,json=timestampMs,proto3" json:"timestamp_ms,omitempty"`
 	Ttl           uint32                 `protobuf:"varint,7,opt,name=ttl,proto3" json:"ttl,omitempty"`
+	LatencyMs     float64                `protobuf:"fixed64,8,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1549,6 +1550,13 @@ func (x *DNSRecord) GetTimestampMs() int64 {
 func (x *DNSRecord) GetTtl() uint32 {
 	if x != nil {
 		return x.Ttl
+	}
+	return 0
+}
+
+func (x *DNSRecord) GetLatencyMs() float64 {
+	if x != nil {
+		return x.LatencyMs
 	}
 	return 0
 }
@@ -2325,7 +2333,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\x02ip\x18\x05 \x01(\tR\x02ip\x12\x16\n" +
 	"\x06search\x18\x06 \x01(\tR\x06search\x12\x19\n" +
 	"\bsince_ms\x18\a \x01(\x03R\asinceMs\x12\x19\n" +
-	"\buntil_ms\x18\b \x01(\x03R\auntilMs\"\xc6\x01\n" +
+	"\buntil_ms\x18\b \x01(\x03R\auntilMs\"\xe5\x01\n" +
 	"\tDNSRecord\x12\x16\n" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x10\n" +
 	"\x03ips\x18\x02 \x03(\tR\x03ips\x12\x1d\n" +
@@ -2334,7 +2342,9 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aprocess\x18\x04 \x01(\tR\aprocess\x12!\n" +
 	"\fprocess_path\x18\x05 \x01(\tR\vprocessPath\x12!\n" +
 	"\ftimestamp_ms\x18\x06 \x01(\x03R\vtimestampMs\x12\x10\n" +
-	"\x03ttl\x18\a \x01(\rR\x03ttl\"\xb9\x01\n" +
+	"\x03ttl\x18\a \x01(\rR\x03ttl\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\b \x01(\x01R\tlatencyMs\"\xb9\x01\n" +
 	"\rDNSRecordList\x120\n" +
 	"\arecords\x18\x01 \x03(\v2\x16.libresnitch.DNSRecordR\arecords\x12#\n" +
 	"\rtotal_queries\x18\x02 \x01(\x04R\ftotalQueries\x120\n" +

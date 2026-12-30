@@ -52,6 +52,7 @@ type DNSRow struct {
 	ProcessPath string
 	TTL         uint32
 	TimestampMS int64
+	LatencyMs   float64
 }
 
 type ConnectionFilter struct {
@@ -147,7 +148,8 @@ func (d *DB) migrate() error {
 			process      TEXT NOT NULL DEFAULT '',
 			process_path TEXT NOT NULL DEFAULT '',
 			ttl          INTEGER NOT NULL DEFAULT 0,
-			timestamp_ms INTEGER NOT NULL
+			timestamp_ms INTEGER NOT NULL,
+			latency_ms   REAL NOT NULL DEFAULT 0
 		);
 
 		CREATE INDEX IF NOT EXISTS idx_dns_ts ON dns_queries(timestamp_ms);
@@ -329,9 +331,9 @@ func buildConnectionWhere(f *ConnectionFilter) (string, []any) {
 func (d *DB) InsertDNS(row *DNSRow) error {
 	d.dnsCount.Add(1)
 	_, err := d.db.Exec(`
-		INSERT INTO dns_queries (domain, ips, query_type, process, process_path, ttl, timestamp_ms)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		row.Domain, row.IPs, row.QueryType, row.Process, row.ProcessPath, row.TTL, row.TimestampMS,
+		INSERT INTO dns_queries (domain, ips, query_type, process, process_path, ttl, timestamp_ms, latency_ms)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		row.Domain, row.IPs, row.QueryType, row.Process, row.ProcessPath, row.TTL, row.TimestampMS, row.LatencyMs,
 	)
 	return err
 }
@@ -358,7 +360,7 @@ func (d *DB) QueryDNS(f *DNSFilter) ([]DNSRow, int64, error) {
 		offset = f.Offset
 	}
 
-	query := "SELECT id, domain, ips, query_type, process, process_path, ttl, timestamp_ms " +
+	query := "SELECT id, domain, ips, query_type, process, process_path, ttl, timestamp_ms, latency_ms " +
 		"FROM dns_queries" + where + " ORDER BY timestamp_ms DESC LIMIT ? OFFSET ?"
 	args = append(args, limit, offset)
 
@@ -372,7 +374,7 @@ func (d *DB) QueryDNS(f *DNSFilter) ([]DNSRow, int64, error) {
 	for rows.Next() {
 		var r DNSRow
 		if err := rows.Scan(&r.ID, &r.Domain, &r.IPs, &r.QueryType, &r.Process,
-			&r.ProcessPath, &r.TTL, &r.TimestampMS); err != nil {
+			&r.ProcessPath, &r.TTL, &r.TimestampMS, &r.LatencyMs); err != nil {
 			return nil, 0, err
 		}
 		result = append(result, r)
