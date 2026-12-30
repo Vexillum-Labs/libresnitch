@@ -50,12 +50,12 @@ type Server struct {
 	subscribers map[uint64]chan *pb.Event
 	nextSubID   uint64
 
-	batchMu        sync.Mutex
-	batchedEvents  []*pb.Event
-	batchTimer     *time.Timer
-	batchInterval  time.Duration
-	eventCount     int64
-	lastRateCheck  time.Time
+	batchMu       sync.Mutex
+	batchedEvents []*pb.Event
+	batchTimer    *time.Timer
+	batchInterval time.Duration
+	eventCount    int64
+	lastRateCheck time.Time
 
 	pendingMu       sync.Mutex
 	pendingVerdicts map[uint64]chan core.Verdict

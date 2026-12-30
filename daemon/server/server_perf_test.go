@@ -324,6 +324,125 @@ func TestBroadcastDoesNotBlockOnSlowSubscriber(t *testing.T) {
 	}
 }
 
+func TestAdaptiveBatchIntervalDefault(t *testing.T) {
+	s := newTestServer()
+	s.batchMu.Lock()
+	interval := s.adaptiveBatchInterval()
+	s.batchMu.Unlock()
+
+	if interval != 500*time.Millisecond {
+		t.Fatalf("expected default 500ms, got %v", interval)
+	}
+}
+
+func TestAdaptiveBatchIntervalScaling(t *testing.T) {
+	s := newTestServer()
+
+	// High rate: 1200 events / 6s = 200/s (> 100 threshold)
+	s.batchMu.Lock()
+	s.lastRateCheck = time.Now().Add(-6 * time.Second)
+	s.eventCount = 1200
+	interval := s.adaptiveBatchInterval()
+	s.batchMu.Unlock()
+
+	if interval != 2*time.Second {
+		t.Fatalf("expected 2s for high rate (200/s), got %v", interval)
+	}
+
+	// Medium rate: 300 events / 6s = 50/s (> 10, <= 100)
+	s.batchMu.Lock()
+	s.lastRateCheck = time.Now().Add(-6 * time.Second)
+	s.eventCount = 300
+	interval = s.adaptiveBatchInterval()
+	s.batchMu.Unlock()
+
+	if interval != 1*time.Second {
+		t.Fatalf("expected 1s for medium rate (50/s), got %v", interval)
+	}
+
+	// Low rate: 30 events / 6s = 5/s (<= 10)
+	s.batchMu.Lock()
+	s.lastRateCheck = time.Now().Add(-6 * time.Second)
+	s.eventCount = 30
+	interval = s.adaptiveBatchInterval()
+	s.batchMu.Unlock()
+
+	if interval != 500*time.Millisecond {
+		t.Fatalf("expected 500ms for low rate (5/s), got %v", interval)
+	}
+}
+
+func TestFlushBatchDelivers(t *testing.T) {
+	s := newTestServer()
+
+	ch := make(chan *pb.Event, 128)
+	s.mu.Lock()
+	s.nextSubID++
+	s.subscribers[s.nextSubID] = ch
+	s.mu.Unlock()
+
+	for i := 0; i < 5; i++ {
+		s.BroadcastDecided(makeConn(uint64(i)), core.VerdictAllow, "test")
+	}
+
+	// Force flush rather than waiting for the timer
+	s.flushBatch()
+
+	received := 0
+	for {
+		select {
+		case <-ch:
+			received++
+		default:
+			goto done
+		}
+	}
+done:
+	if received != 5 {
+		t.Fatalf("expected 5 events flushed, got %d", received)
+	}
+}
+
+func TestFlushBatchEmptyIsNoOp(t *testing.T) {
+	s := newTestServer()
+
+	ch := make(chan *pb.Event, 64)
+	s.mu.Lock()
+	s.nextSubID++
+	s.subscribers[s.nextSubID] = ch
+	s.mu.Unlock()
+
+	s.flushBatch()
+
+	select {
+	case <-ch:
+		t.Fatal("did not expect events from empty flush")
+	default:
+	}
+}
+
+func TestBatchTimerCreatedOnce(t *testing.T) {
+	s := newTestServer()
+
+	for i := 0; i < 10; i++ {
+		s.BroadcastDecided(makeConn(uint64(i)), core.VerdictAllow, "test")
+	}
+
+	s.batchMu.Lock()
+	timer := s.batchTimer
+	eventCount := len(s.batchedEvents)
+	s.batchMu.Unlock()
+
+	if timer == nil {
+		t.Fatal("expected batch timer to be set")
+	}
+	if eventCount != 10 {
+		t.Fatalf("expected 10 batched events, got %d", eventCount)
+	}
+
+	timer.Stop()
+}
+
 func TestStatsCountersAccurate(t *testing.T) {
 	s := newTestServer()
 
