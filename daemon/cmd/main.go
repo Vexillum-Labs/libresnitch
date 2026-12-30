@@ -114,6 +114,47 @@ func main() {
 	defer srv.Stop()
 	log.Info("gRPC server listening on %s", *grpcAddr)
 
+	// DNS resolver (encrypted DNS forwarding)
+	if cfg.DNS.Enabled {
+		resolverCfg := dns.ResolverConfig{
+			Enabled:    cfg.DNS.Enabled,
+			ListenAddr: cfg.DNS.ListenAddr,
+			Protocol:   cfg.DNS.Protocol,
+			Upstream:   cfg.DNS.Upstream,
+			Fallback:   cfg.DNS.Fallback,
+		}
+		if resolverCfg.ListenAddr == "" {
+			resolverCfg.ListenAddr = "127.0.0.53:53"
+		}
+		resolver, err := dns.NewResolver(resolverCfg, dnsTracker, log)
+		if err != nil {
+			log.Warn("DNS resolver init failed: %v", err)
+		} else {
+			if err := resolver.Start(); err != nil {
+				log.Warn("DNS resolver start failed: %v", err)
+			} else {
+				defer resolver.Stop()
+				srv.SetResolver(resolver)
+
+				dnsNAT, err := firewall.NewDNSNAT(resolverCfg.ListenAddr)
+				if err != nil {
+					log.Warn("DNS NAT init failed: %v", err)
+				} else {
+					if err := dnsNAT.Enable(); err != nil {
+						log.Warn("DNS NAT enable failed: %v", err)
+					} else {
+						defer func() {
+							if err := dnsNAT.Disable(); err != nil {
+								log.Error("DNS NAT disable failed: %v", err)
+							}
+						}()
+						log.Info("DNS NAT active, redirecting port 53 to %s", resolverCfg.ListenAddr)
+					}
+				}
+			}
+		}
+	}
+
 	qn := uint16(*queueNum)
 	ipt, err := firewall.NewIPTables(qn)
 	if err != nil {

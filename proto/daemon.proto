@@ -21,6 +21,10 @@ service DaemonUI {
   rpc GetDBStats(Empty) returns (DBStatsResponse);
   rpc QuerySQL(SQLRequest) returns (SQLResponse);
   rpc SetDBMaxSize(DBMaxSizeRequest) returns (RuleResponse);
+
+  // DNS resolver management
+  rpc GetDNSConfig(Empty) returns (DNSConfigResponse);
+  rpc SetDNSConfig(DNSConfigRequest) returns (RuleResponse);
 }
 
 message SubscribeRequest {}
@@ -225,4 +229,20 @@ message SQLRow {
 
 message DBMaxSizeRequest {
   int32 max_size_mb = 1;
+}
+
+message DNSConfigResponse {
+  bool   enabled = 1;
+  string listen_addr = 2;
+  string protocol = 3;
+  string upstream = 4;
+  string fallback = 5;
+  bool   running = 6;
+}
+
+message DNSConfigRequest {
+  bool   enabled = 1;
+  string protocol = 2;
+  string upstream = 3;
+  string fallback = 4;
 }

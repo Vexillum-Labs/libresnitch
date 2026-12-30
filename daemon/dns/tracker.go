@@ -21,6 +21,7 @@ type QueryRecord struct {
 	ProcPath  string
 	TTL       uint32
 	Timestamp time.Time
+	LatencyMs float64
 }
 
 const maxQueryHistory = 500
@@ -135,6 +136,18 @@ func (t *Tracker) SetQueryType(domain, queryType string) {
 	for i := len(t.queryHistory) - 1; i >= 0; i-- {
 		if t.queryHistory[i].Domain == domain {
 			t.queryHistory[i].QueryType = queryType
+			return
+		}
+	}
+}
+
+func (t *Tracker) SetLatency(domain string, rtt time.Duration) {
+	t.queryMu.Lock()
+	defer t.queryMu.Unlock()
+	ms := float64(rtt) / float64(time.Millisecond)
+	for i := len(t.queryHistory) - 1; i >= 0; i-- {
+		if t.queryHistory[i].Domain == domain && t.queryHistory[i].LatencyMs == 0 {
+			t.queryHistory[i].LatencyMs = ms
 			return
 		}
 	}

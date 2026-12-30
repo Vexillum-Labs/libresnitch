@@ -12,6 +12,27 @@
   let dbMaxSize = $state(256);
   let dbSizeSaving = $state(false);
 
+  // DNS resolver state
+  let dnsEnabled = $state(false);
+  let dnsProtocol = $state("doh");
+  let dnsUpstream = $state("https://cloudflare-dns.com/dns-query");
+  let dnsFallback = $state("1.1.1.1:53");
+  let dnsRunning = $state(false);
+  let dnsSaving = $state(false);
+  let dnsSaved = $state(false);
+
+  const dnsPresets: Record<string, { name: string; doh: string; dot: string }> = {
+    cloudflare: { name: "Cloudflare", doh: "https://cloudflare-dns.com/dns-query", dot: "1.1.1.1:853" },
+    google: { name: "Google", doh: "https://dns.google/dns-query", dot: "8.8.8.8:853" },
+    quad9: { name: "Quad9", doh: "https://dns.quad9.net/dns-query", dot: "9.9.9.9:853" },
+    surfshark: { name: "Surfshark", doh: "https://dns.surfshark.com/dns-query", dot: "dns.surfshark.com:853" },
+    nextdns: { name: "NextDNS", doh: "https://dns.nextdns.io", dot: "dns.nextdns.io:853" },
+    mullvad: { name: "Mullvad", doh: "https://dns.mullvad.net/dns-query", dot: "dns.mullvad.net:853" },
+    adguard: { name: "AdGuard", doh: "https://dns.adguard-dns.com/dns-query", dot: "dns.adguard-dns.com:853" },
+  };
+
+  let selectedPreset = $state("custom");
+
   async function loadSettings() {
     const backend = getBackend();
     if (!backend) return;
@@ -65,9 +86,66 @@
     dbSizeSaving = false;
   }
 
+  async function loadDNSConfig() {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      const cfg = await backend.GetDNSConfig();
+      dnsEnabled = (cfg.enabled as boolean) ?? false;
+      dnsProtocol = (cfg.protocol as string) || "doh";
+      dnsUpstream = (cfg.upstream as string) || "https://cloudflare-dns.com/dns-query";
+      dnsFallback = (cfg.fallback as string) || "1.1.1.1:53";
+      dnsRunning = (cfg.running as boolean) ?? false;
+
+      // Try to match a preset
+      selectedPreset = "custom";
+      for (const [key, preset] of Object.entries(dnsPresets)) {
+        if ((dnsProtocol === "doh" && dnsUpstream === preset.doh) ||
+            (dnsProtocol === "dot" && dnsUpstream === preset.dot)) {
+          selectedPreset = key;
+          break;
+        }
+      }
+    } catch {
+      // resolver not available
+    }
+  }
+
+  function applyPreset(key: string) {
+    selectedPreset = key;
+    if (key === "custom") return;
+    const preset = dnsPresets[key];
+    if (!preset) return;
+    dnsUpstream = dnsProtocol === "dot" ? preset.dot : preset.doh;
+  }
+
+  function onProtocolChange() {
+    if (selectedPreset !== "custom") {
+      const preset = dnsPresets[selectedPreset];
+      if (preset) {
+        dnsUpstream = dnsProtocol === "dot" ? preset.dot : preset.doh;
+      }
+    }
+  }
+
+  async function saveDNSConfig() {
+    const backend = getBackend();
+    if (!backend) return;
+    dnsSaving = true;
+    try {
+      await backend.SetDNSConfig(dnsEnabled, dnsProtocol, dnsUpstream, dnsFallback);
+      dnsSaved = true;
+      setTimeout(() => (dnsSaved = false), 2000);
+    } catch (e: any) {
+      error = e?.message ?? String(e);
+    }
+    dnsSaving = false;
+  }
+
   if (typeof window !== "undefined") {
     loadSettings();
     loadDBStats();
+    loadDNSConfig();
     setInterval(loadDBStats, 10000);
   }
 </script>
@@ -101,6 +179,64 @@
       </label>
       <span class="hint">When enabled, LibreSnitch starts hidden in the system tray instead of opening the main window</span>
     </div>
+  </div>
+
+  <div class="section">
+    <h3>DNS Resolver</h3>
+    <div class="dns-status">
+      <span class="dns-indicator" class:dns-active={dnsRunning}></span>
+      <span class="dns-status-text">{dnsRunning ? "Resolver running" : "Resolver stopped"}</span>
+    </div>
+    <div class="field">
+      <label class="toggle-row">
+        <input type="checkbox" bind:checked={dnsEnabled} class="toggle-input" />
+        <span class="toggle-label">Enable encrypted DNS resolver</span>
+      </label>
+      <span class="hint">Intercept DNS queries and forward them encrypted via DoH or DoT</span>
+    </div>
+    {#if dnsEnabled}
+      <div class="field">
+        <label for="dns-preset">DNS Provider</label>
+        <select id="dns-preset" bind:value={selectedPreset} onchange={() => applyPreset(selectedPreset)}>
+          {#each Object.entries(dnsPresets) as [key, preset]}
+            <option value={key}>{preset.name}</option>
+          {/each}
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dns-protocol">Protocol</label>
+        <select id="dns-protocol" bind:value={dnsProtocol} onchange={onProtocolChange}>
+          <option value="doh">DNS-over-HTTPS (DoH)</option>
+          <option value="dot">DNS-over-TLS (DoT)</option>
+          <option value="plain">Plain DNS (unencrypted)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dns-upstream">Upstream resolver</label>
+        <input id="dns-upstream" type="text" bind:value={dnsUpstream} placeholder="https://cloudflare-dns.com/dns-query" />
+        <span class="hint">
+          {#if dnsProtocol === "doh"}
+            DoH URL, e.g. https://cloudflare-dns.com/dns-query
+          {:else if dnsProtocol === "dot"}
+            DoT address, e.g. 1.1.1.1:853
+          {:else}
+            DNS server address, e.g. 1.1.1.1:53
+          {/if}
+        </span>
+      </div>
+      <div class="field">
+        <label for="dns-fallback">Fallback resolver</label>
+        <input id="dns-fallback" type="text" bind:value={dnsFallback} placeholder="1.1.1.1:53" />
+        <span class="hint">Plain DNS fallback if the upstream is unreachable</span>
+      </div>
+      <div class="dns-actions">
+        <button class="dns-save" onclick={saveDNSConfig} disabled={dnsSaving}>
+          {dnsSaving ? "Applying..." : dnsSaved ? "Applied!" : "Apply DNS Settings"}
+        </button>
+        <span class="hint">Changes require a daemon restart to take effect</span>
+      </div>
+    {/if}
   </div>
 
   <div class="section">
@@ -409,5 +545,51 @@
   }
   .advanced-toggle:hover { color: #c9d1d9; }
   .toggle-arrow { font-size: 0.75rem; }
+
+  .dns-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+  }
+
+  .dns-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #484f58;
+  }
+
+  .dns-indicator.dns-active {
+    background: #3fb950;
+    box-shadow: 0 0 6px rgba(63, 185, 80, 0.4);
+  }
+
+  .dns-status-text {
+    color: #8b949e;
+  }
+
+  .dns-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .dns-save {
+    background: #1f6feb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 1rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .dns-save:hover { background: #388bfd; }
+  .dns-save:disabled { opacity: 0.5; cursor: default; }
 
 </style>

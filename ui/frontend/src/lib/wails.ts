@@ -65,6 +65,8 @@ declare global {
           GetDBStats(): Promise<Record<string, unknown>>;
           QuerySQL(query: string, maxRows: number): Promise<Record<string, unknown>>;
           SetDBMaxSize(sizeMB: number): Promise<void>;
+          GetDNSConfig(): Promise<Record<string, unknown>>;
+          SetDNSConfig(enabled: boolean, protocol: string, upstream: string, fallback: string): Promise<void>;
           GeoLookup(ip: string): Promise<Record<string, unknown> | null>;
           GeoLookupBatch(
             ips: string[]

@@ -2065,6 +2065,158 @@ func (x *DBMaxSizeRequest) GetMaxSizeMb() int32 {
 	return 0
 }
 
+type DNSConfigResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	ListenAddr    string                 `protobuf:"bytes,2,opt,name=listen_addr,json=listenAddr,proto3" json:"listen_addr,omitempty"`
+	Protocol      string                 `protobuf:"bytes,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Upstream      string                 `protobuf:"bytes,4,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	Fallback      string                 `protobuf:"bytes,5,opt,name=fallback,proto3" json:"fallback,omitempty"`
+	Running       bool                   `protobuf:"varint,6,opt,name=running,proto3" json:"running,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSConfigResponse) Reset() {
+	*x = DNSConfigResponse{}
+	mi := &file_proto_daemon_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSConfigResponse) ProtoMessage() {}
+
+func (x *DNSConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSConfigResponse.ProtoReflect.Descriptor instead.
+func (*DNSConfigResponse) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *DNSConfigResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *DNSConfigResponse) GetListenAddr() string {
+	if x != nil {
+		return x.ListenAddr
+	}
+	return ""
+}
+
+func (x *DNSConfigResponse) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *DNSConfigResponse) GetUpstream() string {
+	if x != nil {
+		return x.Upstream
+	}
+	return ""
+}
+
+func (x *DNSConfigResponse) GetFallback() string {
+	if x != nil {
+		return x.Fallback
+	}
+	return ""
+}
+
+func (x *DNSConfigResponse) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+type DNSConfigRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Protocol      string                 `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Upstream      string                 `protobuf:"bytes,3,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	Fallback      string                 `protobuf:"bytes,4,opt,name=fallback,proto3" json:"fallback,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSConfigRequest) Reset() {
+	*x = DNSConfigRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSConfigRequest) ProtoMessage() {}
+
+func (x *DNSConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSConfigRequest.ProtoReflect.Descriptor instead.
+func (*DNSConfigRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DNSConfigRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *DNSConfigRequest) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *DNSConfigRequest) GetUpstream() string {
+	if x != nil {
+		return x.Upstream
+	}
+	return ""
+}
+
+func (x *DNSConfigRequest) GetFallback() string {
+	if x != nil {
+		return x.Fallback
+	}
+	return ""
+}
+
 var File_proto_daemon_proto protoreflect.FileDescriptor
 
 const file_proto_daemon_proto_rawDesc = "" +
@@ -2222,7 +2374,20 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\x06SQLRow\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\tR\x06values\"2\n" +
 	"\x10DBMaxSizeRequest\x12\x1e\n" +
-	"\vmax_size_mb\x18\x01 \x01(\x05R\tmaxSizeMb*?\n" +
+	"\vmax_size_mb\x18\x01 \x01(\x05R\tmaxSizeMb\"\xbc\x01\n" +
+	"\x11DNSConfigResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1f\n" +
+	"\vlisten_addr\x18\x02 \x01(\tR\n" +
+	"listenAddr\x12\x1a\n" +
+	"\bprotocol\x18\x03 \x01(\tR\bprotocol\x12\x1a\n" +
+	"\bupstream\x18\x04 \x01(\tR\bupstream\x12\x1a\n" +
+	"\bfallback\x18\x05 \x01(\tR\bfallback\x12\x18\n" +
+	"\arunning\x18\x06 \x01(\bR\arunning\"\x80\x01\n" +
+	"\x10DNSConfigRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
+	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x1a\n" +
+	"\bupstream\x18\x03 \x01(\tR\bupstream\x12\x1a\n" +
+	"\bfallback\x18\x04 \x01(\tR\bfallback*?\n" +
 	"\x06Action\x12\x12\n" +
 	"\x0eACTION_UNKNOWN\x10\x00\x12\x10\n" +
 	"\fACTION_ALLOW\x10\x01\x12\x0f\n" +
@@ -2230,7 +2395,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bDuration\x12\x11\n" +
 	"\rDURATION_ONCE\x10\x00\x12\x14\n" +
 	"\x10DURATION_SESSION\x10\x01\x12\x13\n" +
-	"\x0fDURATION_ALWAYS\x10\x022\xbc\b\n" +
+	"\x0fDURATION_ALWAYS\x10\x022\xca\t\n" +
 	"\bDaemonUI\x12@\n" +
 	"\tSubscribe\x12\x1d.libresnitch.SubscribeRequest\x1a\x12.libresnitch.Event0\x01\x12@\n" +
 	"\rSubmitVerdict\x12\x14.libresnitch.Verdict\x1a\x19.libresnitch.RuleResponse\x12A\n" +
@@ -2251,7 +2416,9 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\n" +
 	"GetDBStats\x12\x12.libresnitch.Empty\x1a\x1c.libresnitch.DBStatsResponse\x12=\n" +
 	"\bQuerySQL\x12\x17.libresnitch.SQLRequest\x1a\x18.libresnitch.SQLResponse\x12H\n" +
-	"\fSetDBMaxSize\x12\x1d.libresnitch.DBMaxSizeRequest\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
+	"\fSetDBMaxSize\x12\x1d.libresnitch.DBMaxSizeRequest\x1a\x19.libresnitch.RuleResponse\x12B\n" +
+	"\fGetDNSConfig\x12\x12.libresnitch.Empty\x1a\x1e.libresnitch.DNSConfigResponse\x12H\n" +
+	"\fSetDNSConfig\x12\x1d.libresnitch.DNSConfigRequest\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
 
 var (
 	file_proto_daemon_proto_rawDescOnce sync.Once
@@ -2266,7 +2433,7 @@ func file_proto_daemon_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_daemon_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_proto_daemon_proto_goTypes = []any{
 	(Action)(0),                   // 0: libresnitch.Action
 	(Duration)(0),                 // 1: libresnitch.Duration
@@ -2299,6 +2466,8 @@ var file_proto_daemon_proto_goTypes = []any{
 	(*SQLResponse)(nil),           // 28: libresnitch.SQLResponse
 	(*SQLRow)(nil),                // 29: libresnitch.SQLRow
 	(*DBMaxSizeRequest)(nil),      // 30: libresnitch.DBMaxSizeRequest
+	(*DNSConfigResponse)(nil),     // 31: libresnitch.DNSConfigResponse
+	(*DNSConfigRequest)(nil),      // 32: libresnitch.DNSConfigRequest
 }
 var file_proto_daemon_proto_depIdxs = []int32{
 	4,  // 0: libresnitch.Event.connection:type_name -> libresnitch.Connection
@@ -2332,24 +2501,28 @@ var file_proto_daemon_proto_depIdxs = []int32{
 	15, // 28: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
 	27, // 29: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
 	30, // 30: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
-	3,  // 31: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
-	11, // 32: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
-	10, // 33: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
-	11, // 34: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
-	11, // 35: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
-	11, // 36: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
-	11, // 37: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
-	13, // 38: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
-	20, // 39: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
-	11, // 40: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
-	17, // 41: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
-	23, // 42: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
-	25, // 43: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
-	26, // 44: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
-	28, // 45: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
-	11, // 46: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
-	31, // [31:47] is the sub-list for method output_type
-	15, // [15:31] is the sub-list for method input_type
+	15, // 31: libresnitch.DaemonUI.GetDNSConfig:input_type -> libresnitch.Empty
+	32, // 32: libresnitch.DaemonUI.SetDNSConfig:input_type -> libresnitch.DNSConfigRequest
+	3,  // 33: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
+	11, // 34: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
+	10, // 35: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
+	11, // 36: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
+	11, // 37: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
+	11, // 38: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
+	11, // 39: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
+	13, // 40: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
+	20, // 41: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
+	11, // 42: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
+	17, // 43: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
+	23, // 44: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
+	25, // 45: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
+	26, // 46: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
+	28, // 47: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
+	11, // 48: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
+	31, // 49: libresnitch.DaemonUI.GetDNSConfig:output_type -> libresnitch.DNSConfigResponse
+	11, // 50: libresnitch.DaemonUI.SetDNSConfig:output_type -> libresnitch.RuleResponse
+	33, // [33:51] is the sub-list for method output_type
+	15, // [15:33] is the sub-list for method input_type
 	15, // [15:15] is the sub-list for extension type_name
 	15, // [15:15] is the sub-list for extension extendee
 	0,  // [0:15] is the sub-list for field type_name
@@ -2372,7 +2545,7 @@ func file_proto_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_daemon_proto_rawDesc), len(file_proto_daemon_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   29,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
