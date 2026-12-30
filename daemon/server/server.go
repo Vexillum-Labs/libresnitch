@@ -50,6 +50,13 @@ type Server struct {
 	subscribers map[uint64]chan *pb.Event
 	nextSubID   uint64
 
+	batchMu        sync.Mutex
+	batchedEvents  []*pb.Event
+	batchTimer     *time.Timer
+	batchInterval  time.Duration
+	eventCount     int64
+	lastRateCheck  time.Time
+
 	pendingMu       sync.Mutex
 	pendingVerdicts map[uint64]chan core.Verdict
 	pendingConns    map[uint64]*core.Connection
@@ -232,13 +239,60 @@ func (s *Server) BroadcastDecided(conn *core.Connection, verdict core.Verdict, r
 		},
 	}
 
+	s.batchMu.Lock()
+	s.eventCount++
+	s.batchedEvents = append(s.batchedEvents, evt)
+	if s.batchTimer == nil {
+		interval := s.adaptiveBatchInterval()
+		s.batchTimer = time.AfterFunc(interval, s.flushBatch)
+	}
+	s.batchMu.Unlock()
+}
+
+// adaptiveBatchInterval returns a flush interval scaled to event rate.
+// Must be called with batchMu held. See #45.
+func (s *Server) adaptiveBatchInterval() time.Duration {
+	now := time.Now()
+	elapsed := now.Sub(s.lastRateCheck)
+	if elapsed >= 5*time.Second {
+		rate := float64(s.eventCount) / elapsed.Seconds()
+		switch {
+		case rate > 100:
+			s.batchInterval = 2 * time.Second
+		case rate > 10:
+			s.batchInterval = 1 * time.Second
+		default:
+			s.batchInterval = 500 * time.Millisecond
+		}
+		s.eventCount = 0
+		s.lastRateCheck = now
+	}
+	if s.batchInterval == 0 {
+		return 500 * time.Millisecond
+	}
+	return s.batchInterval
+}
+
+func (s *Server) flushBatch() {
+	s.batchMu.Lock()
+	batch := s.batchedEvents
+	s.batchedEvents = nil
+	s.batchTimer = nil
+	s.batchMu.Unlock()
+
+	if len(batch) == 0 {
+		return
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for _, ch := range s.subscribers {
-		select {
-		case ch <- evt:
-		default:
+	for _, evt := range batch {
+		for _, ch := range s.subscribers {
+			select {
+			case ch <- evt:
+			default:
+			}
 		}
 	}
 }

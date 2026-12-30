@@ -193,7 +193,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	interceptor := firewall.NewNFQueueInterceptor(qn)
+	interceptor := firewall.NewNFQueueInterceptor(qn, cfg.EffectiveQueueSize())
 	if err := interceptor.Start(); err != nil {
 		log.Error("start interceptor: %v", err)
 		os.Exit(1)
@@ -222,7 +222,9 @@ func main() {
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
 	timeout := time.Duration(*promptTime) * time.Second
-	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats, srv, ebpf, inodeCache, timeout)
+	workerPool := cfg.EffectiveWorkerPoolSize()
+	log.Info("worker pool size: %d, queue size: %d", workerPool, cfg.EffectiveQueueSize())
+	go processConnections(log, interceptor, ruleEngine, dnsTracker, stats, srv, ebpf, inodeCache, timeout, workerPool)
 
 	fmt.Println("LibreSnitch daemon is running. Press Ctrl+C to stop.")
 	<-sigCh
@@ -241,9 +243,9 @@ func processConnections(
 	ebpf *ebpftracker.Tracker,
 	inodeCache *procmon.InodeCache,
 	promptTimeout time.Duration,
+	workerPoolSize int,
 ) {
-	// Semaphore to limit concurrent PID resolutions
-	sem := make(chan struct{}, 8)
+	sem := make(chan struct{}, workerPoolSize)
 
 	for conn := range interceptor.Connections() {
 		if srv.IsPaused() {
