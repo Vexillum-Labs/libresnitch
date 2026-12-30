@@ -14,16 +14,32 @@ type DNSConfig struct {
 	Fallback   string `json:"fallback"`
 }
 
+type BlocklistEntryConfig struct {
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Enabled bool   `json:"enabled"`
+	Format  string `json:"format"`
+}
+
+type BlocklistConfig struct {
+	Enabled     bool                   `json:"enabled"`
+	ListsDir    string                 `json:"lists_dir"`
+	Lists       []BlocklistEntryConfig `json:"lists"`
+	Allowlist   []string               `json:"allowlist"`
+	UpdateHours int                    `json:"update_hours"`
+}
+
 type Config struct {
-	LogLevel       string    `json:"log_level"`
-	RulesDir       string    `json:"rules_dir"`
-	UISocket       string    `json:"ui_socket"`
-	DefaultAction  string    `json:"default_action"`
-	DefaultTimeout int       `json:"default_timeout"`
-	Interceptor    string    `json:"interceptor"`
-	DBPath         string    `json:"db_path"`
-	DBMaxSizeMB    int       `json:"db_max_size_mb"`
-	DNS            DNSConfig `json:"dns"`
+	LogLevel       string          `json:"log_level"`
+	RulesDir       string          `json:"rules_dir"`
+	UISocket       string          `json:"ui_socket"`
+	DefaultAction  string          `json:"default_action"`
+	DefaultTimeout int             `json:"default_timeout"`
+	Interceptor    string          `json:"interceptor"`
+	DBPath         string          `json:"db_path"`
+	DBMaxSizeMB    int             `json:"db_max_size_mb"`
+	DNS            DNSConfig       `json:"dns"`
+	Blocklist      BlocklistConfig `json:"blocklist"`
 }
 
 func Default() *Config {
@@ -42,6 +58,11 @@ func Default() *Config {
 			Protocol:   "doh",
 			Upstream:   "https://cloudflare-dns.com/dns-query",
 			Fallback:   "1.1.1.1:53",
+		},
+		Blocklist: BlocklistConfig{
+			Enabled:     false,
+			ListsDir:    "/var/lib/libresnitch/blocklists",
+			UpdateHours: 24,
 		},
 	}
 }

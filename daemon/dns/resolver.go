@@ -29,10 +29,11 @@ func DefaultResolverConfig() ResolverConfig {
 }
 
 type Resolver struct {
-	cfg     ResolverConfig
-	tracker *Tracker
-	log     *logger.Logger
-	client  Upstream
+	cfg       ResolverConfig
+	tracker   *Tracker
+	log       *logger.Logger
+	client    Upstream
+	blocklist *Blocklist
 
 	udpServer *dns.Server
 	tcpServer *dns.Server
@@ -59,6 +60,14 @@ func NewResolver(cfg ResolverConfig, tracker *Tracker, log *logger.Logger) (*Res
 	}
 	r.client = client
 	return r, nil
+}
+
+func (r *Resolver) SetBlocklist(bl *Blocklist) {
+	r.blocklist = bl
+}
+
+func (r *Resolver) Blocklist() *Blocklist {
+	return r.blocklist
 }
 
 func (r *Resolver) buildUpstream(protocol, addr string) (Upstream, error) {
@@ -146,6 +155,24 @@ func (r *Resolver) handleQuery(w dns.ResponseWriter, req *dns.Msg) {
 	if len(req.Question) == 0 {
 		dns.HandleFailed(w, req)
 		return
+	}
+
+	// Check blocklist before forwarding
+	if r.blocklist != nil {
+		qname := req.Question[0].Name
+		domain := qname
+		if len(domain) > 0 && domain[len(domain)-1] == '.' {
+			domain = domain[:len(domain)-1]
+		}
+		if r.blocklist.IsBlocked(domain) {
+			r.blocklist.IncrementBlocked()
+			resp := new(dns.Msg)
+			resp.SetRcode(req, dns.RcodeNameError) // NXDOMAIN
+			resp.RecursionAvailable = true
+			w.WriteMsg(resp)
+			r.log.Debug("DNS blocked: %s", domain)
+			return
+		}
 	}
 
 	resp, rtt, err := r.client.Exchange(req)
