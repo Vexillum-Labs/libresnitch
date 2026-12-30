@@ -247,6 +247,66 @@ func TestPriorityOrder(t *testing.T) {
 	}
 }
 
+func TestBulkAdd(t *testing.T) {
+	e := NewEngine()
+	rules := []*Rule{
+		{ID: "b1", Name: "deny a.com", Enabled: true, Action: "deny", Operator: "dest_host", Operand: "a.com"},
+		{ID: "b2", Name: "deny b.com", Enabled: true, Action: "deny", Operator: "dest_host", Operand: "b.com"},
+		{ID: "b3", Name: "deny c.com", Enabled: true, Action: "deny", Operator: "dest_host", Operand: "c.com"},
+	}
+
+	result := e.BulkAdd(rules)
+	if result.Added != 3 {
+		t.Fatalf("expected 3 added, got %d", result.Added)
+	}
+	if result.Skipped != 0 {
+		t.Fatalf("expected 0 skipped, got %d", result.Skipped)
+	}
+	if len(e.All()) != 3 {
+		t.Fatalf("expected 3 rules total, got %d", len(e.All()))
+	}
+}
+
+func TestBulkAddSkipsDuplicates(t *testing.T) {
+	e := NewEngine()
+	e.Add(&Rule{ID: "existing", Name: "deny a.com", Enabled: true, Action: "deny", Operator: "dest_host", Operand: "a.com"})
+
+	rules := []*Rule{
+		{ID: "b1", Name: "deny a.com", Enabled: true, Action: "deny", Operator: "dest_host", Operand: "a.com"},
+		{ID: "b2", Name: "deny b.com", Enabled: true, Action: "deny", Operator: "dest_host", Operand: "b.com"},
+	}
+
+	result := e.BulkAdd(rules)
+	if result.Added != 1 {
+		t.Fatalf("expected 1 added, got %d", result.Added)
+	}
+	if result.Skipped != 1 {
+		t.Fatalf("expected 1 skipped, got %d", result.Skipped)
+	}
+}
+
+func TestBulkAddDifferentActionNotDuplicate(t *testing.T) {
+	e := NewEngine()
+	e.Add(&Rule{ID: "existing", Name: "deny a.com", Enabled: true, Action: "deny", Operator: "dest_host", Operand: "a.com"})
+
+	rules := []*Rule{
+		{ID: "b1", Name: "allow a.com", Enabled: true, Action: "allow", Operator: "dest_host", Operand: "a.com"},
+	}
+
+	result := e.BulkAdd(rules)
+	if result.Added != 1 {
+		t.Fatalf("expected 1 added (different action), got %d", result.Added)
+	}
+}
+
+func TestBulkAddEmpty(t *testing.T) {
+	e := NewEngine()
+	result := e.BulkAdd(nil)
+	if result.Added != 0 || result.Skipped != 0 {
+		t.Fatalf("expected 0/0, got %d/%d", result.Added, result.Skipped)
+	}
+}
+
 func TestSessionRuleNotPersisted(t *testing.T) {
 	dir := t.TempDir()
 	e := NewEngine()
