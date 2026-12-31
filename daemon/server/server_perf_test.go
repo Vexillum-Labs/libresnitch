@@ -12,6 +12,7 @@ import (
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
+	configPkg "github.com/Vexillum-Labs/libresnitch/internal/config"
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
 
@@ -474,5 +475,113 @@ func TestStatsCountersAccurate(t *testing.T) {
 	}
 	if stats.UptimeSeconds < 0 {
 		t.Fatal("negative uptime")
+	}
+}
+
+func TestHighRateBroadcastDoesNotBlock(t *testing.T) {
+	s := newTestServer()
+
+	const numSubscribers = 10
+	const numEvents = 5000
+
+	channels := make([]chan *pb.Event, numSubscribers)
+	for i := 0; i < numSubscribers; i++ {
+		ch := make(chan *pb.Event, 64)
+		channels[i] = ch
+		s.mu.Lock()
+		s.nextSubID++
+		s.subscribers[s.nextSubID] = ch
+		s.mu.Unlock()
+	}
+
+	var received sync.WaitGroup
+	for _, ch := range channels {
+		received.Add(1)
+		go func(c chan *pb.Event) {
+			defer received.Done()
+			count := 0
+			timeout := time.After(5 * time.Second)
+			for {
+				select {
+				case <-c:
+					count++
+				case <-timeout:
+					return
+				}
+			}
+		}(ch)
+	}
+
+	// Blast events as fast as possible — must not block the caller
+	start := time.Now()
+	for i := 0; i < numEvents; i++ {
+		s.BroadcastDecided(makeConn(uint64(i)), core.VerdictAllow, "stress")
+	}
+	broadcastDuration := time.Since(start)
+
+	// Force a final flush so subscribers receive everything
+	s.flushBatch()
+
+	// BroadcastDecided should return promptly even under load
+	// 5s is generous — the real concern is infinite blocking
+	if broadcastDuration > 5*time.Second {
+		t.Fatalf("BroadcastDecided blocked for %v under high load", broadcastDuration)
+	}
+
+	received.Wait()
+}
+
+func TestWorkerPoolSemaphorePattern(t *testing.T) {
+	poolSize := 4
+	sem := make(chan struct{}, poolSize)
+	var active int64
+	var maxActive int64
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+
+	for i := 0; i < 100; i++ {
+		sem <- struct{}{}
+		wg.Add(1)
+		go func() {
+			defer func() {
+				<-sem
+				wg.Done()
+			}()
+			mu.Lock()
+			active++
+			if active > maxActive {
+				maxActive = active
+			}
+			mu.Unlock()
+
+			time.Sleep(time.Millisecond)
+
+			mu.Lock()
+			active--
+			mu.Unlock()
+		}()
+	}
+
+	wg.Wait()
+
+	if maxActive > int64(poolSize) {
+		t.Fatalf("worker pool exceeded size %d, saw %d concurrent", poolSize, maxActive)
+	}
+	if maxActive == 0 {
+		t.Fatal("no concurrent workers ran")
+	}
+}
+
+func TestConfigDrivenQueueAndPoolSizes(t *testing.T) {
+	cfg := configPkg.Default()
+
+	queueSize := cfg.EffectiveQueueSize()
+	poolSize := cfg.EffectiveWorkerPoolSize()
+
+	if queueSize < 4096 {
+		t.Fatalf("expected queue size >= 4096, got %d", queueSize)
+	}
+	if poolSize < 8 || poolSize > 64 {
+		t.Fatalf("expected pool size in [8, 64], got %d", poolSize)
 	}
 }

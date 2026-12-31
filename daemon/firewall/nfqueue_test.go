@@ -306,6 +306,40 @@ func TestSequentialIDs(t *testing.T) {
 	}
 }
 
+func TestNewNFQueueInterceptorQueueSize(t *testing.T) {
+	i := NewNFQueueInterceptor(0, 8192)
+	if i.maxQueueLen != 8192 {
+		t.Fatalf("expected maxQueueLen 8192, got %d", i.maxQueueLen)
+	}
+	if cap(i.connCh) != 8192 {
+		t.Fatalf("expected connCh capacity 8192, got %d", cap(i.connCh))
+	}
+}
+
+func TestNewNFQueueInterceptorDefaultQueueSize(t *testing.T) {
+	i := NewNFQueueInterceptor(0, 0)
+	if i.maxQueueLen != 4096 {
+		t.Fatalf("expected default maxQueueLen 4096, got %d", i.maxQueueLen)
+	}
+	if cap(i.connCh) != 4096 {
+		t.Fatalf("expected default connCh capacity 4096, got %d", cap(i.connCh))
+	}
+}
+
+func TestNewNFQueueInterceptorNegativeQueueSize(t *testing.T) {
+	i := NewNFQueueInterceptor(0, -1)
+	if i.maxQueueLen != 4096 {
+		t.Fatalf("expected fallback maxQueueLen 4096 for negative input, got %d", i.maxQueueLen)
+	}
+}
+
+func TestNewNFQueueInterceptorCustomQueueNum(t *testing.T) {
+	i := NewNFQueueInterceptor(5, 1024)
+	if i.queueNum != 5 {
+		t.Fatalf("expected queueNum 5, got %d", i.queueNum)
+	}
+}
+
 func newAttr(payload *[]byte, packetID *uint32) nfqueue.Attribute {
 	return nfqueue.Attribute{Payload: payload, PacketID: packetID}
 }
