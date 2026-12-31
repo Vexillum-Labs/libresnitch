@@ -16,22 +16,27 @@ import (
 const defaultQueueNum = 0
 
 type NFQueueInterceptor struct {
-	queueNum uint16
-	nf4      *nfqueue.Nfqueue
-	nf6      *nfqueue.Nfqueue
-	connCh   chan *core.Connection
-	ctx      context.Context
-	cancel   context.CancelFunc
-	nextID   uint64
+	queueNum    uint16
+	maxQueueLen uint32
+	nf4         *nfqueue.Nfqueue
+	nf6         *nfqueue.Nfqueue
+	connCh      chan *core.Connection
+	ctx         context.Context
+	cancel      context.CancelFunc
+	nextID      uint64
 }
 
-func NewNFQueueInterceptor(queueNum uint16) *NFQueueInterceptor {
+func NewNFQueueInterceptor(queueNum uint16, queueSize int) *NFQueueInterceptor {
 	if queueNum == 0 {
 		queueNum = defaultQueueNum
 	}
+	if queueSize <= 0 {
+		queueSize = 4096
+	}
 	return &NFQueueInterceptor{
-		queueNum: queueNum,
-		connCh:   make(chan *core.Connection, 256),
+		queueNum:    queueNum,
+		maxQueueLen: uint32(queueSize),
+		connCh:      make(chan *core.Connection, queueSize),
 	}
 }
 
@@ -70,7 +75,7 @@ func (i *NFQueueInterceptor) openQueue(queueNum uint16, af uint8, fn func(nfqueu
 	cfg := nfqueue.Config{
 		NfQueue:      queueNum,
 		MaxPacketLen: 0xFFFF,
-		MaxQueueLen:  0xFF,
+		MaxQueueLen:  i.maxQueueLen,
 		Copymode:     nfqueue.NfQnlCopyPacket,
 		AfFamily:     af,
 		ReadTimeout:  100 * time.Millisecond,

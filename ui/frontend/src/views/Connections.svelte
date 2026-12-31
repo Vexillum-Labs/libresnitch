@@ -42,6 +42,8 @@
   let totalDenied = $state(0);
   let uniqueDests = $state(0);
   let now = $state(Date.now());
+  let lastStatsRebuild = 0;
+  let statsRebuildPending = false;
 
   function timeAgo(ms: number): string {
     const diff = Math.max(0, now - ms);
@@ -53,7 +55,9 @@
     return `${hr}h ${min % 60}m ago`;
   }
 
-  function rebuildStats() {
+  function rebuildStatsNow() {
+    lastStatsRebuild = Date.now();
+    statsRebuildPending = false;
     destCounts.clear();
     processCounts.clear();
     protocolCounts.clear();
@@ -74,6 +78,16 @@
     topDests = [...destCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
     topProcesses = [...processCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
     topProtocols = [...protocolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
+  }
+
+  function rebuildStats() {
+    const elapsed = Date.now() - lastStatsRebuild;
+    if (elapsed >= 1000) {
+      rebuildStatsNow();
+    } else if (!statsRebuildPending) {
+      statsRebuildPending = true;
+      setTimeout(rebuildStatsNow, 1000 - elapsed);
+    }
   }
 
   let hasData = $derived(connections.length > 0);

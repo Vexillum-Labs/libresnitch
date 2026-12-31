@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 type DNSConfig struct {
@@ -40,6 +41,9 @@ type Config struct {
 	DBMaxSizeMB    int             `json:"db_max_size_mb"`
 	DNS            DNSConfig       `json:"dns"`
 	Blocklist      BlocklistConfig `json:"blocklist"`
+
+	QueueSize      int `json:"queue_size"`
+	WorkerPoolSize int `json:"worker_pool_size"`
 }
 
 func Default() *Config {
@@ -64,6 +68,8 @@ func Default() *Config {
 			ListsDir:    "/var/lib/libresnitch/blocklists",
 			UpdateHours: 24,
 		},
+		QueueSize:      0,
+		WorkerPoolSize: 0,
 	}
 }
 
@@ -84,6 +90,39 @@ func Load(dir string) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// EffectiveQueueSize returns the NFQueue/channel size, auto-scaling when not
+// explicitly configured. See #45.
+func (c *Config) EffectiveQueueSize() int {
+	if c.QueueSize > 0 {
+		return c.QueueSize
+	}
+	cores := runtime.NumCPU()
+	switch {
+	case cores >= 16:
+		return 16384
+	case cores >= 8:
+		return 8192
+	default:
+		return 4096
+	}
+}
+
+// EffectiveWorkerPoolSize returns the concurrent PID-resolution limit,
+// auto-scaling when not explicitly configured. See #45.
+func (c *Config) EffectiveWorkerPoolSize() int {
+	if c.WorkerPoolSize > 0 {
+		return c.WorkerPoolSize
+	}
+	n := runtime.NumCPU() * 2
+	if n > 64 {
+		return 64
+	}
+	if n < 8 {
+		return 8
+	}
+	return n
 }
 
 func (c *Config) Save(dir string) error {
