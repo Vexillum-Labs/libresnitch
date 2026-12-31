@@ -100,6 +100,8 @@ declare global {
             socks5Enabled: boolean, socks5Addr: string, socks5Upstream: string,
             httpEnabled: boolean, httpAddr: string, httpUpstream: string
           ): Promise<Record<string, unknown>>;
+          GetAppCategories(): Promise<Record<string, unknown>[]>;
+          GetAppCategory(execPath: string): Promise<Record<string, unknown>>;
         };
       };
     };

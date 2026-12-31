@@ -57,6 +57,10 @@ service DaemonUI {
   // Proxy management
   rpc GetProxyStatus(Empty) returns (ProxyStatusResponse);
   rpc SetProxyConfig(ProxyConfigRequest) returns (RuleResponse);
+
+  // App categorization
+  rpc GetAppCategories(Empty) returns (AppCategoryList);
+  rpc GetAppCategory(AppCategoryRequest) returns (AppCategory);
 }
 
 message SubscribeRequest {}
@@ -87,6 +91,9 @@ message ProcessInfo {
   string comm = 3;
   string path = 4;
   string cmdline = 5;
+  string category = 6;
+  string app_name = 7;
+  string app_icon = 8;
 }
 
 message Verdict {
@@ -394,4 +401,21 @@ message ProxyStatusResponse {
   bool http_running = 4;
   string http_addr = 5;
   uint64 http_connections = 6;
+}
+
+message AppCategory {
+  string exec_path = 1;
+  string name = 2;
+  string icon = 3;
+  string category = 4;
+  repeated string categories = 5;
+}
+
+message AppCategoryRequest {
+  string exec_path = 1;
+}
+
+message AppCategoryList {
+  repeated AppCategory apps = 1;
+  int32 total = 2;
 }

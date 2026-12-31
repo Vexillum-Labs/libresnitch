@@ -425,6 +425,12 @@
                         <div class="detail-item"><span class="detail-label">PID</span><span class="detail-value">{conn.process?.pid ?? "?"}</span></div>
                         <div class="detail-item"><span class="detail-label">Path</span><span class="detail-value mono">{conn.process?.path || "—"}</span></div>
                         <div class="detail-item"><span class="detail-label">Command</span><span class="detail-value mono">{conn.process?.cmdline || "—"}</span></div>
+                        {#if conn.process?.category}
+                          <div class="detail-item"><span class="detail-label">Category</span><span class="detail-value"><span class="cat-badge">{conn.process.category}</span></span></div>
+                        {/if}
+                        {#if conn.process?.app_name}
+                          <div class="detail-item"><span class="detail-label">App</span><span class="detail-value">{conn.process.app_name}</span></div>
+                        {/if}
                       </div>
                     </div>
                   </td>
@@ -968,6 +974,16 @@
   .export-msg.error {
     color: #f85149;
     background: rgba(218, 54, 51, 0.1);
+  }
+
+  .cat-badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background: rgba(56, 139, 253, 0.15);
+    color: #58a6ff;
   }
 
   @media (max-width: 900px) {
