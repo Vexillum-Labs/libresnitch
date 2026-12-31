@@ -90,16 +90,6 @@
 
 <div class="status-bar">
   <div class="left">
-    <span class="dot" class:online={connected && !paused} class:paused={connected && paused}></span>
-    <span class="text">
-      {#if !connected}
-        Daemon disconnected
-      {:else if paused}
-        Paused — all traffic allowed
-      {:else}
-        Daemon connected
-      {/if}
-    </span>
     {#if connected}
       <button
         class="toggle-btn"
@@ -114,7 +104,18 @@
           <svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" /></svg>
         {/if}
       </button>
+      <span class="divider"></span>
     {/if}
+    <span class="dot" class:online={connected && !paused} class:paused={connected && paused}></span>
+    <span class="text">
+      {#if !connected}
+        Daemon disconnected
+      {:else if paused}
+        Paused — all traffic allowed
+      {:else}
+        Daemon connected
+      {/if}
+    </span>
   </div>
   <div class="right">
     {#if connected}
@@ -165,42 +166,49 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 20px;
     padding: 0;
-    margin-left: 4px;
-    background: #21262d;
+    background: #161b22;
     border: 1px solid #30363d;
-    border-radius: 4px;
+    border-radius: 10px;
     color: #8b949e;
     cursor: pointer;
     transition: all 0.15s;
   }
 
   .toggle-btn:hover {
-    color: #cdd6f4;
-    background: #30363d;
-    border-color: #484f58;
+    color: #f9e2af;
+    background: #21262d;
+    border-color: rgba(249, 226, 175, 0.4);
   }
 
   .toggle-btn.is-paused {
     color: #a6e3a1;
-    border-color: rgba(166, 227, 161, 0.3);
+    background: rgba(166, 227, 161, 0.1);
+    border-color: rgba(166, 227, 161, 0.4);
   }
 
   .toggle-btn.is-paused:hover {
-    background: rgba(166, 227, 161, 0.1);
-    border-color: rgba(166, 227, 161, 0.5);
+    color: #b8f0c0;
+    background: rgba(166, 227, 161, 0.18);
+    border-color: rgba(166, 227, 161, 0.6);
   }
 
   .toggle-btn:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     cursor: default;
   }
 
   .toggle-btn svg {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
+  }
+
+  .divider {
+    width: 1px;
+    height: 12px;
+    background: #30363d;
   }
 
   .right {
