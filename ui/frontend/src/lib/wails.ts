@@ -75,6 +75,11 @@ declare global {
             hosts: string[]
           ): Promise<Record<string, Record<string, unknown>>>;
           GeoLookupHome(): Promise<Record<string, unknown>>;
+          ListTunnels(): Promise<Record<string, unknown>[]>;
+          ImportTunnelConfig(configText: string): Promise<Record<string, unknown>>;
+          TunnelUp(name: string): Promise<Record<string, unknown>>;
+          TunnelDown(name: string): Promise<Record<string, unknown>>;
+          RemoveTunnel(name: string): Promise<Record<string, unknown>>;
         };
       };
     };

@@ -2225,6 +2225,330 @@ func (x *DNSConfigRequest) GetFallback() string {
 	return ""
 }
 
+type TunnelName struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TunnelName) Reset() {
+	*x = TunnelName{}
+	mi := &file_proto_daemon_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelName) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelName) ProtoMessage() {}
+
+func (x *TunnelName) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelName.ProtoReflect.Descriptor instead.
+func (*TunnelName) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *TunnelName) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type TunnelConfig struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	PrivateKey    string                 `protobuf:"bytes,2,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	Address       []string               `protobuf:"bytes,3,rep,name=address,proto3" json:"address,omitempty"`
+	Dns           []string               `protobuf:"bytes,4,rep,name=dns,proto3" json:"dns,omitempty"`
+	Mtu           int32                  `protobuf:"varint,5,opt,name=mtu,proto3" json:"mtu,omitempty"`
+	Peers         []*TunnelPeer          `protobuf:"bytes,6,rep,name=peers,proto3" json:"peers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TunnelConfig) Reset() {
+	*x = TunnelConfig{}
+	mi := &file_proto_daemon_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelConfig) ProtoMessage() {}
+
+func (x *TunnelConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelConfig.ProtoReflect.Descriptor instead.
+func (*TunnelConfig) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *TunnelConfig) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TunnelConfig) GetPrivateKey() string {
+	if x != nil {
+		return x.PrivateKey
+	}
+	return ""
+}
+
+func (x *TunnelConfig) GetAddress() []string {
+	if x != nil {
+		return x.Address
+	}
+	return nil
+}
+
+func (x *TunnelConfig) GetDns() []string {
+	if x != nil {
+		return x.Dns
+	}
+	return nil
+}
+
+func (x *TunnelConfig) GetMtu() int32 {
+	if x != nil {
+		return x.Mtu
+	}
+	return 0
+}
+
+func (x *TunnelConfig) GetPeers() []*TunnelPeer {
+	if x != nil {
+		return x.Peers
+	}
+	return nil
+}
+
+type TunnelPeer struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	PublicKey           string                 `protobuf:"bytes,1,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	PresharedKey        string                 `protobuf:"bytes,2,opt,name=preshared_key,json=presharedKey,proto3" json:"preshared_key,omitempty"`
+	Endpoint            string                 `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	AllowedIps          []string               `protobuf:"bytes,4,rep,name=allowed_ips,json=allowedIps,proto3" json:"allowed_ips,omitempty"`
+	PersistentKeepalive int32                  `protobuf:"varint,5,opt,name=persistent_keepalive,json=persistentKeepalive,proto3" json:"persistent_keepalive,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *TunnelPeer) Reset() {
+	*x = TunnelPeer{}
+	mi := &file_proto_daemon_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelPeer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelPeer) ProtoMessage() {}
+
+func (x *TunnelPeer) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelPeer.ProtoReflect.Descriptor instead.
+func (*TunnelPeer) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *TunnelPeer) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *TunnelPeer) GetPresharedKey() string {
+	if x != nil {
+		return x.PresharedKey
+	}
+	return ""
+}
+
+func (x *TunnelPeer) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *TunnelPeer) GetAllowedIps() []string {
+	if x != nil {
+		return x.AllowedIps
+	}
+	return nil
+}
+
+func (x *TunnelPeer) GetPersistentKeepalive() int32 {
+	if x != nil {
+		return x.PersistentKeepalive
+	}
+	return 0
+}
+
+type TunnelState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Active        bool                   `protobuf:"varint,2,opt,name=active,proto3" json:"active,omitempty"`
+	Endpoint      string                 `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Address       string                 `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
+	PublicKey     string                 `protobuf:"bytes,5,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TunnelState) Reset() {
+	*x = TunnelState{}
+	mi := &file_proto_daemon_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelState) ProtoMessage() {}
+
+func (x *TunnelState) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelState.ProtoReflect.Descriptor instead.
+func (*TunnelState) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *TunnelState) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TunnelState) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+func (x *TunnelState) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *TunnelState) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *TunnelState) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+type TunnelList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tunnels       []*TunnelState         `protobuf:"bytes,1,rep,name=tunnels,proto3" json:"tunnels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TunnelList) Reset() {
+	*x = TunnelList{}
+	mi := &file_proto_daemon_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelList) ProtoMessage() {}
+
+func (x *TunnelList) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelList.ProtoReflect.Descriptor instead.
+func (*TunnelList) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *TunnelList) GetTunnels() []*TunnelState {
+	if x != nil {
+		return x.Tunnels
+	}
+	return nil
+}
+
 var File_proto_daemon_proto protoreflect.FileDescriptor
 
 const file_proto_daemon_proto_rawDesc = "" +
@@ -2397,7 +2721,37 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
 	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x1a\n" +
 	"\bupstream\x18\x03 \x01(\tR\bupstream\x12\x1a\n" +
-	"\bfallback\x18\x04 \x01(\tR\bfallback*?\n" +
+	"\bfallback\x18\x04 \x01(\tR\bfallback\" \n" +
+	"\n" +
+	"TunnelName\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\xb0\x01\n" +
+	"\fTunnelConfig\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
+	"\vprivate_key\x18\x02 \x01(\tR\n" +
+	"privateKey\x12\x18\n" +
+	"\aaddress\x18\x03 \x03(\tR\aaddress\x12\x10\n" +
+	"\x03dns\x18\x04 \x03(\tR\x03dns\x12\x10\n" +
+	"\x03mtu\x18\x05 \x01(\x05R\x03mtu\x12-\n" +
+	"\x05peers\x18\x06 \x03(\v2\x17.libresnitch.TunnelPeerR\x05peers\"\xc0\x01\n" +
+	"\n" +
+	"TunnelPeer\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x01 \x01(\tR\tpublicKey\x12#\n" +
+	"\rpreshared_key\x18\x02 \x01(\tR\fpresharedKey\x12\x1a\n" +
+	"\bendpoint\x18\x03 \x01(\tR\bendpoint\x12\x1f\n" +
+	"\vallowed_ips\x18\x04 \x03(\tR\n" +
+	"allowedIps\x121\n" +
+	"\x14persistent_keepalive\x18\x05 \x01(\x05R\x13persistentKeepalive\"\x8e\x01\n" +
+	"\vTunnelState\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06active\x18\x02 \x01(\bR\x06active\x12\x1a\n" +
+	"\bendpoint\x18\x03 \x01(\tR\bendpoint\x12\x18\n" +
+	"\aaddress\x18\x04 \x01(\tR\aaddress\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x05 \x01(\tR\tpublicKey\"@\n" +
+	"\n" +
+	"TunnelList\x122\n" +
+	"\atunnels\x18\x01 \x03(\v2\x18.libresnitch.TunnelStateR\atunnels*?\n" +
 	"\x06Action\x12\x12\n" +
 	"\x0eACTION_UNKNOWN\x10\x00\x12\x10\n" +
 	"\fACTION_ALLOW\x10\x01\x12\x0f\n" +
@@ -2405,7 +2759,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bDuration\x12\x11\n" +
 	"\rDURATION_ONCE\x10\x00\x12\x14\n" +
 	"\x10DURATION_SESSION\x10\x01\x12\x13\n" +
-	"\x0fDURATION_ALWAYS\x10\x022\xca\t\n" +
+	"\x0fDURATION_ALWAYS\x10\x022\x92\f\n" +
 	"\bDaemonUI\x12@\n" +
 	"\tSubscribe\x12\x1d.libresnitch.SubscribeRequest\x1a\x12.libresnitch.Event0\x01\x12@\n" +
 	"\rSubmitVerdict\x12\x14.libresnitch.Verdict\x1a\x19.libresnitch.RuleResponse\x12A\n" +
@@ -2428,7 +2782,13 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bQuerySQL\x12\x17.libresnitch.SQLRequest\x1a\x18.libresnitch.SQLResponse\x12H\n" +
 	"\fSetDBMaxSize\x12\x1d.libresnitch.DBMaxSizeRequest\x1a\x19.libresnitch.RuleResponse\x12B\n" +
 	"\fGetDNSConfig\x12\x12.libresnitch.Empty\x1a\x1e.libresnitch.DNSConfigResponse\x12H\n" +
-	"\fSetDNSConfig\x12\x1d.libresnitch.DNSConfigRequest\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
+	"\fSetDNSConfig\x12\x1d.libresnitch.DNSConfigRequest\x1a\x19.libresnitch.RuleResponse\x12:\n" +
+	"\vListTunnels\x12\x12.libresnitch.Empty\x1a\x17.libresnitch.TunnelList\x12D\n" +
+	"\fImportTunnel\x12\x19.libresnitch.TunnelConfig\x1a\x19.libresnitch.RuleResponse\x12B\n" +
+	"\fRemoveTunnel\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12>\n" +
+	"\bTunnelUp\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12@\n" +
+	"\n" +
+	"TunnelDown\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
 
 var (
 	file_proto_daemon_proto_rawDescOnce sync.Once
@@ -2443,7 +2803,7 @@ func file_proto_daemon_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_daemon_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_proto_daemon_proto_goTypes = []any{
 	(Action)(0),                   // 0: libresnitch.Action
 	(Duration)(0),                 // 1: libresnitch.Duration
@@ -2478,6 +2838,11 @@ var file_proto_daemon_proto_goTypes = []any{
 	(*DBMaxSizeRequest)(nil),      // 30: libresnitch.DBMaxSizeRequest
 	(*DNSConfigResponse)(nil),     // 31: libresnitch.DNSConfigResponse
 	(*DNSConfigRequest)(nil),      // 32: libresnitch.DNSConfigRequest
+	(*TunnelName)(nil),            // 33: libresnitch.TunnelName
+	(*TunnelConfig)(nil),          // 34: libresnitch.TunnelConfig
+	(*TunnelPeer)(nil),            // 35: libresnitch.TunnelPeer
+	(*TunnelState)(nil),           // 36: libresnitch.TunnelState
+	(*TunnelList)(nil),            // 37: libresnitch.TunnelList
 }
 var file_proto_daemon_proto_depIdxs = []int32{
 	4,  // 0: libresnitch.Event.connection:type_name -> libresnitch.Connection
@@ -2495,47 +2860,59 @@ var file_proto_daemon_proto_depIdxs = []int32{
 	18, // 12: libresnitch.ConnectionList.records:type_name -> libresnitch.ConnectionRecord
 	22, // 13: libresnitch.DNSRecordList.records:type_name -> libresnitch.DNSRecord
 	29, // 14: libresnitch.SQLResponse.rows:type_name -> libresnitch.SQLRow
-	2,  // 15: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
-	6,  // 16: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
-	9,  // 17: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
-	7,  // 18: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
-	8,  // 19: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
-	8,  // 20: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
-	8,  // 21: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
-	12, // 22: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
-	19, // 23: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
-	16, // 24: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
-	15, // 25: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
-	21, // 26: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
-	24, // 27: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
-	15, // 28: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
-	27, // 29: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
-	30, // 30: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
-	15, // 31: libresnitch.DaemonUI.GetDNSConfig:input_type -> libresnitch.Empty
-	32, // 32: libresnitch.DaemonUI.SetDNSConfig:input_type -> libresnitch.DNSConfigRequest
-	3,  // 33: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
-	11, // 34: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
-	10, // 35: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
-	11, // 36: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
-	11, // 37: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
-	11, // 38: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
-	11, // 39: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
-	13, // 40: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
-	20, // 41: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
-	11, // 42: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
-	17, // 43: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
-	23, // 44: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
-	25, // 45: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
-	26, // 46: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
-	28, // 47: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
-	11, // 48: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
-	31, // 49: libresnitch.DaemonUI.GetDNSConfig:output_type -> libresnitch.DNSConfigResponse
-	11, // 50: libresnitch.DaemonUI.SetDNSConfig:output_type -> libresnitch.RuleResponse
-	33, // [33:51] is the sub-list for method output_type
-	15, // [15:33] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	35, // 15: libresnitch.TunnelConfig.peers:type_name -> libresnitch.TunnelPeer
+	36, // 16: libresnitch.TunnelList.tunnels:type_name -> libresnitch.TunnelState
+	2,  // 17: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
+	6,  // 18: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
+	9,  // 19: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
+	7,  // 20: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
+	8,  // 21: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
+	8,  // 22: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
+	8,  // 23: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
+	12, // 24: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
+	19, // 25: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
+	16, // 26: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
+	15, // 27: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
+	21, // 28: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
+	24, // 29: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
+	15, // 30: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
+	27, // 31: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
+	30, // 32: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
+	15, // 33: libresnitch.DaemonUI.GetDNSConfig:input_type -> libresnitch.Empty
+	32, // 34: libresnitch.DaemonUI.SetDNSConfig:input_type -> libresnitch.DNSConfigRequest
+	15, // 35: libresnitch.DaemonUI.ListTunnels:input_type -> libresnitch.Empty
+	34, // 36: libresnitch.DaemonUI.ImportTunnel:input_type -> libresnitch.TunnelConfig
+	33, // 37: libresnitch.DaemonUI.RemoveTunnel:input_type -> libresnitch.TunnelName
+	33, // 38: libresnitch.DaemonUI.TunnelUp:input_type -> libresnitch.TunnelName
+	33, // 39: libresnitch.DaemonUI.TunnelDown:input_type -> libresnitch.TunnelName
+	3,  // 40: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
+	11, // 41: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
+	10, // 42: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
+	11, // 43: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
+	11, // 44: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
+	11, // 45: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
+	11, // 46: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
+	13, // 47: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
+	20, // 48: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
+	11, // 49: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
+	17, // 50: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
+	23, // 51: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
+	25, // 52: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
+	26, // 53: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
+	28, // 54: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
+	11, // 55: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
+	31, // 56: libresnitch.DaemonUI.GetDNSConfig:output_type -> libresnitch.DNSConfigResponse
+	11, // 57: libresnitch.DaemonUI.SetDNSConfig:output_type -> libresnitch.RuleResponse
+	37, // 58: libresnitch.DaemonUI.ListTunnels:output_type -> libresnitch.TunnelList
+	11, // 59: libresnitch.DaemonUI.ImportTunnel:output_type -> libresnitch.RuleResponse
+	11, // 60: libresnitch.DaemonUI.RemoveTunnel:output_type -> libresnitch.RuleResponse
+	11, // 61: libresnitch.DaemonUI.TunnelUp:output_type -> libresnitch.RuleResponse
+	11, // 62: libresnitch.DaemonUI.TunnelDown:output_type -> libresnitch.RuleResponse
+	40, // [40:63] is the sub-list for method output_type
+	17, // [17:40] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_proto_daemon_proto_init() }
@@ -2555,7 +2932,7 @@ func file_proto_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_daemon_proto_rawDesc), len(file_proto_daemon_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   31,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

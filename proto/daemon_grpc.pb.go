@@ -37,6 +37,11 @@ const (
 	DaemonUI_SetDBMaxSize_FullMethodName   = "/libresnitch.DaemonUI/SetDBMaxSize"
 	DaemonUI_GetDNSConfig_FullMethodName   = "/libresnitch.DaemonUI/GetDNSConfig"
 	DaemonUI_SetDNSConfig_FullMethodName   = "/libresnitch.DaemonUI/SetDNSConfig"
+	DaemonUI_ListTunnels_FullMethodName    = "/libresnitch.DaemonUI/ListTunnels"
+	DaemonUI_ImportTunnel_FullMethodName   = "/libresnitch.DaemonUI/ImportTunnel"
+	DaemonUI_RemoveTunnel_FullMethodName   = "/libresnitch.DaemonUI/RemoveTunnel"
+	DaemonUI_TunnelUp_FullMethodName       = "/libresnitch.DaemonUI/TunnelUp"
+	DaemonUI_TunnelDown_FullMethodName     = "/libresnitch.DaemonUI/TunnelDown"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -62,6 +67,12 @@ type DaemonUIClient interface {
 	// DNS resolver management
 	GetDNSConfig(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*DNSConfigResponse, error)
 	SetDNSConfig(ctx context.Context, in *DNSConfigRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	// WireGuard tunnel management
+	ListTunnels(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*TunnelList, error)
+	ImportTunnel(ctx context.Context, in *TunnelConfig, opts ...grpc.CallOption) (*RuleResponse, error)
+	RemoveTunnel(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
+	TunnelUp(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
+	TunnelDown(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
 }
 
 type daemonUIClient struct {
@@ -261,6 +272,56 @@ func (c *daemonUIClient) SetDNSConfig(ctx context.Context, in *DNSConfigRequest,
 	return out, nil
 }
 
+func (c *daemonUIClient) ListTunnels(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*TunnelList, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TunnelList)
+	err := c.cc.Invoke(ctx, DaemonUI_ListTunnels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) ImportTunnel(ctx context.Context, in *TunnelConfig, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_ImportTunnel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) RemoveTunnel(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_RemoveTunnel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) TunnelUp(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_TunnelUp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) TunnelDown(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_TunnelDown_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -284,6 +345,12 @@ type DaemonUIServer interface {
 	// DNS resolver management
 	GetDNSConfig(context.Context, *Empty) (*DNSConfigResponse, error)
 	SetDNSConfig(context.Context, *DNSConfigRequest) (*RuleResponse, error)
+	// WireGuard tunnel management
+	ListTunnels(context.Context, *Empty) (*TunnelList, error)
+	ImportTunnel(context.Context, *TunnelConfig) (*RuleResponse, error)
+	RemoveTunnel(context.Context, *TunnelName) (*RuleResponse, error)
+	TunnelUp(context.Context, *TunnelName) (*RuleResponse, error)
+	TunnelDown(context.Context, *TunnelName) (*RuleResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -347,6 +414,21 @@ func (UnimplementedDaemonUIServer) GetDNSConfig(context.Context, *Empty) (*DNSCo
 }
 func (UnimplementedDaemonUIServer) SetDNSConfig(context.Context, *DNSConfigRequest) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetDNSConfig not implemented")
+}
+func (UnimplementedDaemonUIServer) ListTunnels(context.Context, *Empty) (*TunnelList, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTunnels not implemented")
+}
+func (UnimplementedDaemonUIServer) ImportTunnel(context.Context, *TunnelConfig) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportTunnel not implemented")
+}
+func (UnimplementedDaemonUIServer) RemoveTunnel(context.Context, *TunnelName) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveTunnel not implemented")
+}
+func (UnimplementedDaemonUIServer) TunnelUp(context.Context, *TunnelName) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TunnelUp not implemented")
+}
+func (UnimplementedDaemonUIServer) TunnelDown(context.Context, *TunnelName) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TunnelDown not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -686,6 +768,96 @@ func _DaemonUI_SetDNSConfig_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_ListTunnels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).ListTunnels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_ListTunnels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).ListTunnels(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_ImportTunnel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TunnelConfig)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).ImportTunnel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_ImportTunnel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).ImportTunnel(ctx, req.(*TunnelConfig))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_RemoveTunnel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TunnelName)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).RemoveTunnel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_RemoveTunnel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).RemoveTunnel(ctx, req.(*TunnelName))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_TunnelUp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TunnelName)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).TunnelUp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_TunnelUp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).TunnelUp(ctx, req.(*TunnelName))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_TunnelDown_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TunnelName)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).TunnelDown(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_TunnelDown_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).TunnelDown(ctx, req.(*TunnelName))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -760,6 +932,26 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetDNSConfig",
 			Handler:    _DaemonUI_SetDNSConfig_Handler,
+		},
+		{
+			MethodName: "ListTunnels",
+			Handler:    _DaemonUI_ListTunnels_Handler,
+		},
+		{
+			MethodName: "ImportTunnel",
+			Handler:    _DaemonUI_ImportTunnel_Handler,
+		},
+		{
+			MethodName: "RemoveTunnel",
+			Handler:    _DaemonUI_RemoveTunnel_Handler,
+		},
+		{
+			MethodName: "TunnelUp",
+			Handler:    _DaemonUI_TunnelUp_Handler,
+		},
+		{
+			MethodName: "TunnelDown",
+			Handler:    _DaemonUI_TunnelDown_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

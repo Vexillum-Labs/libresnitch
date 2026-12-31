@@ -25,6 +25,13 @@ service DaemonUI {
   // DNS resolver management
   rpc GetDNSConfig(Empty) returns (DNSConfigResponse);
   rpc SetDNSConfig(DNSConfigRequest) returns (RuleResponse);
+
+  // WireGuard tunnel management
+  rpc ListTunnels(Empty) returns (TunnelList);
+  rpc ImportTunnel(TunnelConfig) returns (RuleResponse);
+  rpc RemoveTunnel(TunnelName) returns (RuleResponse);
+  rpc TunnelUp(TunnelName) returns (RuleResponse);
+  rpc TunnelDown(TunnelName) returns (RuleResponse);
 }
 
 message SubscribeRequest {}
@@ -246,4 +253,37 @@ message DNSConfigRequest {
   string protocol = 2;
   string upstream = 3;
   string fallback = 4;
+}
+
+message TunnelName {
+  string name = 1;
+}
+
+message TunnelConfig {
+  string name = 1;
+  string private_key = 2;
+  repeated string address = 3;
+  repeated string dns = 4;
+  int32 mtu = 5;
+  repeated TunnelPeer peers = 6;
+}
+
+message TunnelPeer {
+  string public_key = 1;
+  string preshared_key = 2;
+  string endpoint = 3;
+  repeated string allowed_ips = 4;
+  int32 persistent_keepalive = 5;
+}
+
+message TunnelState {
+  string name = 1;
+  bool active = 2;
+  string endpoint = 3;
+  string address = 4;
+  string public_key = 5;
+}
+
+message TunnelList {
+  repeated TunnelState tunnels = 1;
 }
