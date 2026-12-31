@@ -84,6 +84,11 @@ declare global {
           AddSplitRoute(processPath: string, tunnelName: string): Promise<Record<string, unknown>>;
           RemoveSplitRoute(processPath: string): Promise<Record<string, unknown>>;
           SetSplitEnabled(enabled: boolean): Promise<Record<string, unknown>>;
+          ListMultiHopChains(): Promise<Record<string, unknown>[]>;
+          AddMultiHopChain(name: string, tunnelNames: string[]): Promise<Record<string, unknown>>;
+          RemoveMultiHopChain(name: string): Promise<Record<string, unknown>>;
+          ConnectMultiHopChain(name: string): Promise<Record<string, unknown>>;
+          DisconnectMultiHopChain(name: string): Promise<Record<string, unknown>>;
         };
       };
     };

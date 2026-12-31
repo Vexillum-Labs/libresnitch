@@ -19,34 +19,39 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DaemonUI_Subscribe_FullMethodName        = "/libresnitch.DaemonUI/Subscribe"
-	DaemonUI_SubmitVerdict_FullMethodName    = "/libresnitch.DaemonUI/SubmitVerdict"
-	DaemonUI_ListRules_FullMethodName        = "/libresnitch.DaemonUI/ListRules"
-	DaemonUI_AddRule_FullMethodName          = "/libresnitch.DaemonUI/AddRule"
-	DaemonUI_RemoveRule_FullMethodName       = "/libresnitch.DaemonUI/RemoveRule"
-	DaemonUI_ToggleRule_FullMethodName       = "/libresnitch.DaemonUI/ToggleRule"
-	DaemonUI_ConfirmRule_FullMethodName      = "/libresnitch.DaemonUI/ConfirmRule"
-	DaemonUI_GetStatistics_FullMethodName    = "/libresnitch.DaemonUI/GetStatistics"
-	DaemonUI_GetConnections_FullMethodName   = "/libresnitch.DaemonUI/GetConnections"
-	DaemonUI_SetPaused_FullMethodName        = "/libresnitch.DaemonUI/SetPaused"
-	DaemonUI_GetPaused_FullMethodName        = "/libresnitch.DaemonUI/GetPaused"
-	DaemonUI_GetDNSRecords_FullMethodName    = "/libresnitch.DaemonUI/GetDNSRecords"
-	DaemonUI_ExportPCAP_FullMethodName       = "/libresnitch.DaemonUI/ExportPCAP"
-	DaemonUI_GetDBStats_FullMethodName       = "/libresnitch.DaemonUI/GetDBStats"
-	DaemonUI_QuerySQL_FullMethodName         = "/libresnitch.DaemonUI/QuerySQL"
-	DaemonUI_SetDBMaxSize_FullMethodName     = "/libresnitch.DaemonUI/SetDBMaxSize"
-	DaemonUI_GetDNSConfig_FullMethodName     = "/libresnitch.DaemonUI/GetDNSConfig"
-	DaemonUI_SetDNSConfig_FullMethodName     = "/libresnitch.DaemonUI/SetDNSConfig"
-	DaemonUI_ListTunnels_FullMethodName      = "/libresnitch.DaemonUI/ListTunnels"
-	DaemonUI_ImportTunnel_FullMethodName     = "/libresnitch.DaemonUI/ImportTunnel"
-	DaemonUI_RemoveTunnel_FullMethodName     = "/libresnitch.DaemonUI/RemoveTunnel"
-	DaemonUI_TunnelUp_FullMethodName         = "/libresnitch.DaemonUI/TunnelUp"
-	DaemonUI_TunnelDown_FullMethodName       = "/libresnitch.DaemonUI/TunnelDown"
-	DaemonUI_GetSplitRoutes_FullMethodName   = "/libresnitch.DaemonUI/GetSplitRoutes"
-	DaemonUI_AddSplitRoute_FullMethodName    = "/libresnitch.DaemonUI/AddSplitRoute"
-	DaemonUI_RemoveSplitRoute_FullMethodName = "/libresnitch.DaemonUI/RemoveSplitRoute"
-	DaemonUI_SetSplitEnabled_FullMethodName  = "/libresnitch.DaemonUI/SetSplitEnabled"
-	DaemonUI_GetSplitEnabled_FullMethodName  = "/libresnitch.DaemonUI/GetSplitEnabled"
+	DaemonUI_Subscribe_FullMethodName               = "/libresnitch.DaemonUI/Subscribe"
+	DaemonUI_SubmitVerdict_FullMethodName           = "/libresnitch.DaemonUI/SubmitVerdict"
+	DaemonUI_ListRules_FullMethodName               = "/libresnitch.DaemonUI/ListRules"
+	DaemonUI_AddRule_FullMethodName                 = "/libresnitch.DaemonUI/AddRule"
+	DaemonUI_RemoveRule_FullMethodName              = "/libresnitch.DaemonUI/RemoveRule"
+	DaemonUI_ToggleRule_FullMethodName              = "/libresnitch.DaemonUI/ToggleRule"
+	DaemonUI_ConfirmRule_FullMethodName             = "/libresnitch.DaemonUI/ConfirmRule"
+	DaemonUI_GetStatistics_FullMethodName           = "/libresnitch.DaemonUI/GetStatistics"
+	DaemonUI_GetConnections_FullMethodName          = "/libresnitch.DaemonUI/GetConnections"
+	DaemonUI_SetPaused_FullMethodName               = "/libresnitch.DaemonUI/SetPaused"
+	DaemonUI_GetPaused_FullMethodName               = "/libresnitch.DaemonUI/GetPaused"
+	DaemonUI_GetDNSRecords_FullMethodName           = "/libresnitch.DaemonUI/GetDNSRecords"
+	DaemonUI_ExportPCAP_FullMethodName              = "/libresnitch.DaemonUI/ExportPCAP"
+	DaemonUI_GetDBStats_FullMethodName              = "/libresnitch.DaemonUI/GetDBStats"
+	DaemonUI_QuerySQL_FullMethodName                = "/libresnitch.DaemonUI/QuerySQL"
+	DaemonUI_SetDBMaxSize_FullMethodName            = "/libresnitch.DaemonUI/SetDBMaxSize"
+	DaemonUI_GetDNSConfig_FullMethodName            = "/libresnitch.DaemonUI/GetDNSConfig"
+	DaemonUI_SetDNSConfig_FullMethodName            = "/libresnitch.DaemonUI/SetDNSConfig"
+	DaemonUI_ListTunnels_FullMethodName             = "/libresnitch.DaemonUI/ListTunnels"
+	DaemonUI_ImportTunnel_FullMethodName            = "/libresnitch.DaemonUI/ImportTunnel"
+	DaemonUI_RemoveTunnel_FullMethodName            = "/libresnitch.DaemonUI/RemoveTunnel"
+	DaemonUI_TunnelUp_FullMethodName                = "/libresnitch.DaemonUI/TunnelUp"
+	DaemonUI_TunnelDown_FullMethodName              = "/libresnitch.DaemonUI/TunnelDown"
+	DaemonUI_GetSplitRoutes_FullMethodName          = "/libresnitch.DaemonUI/GetSplitRoutes"
+	DaemonUI_AddSplitRoute_FullMethodName           = "/libresnitch.DaemonUI/AddSplitRoute"
+	DaemonUI_RemoveSplitRoute_FullMethodName        = "/libresnitch.DaemonUI/RemoveSplitRoute"
+	DaemonUI_SetSplitEnabled_FullMethodName         = "/libresnitch.DaemonUI/SetSplitEnabled"
+	DaemonUI_GetSplitEnabled_FullMethodName         = "/libresnitch.DaemonUI/GetSplitEnabled"
+	DaemonUI_ListMultiHopChains_FullMethodName      = "/libresnitch.DaemonUI/ListMultiHopChains"
+	DaemonUI_AddMultiHopChain_FullMethodName        = "/libresnitch.DaemonUI/AddMultiHopChain"
+	DaemonUI_RemoveMultiHopChain_FullMethodName     = "/libresnitch.DaemonUI/RemoveMultiHopChain"
+	DaemonUI_ConnectMultiHopChain_FullMethodName    = "/libresnitch.DaemonUI/ConnectMultiHopChain"
+	DaemonUI_DisconnectMultiHopChain_FullMethodName = "/libresnitch.DaemonUI/DisconnectMultiHopChain"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -83,6 +88,12 @@ type DaemonUIClient interface {
 	RemoveSplitRoute(ctx context.Context, in *SplitRouteRequest, opts ...grpc.CallOption) (*RuleResponse, error)
 	SetSplitEnabled(ctx context.Context, in *SplitEnabledRequest, opts ...grpc.CallOption) (*RuleResponse, error)
 	GetSplitEnabled(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SplitEnabledResponse, error)
+	// Multi-hop WireGuard
+	ListMultiHopChains(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*MultiHopChainList, error)
+	AddMultiHopChain(ctx context.Context, in *MultiHopChainRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	RemoveMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
+	ConnectMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
+	DisconnectMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
 }
 
 type daemonUIClient struct {
@@ -382,6 +393,56 @@ func (c *daemonUIClient) GetSplitEnabled(ctx context.Context, in *Empty, opts ..
 	return out, nil
 }
 
+func (c *daemonUIClient) ListMultiHopChains(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*MultiHopChainList, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MultiHopChainList)
+	err := c.cc.Invoke(ctx, DaemonUI_ListMultiHopChains_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) AddMultiHopChain(ctx context.Context, in *MultiHopChainRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_AddMultiHopChain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) RemoveMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_RemoveMultiHopChain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) ConnectMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_ConnectMultiHopChain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) DisconnectMultiHopChain(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_DisconnectMultiHopChain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -416,6 +477,12 @@ type DaemonUIServer interface {
 	RemoveSplitRoute(context.Context, *SplitRouteRequest) (*RuleResponse, error)
 	SetSplitEnabled(context.Context, *SplitEnabledRequest) (*RuleResponse, error)
 	GetSplitEnabled(context.Context, *Empty) (*SplitEnabledResponse, error)
+	// Multi-hop WireGuard
+	ListMultiHopChains(context.Context, *Empty) (*MultiHopChainList, error)
+	AddMultiHopChain(context.Context, *MultiHopChainRequest) (*RuleResponse, error)
+	RemoveMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error)
+	ConnectMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error)
+	DisconnectMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -509,6 +576,21 @@ func (UnimplementedDaemonUIServer) SetSplitEnabled(context.Context, *SplitEnable
 }
 func (UnimplementedDaemonUIServer) GetSplitEnabled(context.Context, *Empty) (*SplitEnabledResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSplitEnabled not implemented")
+}
+func (UnimplementedDaemonUIServer) ListMultiHopChains(context.Context, *Empty) (*MultiHopChainList, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMultiHopChains not implemented")
+}
+func (UnimplementedDaemonUIServer) AddMultiHopChain(context.Context, *MultiHopChainRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddMultiHopChain not implemented")
+}
+func (UnimplementedDaemonUIServer) RemoveMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveMultiHopChain not implemented")
+}
+func (UnimplementedDaemonUIServer) ConnectMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConnectMultiHopChain not implemented")
+}
+func (UnimplementedDaemonUIServer) DisconnectMultiHopChain(context.Context, *TunnelName) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DisconnectMultiHopChain not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -1028,6 +1110,96 @@ func _DaemonUI_GetSplitEnabled_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_ListMultiHopChains_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).ListMultiHopChains(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_ListMultiHopChains_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).ListMultiHopChains(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_AddMultiHopChain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MultiHopChainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).AddMultiHopChain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_AddMultiHopChain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).AddMultiHopChain(ctx, req.(*MultiHopChainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_RemoveMultiHopChain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TunnelName)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).RemoveMultiHopChain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_RemoveMultiHopChain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).RemoveMultiHopChain(ctx, req.(*TunnelName))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_ConnectMultiHopChain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TunnelName)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).ConnectMultiHopChain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_ConnectMultiHopChain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).ConnectMultiHopChain(ctx, req.(*TunnelName))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_DisconnectMultiHopChain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TunnelName)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).DisconnectMultiHopChain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_DisconnectMultiHopChain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).DisconnectMultiHopChain(ctx, req.(*TunnelName))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1142,6 +1314,26 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSplitEnabled",
 			Handler:    _DaemonUI_GetSplitEnabled_Handler,
+		},
+		{
+			MethodName: "ListMultiHopChains",
+			Handler:    _DaemonUI_ListMultiHopChains_Handler,
+		},
+		{
+			MethodName: "AddMultiHopChain",
+			Handler:    _DaemonUI_AddMultiHopChain_Handler,
+		},
+		{
+			MethodName: "RemoveMultiHopChain",
+			Handler:    _DaemonUI_RemoveMultiHopChain_Handler,
+		},
+		{
+			MethodName: "ConnectMultiHopChain",
+			Handler:    _DaemonUI_ConnectMultiHopChain_Handler,
+		},
+		{
+			MethodName: "DisconnectMultiHopChain",
+			Handler:    _DaemonUI_DisconnectMultiHopChain_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

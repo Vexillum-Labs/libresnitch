@@ -1035,6 +1035,47 @@ func (a *App) AddSplitRoute(processPath, tunnelName string) (map[string]any, err
 	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
 }
 
+func (a *App) ListMultiHopChains() ([]map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.ListMultiHopChains(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	var result []map[string]any
+	for _, c := range resp.Chains {
+		hops := make([]map[string]any, 0, len(c.Hops))
+		for _, h := range c.Hops {
+			hops = append(hops, map[string]any{
+				"tunnel_name":    h.TunnelName,
+				"interface_name": h.InterfaceName,
+				"endpoint":       h.Endpoint,
+			})
+		}
+		result = append(result, map[string]any{
+			"name":   c.Name,
+			"active": c.Active,
+			"hops":   hops,
+		})
+	}
+	return result, nil
+}
+
+func (a *App) AddMultiHopChain(name string, tunnelNames []string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.AddMultiHopChain(context.Background(), &pb.MultiHopChainRequest{
+		Name:        name,
+		TunnelNames: tunnelNames,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
 func (a *App) RemoveSplitRoute(processPath string) (map[string]any, error) {
 	if a.client == nil {
 		return nil, fmt.Errorf("not connected")
@@ -1048,6 +1089,17 @@ func (a *App) RemoveSplitRoute(processPath string) (map[string]any, error) {
 	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
 }
 
+func (a *App) RemoveMultiHopChain(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.RemoveMultiHopChain(context.Background(), &pb.TunnelName{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
 func (a *App) SetSplitEnabled(enabled bool) (map[string]any, error) {
 	if a.client == nil {
 		return nil, fmt.Errorf("not connected")
@@ -1055,6 +1107,28 @@ func (a *App) SetSplitEnabled(enabled bool) (map[string]any, error) {
 	resp, err := a.client.SetSplitEnabled(context.Background(), &pb.SplitEnabledRequest{
 		Enabled: enabled,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) ConnectMultiHopChain(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.ConnectMultiHopChain(context.Background(), &pb.TunnelName{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) DisconnectMultiHopChain(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.DisconnectMultiHopChain(context.Background(), &pb.TunnelName{Name: name})
 	if err != nil {
 		return nil, err
 	}

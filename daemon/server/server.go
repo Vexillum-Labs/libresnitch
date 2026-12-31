@@ -73,6 +73,7 @@ type Server struct {
 
 	tunnelMgr   *tunnel.Manager
 	splitTunnel *tunnel.SplitTunneling
+	multiHopMgr *tunnel.MultiHopManager
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
@@ -1109,4 +1110,71 @@ func (s *Server) GetSplitEnabled(_ context.Context, _ *pb.Empty) (*pb.SplitEnabl
 		return &pb.SplitEnabledResponse{Enabled: false}, nil
 	}
 	return &pb.SplitEnabledResponse{Enabled: s.splitTunnel.IsEnabled()}, nil
+}
+
+func (s *Server) SetMultiHopManager(mgr *tunnel.MultiHopManager) {
+	s.multiHopMgr = mgr
+}
+
+func (s *Server) ListMultiHopChains(_ context.Context, _ *pb.Empty) (*pb.MultiHopChainList, error) {
+	if s.multiHopMgr == nil {
+		return &pb.MultiHopChainList{}, nil
+	}
+	states := s.multiHopMgr.List()
+	list := &pb.MultiHopChainList{}
+	for _, st := range states {
+		chain := &pb.MultiHopChainState{
+			Name:   st.Name,
+			Active: st.Active,
+		}
+		for _, h := range st.Hops {
+			chain.Hops = append(chain.Hops, &pb.MultiHopHop{
+				TunnelName:    h.TunnelName,
+				InterfaceName: h.Interface,
+				Endpoint:      h.Endpoint,
+			})
+		}
+		list.Chains = append(list.Chains, chain)
+	}
+	return list, nil
+}
+
+func (s *Server) AddMultiHopChain(_ context.Context, req *pb.MultiHopChainRequest) (*pb.RuleResponse, error) {
+	if s.multiHopMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "multi-hop manager not initialized"}, nil
+	}
+	if err := s.multiHopMgr.AddChain(req.Name, req.TunnelNames); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "chain added: " + req.Name}, nil
+}
+
+func (s *Server) RemoveMultiHopChain(_ context.Context, req *pb.TunnelName) (*pb.RuleResponse, error) {
+	if s.multiHopMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "multi-hop manager not initialized"}, nil
+	}
+	if err := s.multiHopMgr.RemoveChain(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "chain removed: " + req.Name}, nil
+}
+
+func (s *Server) ConnectMultiHopChain(_ context.Context, req *pb.TunnelName) (*pb.RuleResponse, error) {
+	if s.multiHopMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "multi-hop manager not initialized"}, nil
+	}
+	if err := s.multiHopMgr.Connect(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "chain connected: " + req.Name}, nil
+}
+
+func (s *Server) DisconnectMultiHopChain(_ context.Context, req *pb.TunnelName) (*pb.RuleResponse, error) {
+	if s.multiHopMgr == nil {
+		return &pb.RuleResponse{Ok: false, Message: "multi-hop manager not initialized"}, nil
+	}
+	if err := s.multiHopMgr.Disconnect(req.Name); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
+	}
+	return &pb.RuleResponse{Ok: true, Message: "chain disconnected: " + req.Name}, nil
 }

@@ -19,6 +19,62 @@
   let importing = $state(false);
   let importResult: any = $state(null);
 
+  type MultiHopChain = {
+    name: string;
+    active: boolean;
+    hops: { tunnel_name: string; interface_name: string; endpoint: string }[];
+  };
+
+  let chains: MultiHopChain[] = $state([]);
+  let showAddChain = $state(false);
+  let chainName = $state("");
+  let chainTunnels = $state("");
+  let chainError = $state("");
+
+  async function loadChains() {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      const list = await backend.ListMultiHopChains();
+      chains = (list || []) as MultiHopChain[];
+    } catch {}
+  }
+
+  async function addChain() {
+    const backend = getBackend();
+    if (!backend || !chainName || !chainTunnels) return;
+    chainError = "";
+    const names = chainTunnels.split(",").map(s => s.trim()).filter(Boolean);
+    if (names.length < 2) { chainError = "Need at least 2 tunnels"; return; }
+    try {
+      const r: any = await backend.AddMultiHopChain(chainName, names);
+      if (!r.ok) { chainError = r.message; return; }
+      chainName = ""; chainTunnels = ""; showAddChain = false;
+      await loadChains();
+    } catch (e: any) { chainError = e.message || "Failed"; }
+  }
+
+  async function connectChain(name: string) {
+    const backend = getBackend();
+    if (!backend) return;
+    try { await backend.ConnectMultiHopChain(name); } catch {}
+    await loadChains();
+  }
+
+  async function disconnectChain(name: string) {
+    const backend = getBackend();
+    if (!backend) return;
+    try { await backend.DisconnectMultiHopChain(name); } catch {}
+    await loadChains();
+  }
+
+  async function removeChain(name: string) {
+    const backend = getBackend();
+    if (!backend) return;
+    try { await backend.RemoveMultiHopChain(name); } catch {}
+    await loadChains();
+  }
+
   async function loadTunnels() {
     const backend = getBackend();
     if (!backend) return;
@@ -142,6 +198,7 @@
   if (typeof window !== "undefined") {
     loadTunnels();
     loadSplitRoutes();
+    loadChains();
   }
 </script>
 
@@ -272,6 +329,69 @@
       <div class="split-empty">No split tunneling routes configured</div>
     {/if}
   </div>
+
+  <div class="section-divider"></div>
+  <div class="header">
+    <h3>Multi-Hop Chains</h3>
+    <button class="import-btn" onclick={() => { showAddChain = !showAddChain; }}>
+      {showAddChain ? "Cancel" : "+ Add Chain"}
+    </button>
+  </div>
+
+  {#if showAddChain}
+    <div class="import-card">
+      <div class="form-field">
+        <label for="chain-name">Chain Name</label>
+        <input id="chain-name" type="text" bind:value={chainName} placeholder="e.g. double-hop-uk" />
+      </div>
+      <div class="form-field">
+        <label for="chain-tunnels">Tunnel Names (comma-separated, in order)</label>
+        <input id="chain-tunnels" type="text" bind:value={chainTunnels} placeholder="entry-tunnel, exit-tunnel" />
+        <span class="hint">Enter at least 2 tunnel names. Traffic routes: first → second → ... → internet</span>
+      </div>
+      {#if chainError}
+        <div class="error">{chainError}</div>
+      {/if}
+      <button class="import-submit" onclick={addChain}>Create Chain</button>
+    </div>
+  {/if}
+
+  {#if chains.length > 0}
+    <div class="tunnel-grid">
+      {#each chains as chain}
+        <div class="tunnel-card" class:active={chain.active}>
+          <div class="tunnel-name">{chain.name}</div>
+          <div class="tunnel-details">
+            <div class="detail-row">
+              <span class="detail-label">Hops</span>
+              <span class="detail-value">{chain.hops.length}</span>
+            </div>
+            {#each chain.hops as hop, i}
+              <div class="detail-row">
+                <span class="detail-label">Hop {i + 1}</span>
+                <span class="detail-value">{hop.tunnel_name} → {hop.endpoint || "—"}</span>
+              </div>
+            {/each}
+          </div>
+          <div class="tunnel-actions">
+            <button
+              class="toggle-btn"
+              class:connect={!chain.active}
+              class:disconnect={chain.active}
+              onclick={() => chain.active ? disconnectChain(chain.name) : connectChain(chain.name)}
+            >
+              {chain.active ? "Disconnect" : "Connect"}
+            </button>
+            <button class="remove-btn" onclick={() => removeChain(chain.name)} disabled={chain.active}>Remove</button>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else if !showAddChain}
+    <div class="empty-chains">
+      <p class="muted">No multi-hop chains configured. Create a chain to route traffic through multiple VPN servers.</p>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -577,4 +697,26 @@
   .route-remove:hover { color: #f85149; }
 
   .split-empty { color: #585b70; font-size: 0.8rem; padding: 0.5rem 0; }
+
+  .section-divider {
+    border-top: 1px solid #21262d;
+    margin: 1.5rem 0 1rem;
+  }
+
+  .empty-chains {
+    text-align: center;
+    padding: 1.5rem;
+  }
+
+  .hint {
+    font-size: 0.75rem;
+    color: #585b70;
+    margin-top: 0.25rem;
+  }
+
+  .error {
+    color: #f85149;
+    font-size: 0.8rem;
+    margin: 0.25rem 0;
+  }
 </style>
