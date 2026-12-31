@@ -95,6 +95,11 @@ declare global {
           SetDNSCryptDefault(name: string): Promise<Record<string, unknown>>;
           StartDNSCrypt(): Promise<Record<string, unknown>>;
           StopDNSCrypt(): Promise<Record<string, unknown>>;
+          GetProxyStatus(): Promise<Record<string, unknown>>;
+          SetProxyConfig(
+            socks5Enabled: boolean, socks5Addr: string, socks5Upstream: string,
+            httpEnabled: boolean, httpAddr: string, httpUpstream: string
+          ): Promise<Record<string, unknown>>;
         };
       };
     };

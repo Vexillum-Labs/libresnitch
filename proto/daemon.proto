@@ -53,6 +53,10 @@ service DaemonUI {
   rpc SetDNSCryptDefault(NameRequest) returns (RuleResponse);
   rpc StartDNSCrypt(Empty) returns (RuleResponse);
   rpc StopDNSCrypt(Empty) returns (RuleResponse);
+
+  // Proxy management
+  rpc GetProxyStatus(Empty) returns (ProxyStatusResponse);
+  rpc SetProxyConfig(ProxyConfigRequest) returns (RuleResponse);
 }
 
 message SubscribeRequest {}
@@ -372,4 +376,22 @@ message DNSCryptStatusResponse {
   bool running = 1;
   string listen_addr = 2;
   repeated DNSCryptServerInfo servers = 3;
+}
+
+message ProxyConfigRequest {
+  bool socks5_enabled = 1;
+  string socks5_addr = 2;
+  string socks5_upstream = 3;
+  bool http_enabled = 4;
+  string http_addr = 5;
+  string http_upstream = 6;
+}
+
+message ProxyStatusResponse {
+  bool socks5_running = 1;
+  string socks5_addr = 2;
+  uint64 socks5_connections = 3;
+  bool http_running = 4;
+  string http_addr = 5;
+  uint64 http_connections = 6;
 }

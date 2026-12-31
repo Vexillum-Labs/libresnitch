@@ -15,9 +15,11 @@ import (
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
 	"github.com/Vexillum-Labs/libresnitch/daemon/db"
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
+	"github.com/Vexillum-Labs/libresnitch/daemon/proxy"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
 	"github.com/Vexillum-Labs/libresnitch/daemon/tunnel"
+	"github.com/Vexillum-Labs/libresnitch/internal/logger"
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
 
@@ -75,6 +77,8 @@ type Server struct {
 	splitTunnel *tunnel.SplitTunneling
 	multiHopMgr *tunnel.MultiHopManager
 	dnsCryptMgr *dns.DNSCryptManager
+	socks5      *proxy.SOCKS5Server
+	httpPx      *proxy.HTTPProxyServer
 }
 
 func New(ruleEngine *rules.Engine, stats *statistics.Stats, dnsTracker *dns.Tracker, database *db.DB, version string, defaultVerdict core.Verdict) *Server {
@@ -1203,6 +1207,19 @@ func (s *Server) GetDNSCryptStatus(_ context.Context, _ *pb.Empty) (*pb.DNSCrypt
 	return resp, nil
 }
 
+func (s *Server) GetProxyStatus(_ context.Context, _ *pb.Empty) (*pb.ProxyStatusResponse, error) {
+	resp := &pb.ProxyStatusResponse{}
+	if s.socks5 != nil {
+		resp.Socks5Running = s.socks5.Running()
+		resp.Socks5Connections = s.socks5.ConnCount()
+	}
+	if s.httpPx != nil {
+		resp.HttpRunning = s.httpPx.Running()
+		resp.HttpConnections = s.httpPx.ConnCount()
+	}
+	return resp, nil
+}
+
 func (s *Server) AddDNSCryptServer(_ context.Context, req *pb.DNSCryptServerRequest) (*pb.RuleResponse, error) {
 	if s.dnsCryptMgr == nil {
 		return &pb.RuleResponse{Ok: false, Message: "dnscrypt not initialized"}, nil
@@ -1251,4 +1268,46 @@ func (s *Server) StopDNSCrypt(_ context.Context, _ *pb.Empty) (*pb.RuleResponse,
 		return &pb.RuleResponse{Ok: false, Message: err.Error()}, nil
 	}
 	return &pb.RuleResponse{Ok: true, Message: "dnscrypt-proxy stopped"}, nil
+}
+
+func (s *Server) SetProxyConfig(_ context.Context, req *pb.ProxyConfigRequest) (*pb.RuleResponse, error) {
+	log := logger.New("info")
+
+	if req.Socks5Enabled {
+		if s.socks5 == nil || !s.socks5.Running() {
+			addr := req.Socks5Addr
+			if addr == "" {
+				addr = "127.0.0.1:1080"
+			}
+			if s.socks5 != nil {
+				s.socks5.Stop()
+			}
+			s.socks5 = proxy.NewSOCKS5Server(addr, req.Socks5Upstream, log)
+			if err := s.socks5.Start(); err != nil {
+				return &pb.RuleResponse{Ok: false, Message: "SOCKS5: " + err.Error()}, nil
+			}
+		}
+	} else if s.socks5 != nil {
+		s.socks5.Stop()
+	}
+
+	if req.HttpEnabled {
+		if s.httpPx == nil || !s.httpPx.Running() {
+			addr := req.HttpAddr
+			if addr == "" {
+				addr = "127.0.0.1:8118"
+			}
+			if s.httpPx != nil {
+				s.httpPx.Stop()
+			}
+			s.httpPx = proxy.NewHTTPProxyServer(addr, req.HttpUpstream, log)
+			if err := s.httpPx.Start(); err != nil {
+				return &pb.RuleResponse{Ok: false, Message: "HTTP: " + err.Error()}, nil
+			}
+		}
+	} else if s.httpPx != nil {
+		s.httpPx.Stop()
+	}
+
+	return &pb.RuleResponse{Ok: true, Message: "proxy configuration updated"}, nil
 }

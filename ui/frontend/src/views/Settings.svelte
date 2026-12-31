@@ -33,6 +33,36 @@
 
   let selectedPreset = $state("custom");
 
+  let socks5Enabled = $state(false);
+  let socks5Addr = $state("127.0.0.1:1080");
+  let socks5Upstream = $state("");
+  let httpEnabled = $state(false);
+  let httpAddr = $state("127.0.0.1:8118");
+  let httpUpstream = $state("");
+  let proxyStatus: any = $state(null);
+  let proxySaving = $state(false);
+
+  async function loadProxyStatus() {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      proxyStatus = await backend.GetProxyStatus();
+      if (proxyStatus?.socks5_running) socks5Enabled = true;
+      if (proxyStatus?.http_running) httpEnabled = true;
+    } catch {}
+  }
+
+  async function applyProxy() {
+    const backend = getBackend();
+    if (!backend) return;
+    proxySaving = true;
+    try {
+      await backend.SetProxyConfig(socks5Enabled, socks5Addr, socks5Upstream, httpEnabled, httpAddr, httpUpstream);
+      await loadProxyStatus();
+    } catch {}
+    proxySaving = false;
+  }
+
   async function loadSettings() {
     const backend = getBackend();
     if (!backend) return;
@@ -146,6 +176,7 @@
     loadSettings();
     loadDBStats();
     loadDNSConfig();
+    loadProxyStatus();
     setInterval(loadDBStats, 10000);
   }
 </script>
@@ -280,6 +311,65 @@
       <span class="hint">Old data is automatically pruned when the database exceeds this size. Range: 16 MB to 4 GB.</span>
     </div>
 
+  </div>
+
+  <div class="section">
+    <h3>Proxy Servers</h3>
+    <div class="proxy-grid">
+      <div class="proxy-card">
+        <div class="proxy-header">
+          <label class="toggle">
+            <input type="checkbox" bind:checked={socks5Enabled} />
+            <span class="toggle-label">SOCKS5 Proxy</span>
+          </label>
+          {#if proxyStatus?.socks5_running}
+            <span class="proxy-badge on">Running</span>
+          {:else}
+            <span class="proxy-badge">Stopped</span>
+          {/if}
+        </div>
+        <div class="field">
+          <label for="socks5-addr">Listen address</label>
+          <input id="socks5-addr" type="text" bind:value={socks5Addr} placeholder="127.0.0.1:1080" />
+        </div>
+        <div class="field">
+          <label for="socks5-upstream">Upstream (optional)</label>
+          <input id="socks5-upstream" type="text" bind:value={socks5Upstream} placeholder="Direct connection" />
+          <span class="hint">Route through another SOCKS5 proxy or VPN endpoint</span>
+        </div>
+        {#if proxyStatus?.socks5_running}
+          <div class="proxy-stat">{proxyStatus.socks5_connections ?? 0} connections served</div>
+        {/if}
+      </div>
+      <div class="proxy-card">
+        <div class="proxy-header">
+          <label class="toggle">
+            <input type="checkbox" bind:checked={httpEnabled} />
+            <span class="toggle-label">HTTP CONNECT Proxy</span>
+          </label>
+          {#if proxyStatus?.http_running}
+            <span class="proxy-badge on">Running</span>
+          {:else}
+            <span class="proxy-badge">Stopped</span>
+          {/if}
+        </div>
+        <div class="field">
+          <label for="http-addr">Listen address</label>
+          <input id="http-addr" type="text" bind:value={httpAddr} placeholder="127.0.0.1:8118" />
+        </div>
+        <div class="field">
+          <label for="http-upstream">Upstream (optional)</label>
+          <input id="http-upstream" type="text" bind:value={httpUpstream} placeholder="Direct connection" />
+          <span class="hint">Chain through another HTTP proxy</span>
+        </div>
+        {#if proxyStatus?.http_running}
+          <div class="proxy-stat">{proxyStatus.http_connections ?? 0} connections served</div>
+        {/if}
+      </div>
+    </div>
+    <button class="btn" onclick={applyProxy} disabled={proxySaving}>
+      {proxySaving ? "Applying..." : "Apply Proxy Settings"}
+    </button>
   </div>
 
   <div class="section">
@@ -591,5 +681,55 @@
 
   .dns-save:hover { background: #388bfd; }
   .dns-save:disabled { opacity: 0.5; cursor: default; }
+
+  .proxy-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .proxy-card {
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 0.75rem;
+  }
+
+  .proxy-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .proxy-badge {
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background: rgba(139, 148, 158, 0.15);
+    color: #8b949e;
+  }
+  .proxy-badge.on { background: rgba(35, 134, 54, 0.2); color: #3fb950; }
+
+  .proxy-stat { font-size: 0.75rem; color: #585b70; margin-top: 0.5rem; }
+
+  .btn {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.5rem 1rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { background: #2ea043; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  @media (max-width: 700px) {
+    .proxy-grid { grid-template-columns: 1fr; }
+  }
 
 </style>

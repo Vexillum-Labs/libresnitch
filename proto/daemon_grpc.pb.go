@@ -58,6 +58,8 @@ const (
 	DaemonUI_SetDNSCryptDefault_FullMethodName      = "/libresnitch.DaemonUI/SetDNSCryptDefault"
 	DaemonUI_StartDNSCrypt_FullMethodName           = "/libresnitch.DaemonUI/StartDNSCrypt"
 	DaemonUI_StopDNSCrypt_FullMethodName            = "/libresnitch.DaemonUI/StopDNSCrypt"
+	DaemonUI_GetProxyStatus_FullMethodName          = "/libresnitch.DaemonUI/GetProxyStatus"
+	DaemonUI_SetProxyConfig_FullMethodName          = "/libresnitch.DaemonUI/SetProxyConfig"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -107,6 +109,9 @@ type DaemonUIClient interface {
 	SetDNSCryptDefault(ctx context.Context, in *NameRequest, opts ...grpc.CallOption) (*RuleResponse, error)
 	StartDNSCrypt(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RuleResponse, error)
 	StopDNSCrypt(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RuleResponse, error)
+	// Proxy management
+	GetProxyStatus(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*ProxyStatusResponse, error)
+	SetProxyConfig(ctx context.Context, in *ProxyConfigRequest, opts ...grpc.CallOption) (*RuleResponse, error)
 }
 
 type daemonUIClient struct {
@@ -516,6 +521,26 @@ func (c *daemonUIClient) StopDNSCrypt(ctx context.Context, in *Empty, opts ...gr
 	return out, nil
 }
 
+func (c *daemonUIClient) GetProxyStatus(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*ProxyStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProxyStatusResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_GetProxyStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) SetProxyConfig(ctx context.Context, in *ProxyConfigRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_SetProxyConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -563,6 +588,9 @@ type DaemonUIServer interface {
 	SetDNSCryptDefault(context.Context, *NameRequest) (*RuleResponse, error)
 	StartDNSCrypt(context.Context, *Empty) (*RuleResponse, error)
 	StopDNSCrypt(context.Context, *Empty) (*RuleResponse, error)
+	// Proxy management
+	GetProxyStatus(context.Context, *Empty) (*ProxyStatusResponse, error)
+	SetProxyConfig(context.Context, *ProxyConfigRequest) (*RuleResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -689,6 +717,12 @@ func (UnimplementedDaemonUIServer) StartDNSCrypt(context.Context, *Empty) (*Rule
 }
 func (UnimplementedDaemonUIServer) StopDNSCrypt(context.Context, *Empty) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StopDNSCrypt not implemented")
+}
+func (UnimplementedDaemonUIServer) GetProxyStatus(context.Context, *Empty) (*ProxyStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetProxyStatus not implemented")
+}
+func (UnimplementedDaemonUIServer) SetProxyConfig(context.Context, *ProxyConfigRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetProxyConfig not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -1406,6 +1440,42 @@ func _DaemonUI_StopDNSCrypt_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_GetProxyStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetProxyStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetProxyStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetProxyStatus(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_SetProxyConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProxyConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).SetProxyConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_SetProxyConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).SetProxyConfig(ctx, req.(*ProxyConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1564,6 +1634,14 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StopDNSCrypt",
 			Handler:    _DaemonUI_StopDNSCrypt_Handler,
+		},
+		{
+			MethodName: "GetProxyStatus",
+			Handler:    _DaemonUI_GetProxyStatus_Handler,
+		},
+		{
+			MethodName: "SetProxyConfig",
+			Handler:    _DaemonUI_SetProxyConfig_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
