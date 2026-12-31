@@ -809,6 +809,43 @@ func (a *App) ImportTunnelConfig(configText string) (map[string]any, error) {
 	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
 }
 
+func (a *App) GetDNSCryptStatus() (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.GetDNSCryptStatus(context.Background(), &pb.Empty{})
+	if err != nil {
+		return nil, err
+	}
+	var servers []map[string]any
+	for _, s := range resp.Servers {
+		servers = append(servers, map[string]any{
+			"name":       s.Name,
+			"stamp":      s.Stamp,
+			"is_default": s.IsDefault,
+		})
+	}
+	return map[string]any{
+		"running":     resp.Running,
+		"listen_addr": resp.ListenAddr,
+		"servers":     servers,
+	}, nil
+}
+
+func (a *App) AddDNSCryptServer(name, stamp string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.AddDNSCryptServer(context.Background(), &pb.DNSCryptServerRequest{
+		Name:  name,
+		Stamp: stamp,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
 func parseWireGuardConfigText(text string) (*pb.TunnelConfig, error) {
 	cfg := &pb.TunnelConfig{}
 	var currentPeer *pb.TunnelPeer
@@ -981,11 +1018,33 @@ func (a *App) TunnelUp(name string) (map[string]any, error) {
 	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
 }
 
+func (a *App) RemoveDNSCryptServer(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.RemoveDNSCryptServer(context.Background(), &pb.NameRequest{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
 func (a *App) TunnelDown(name string) (map[string]any, error) {
 	if a.client == nil {
 		return nil, fmt.Errorf("not connected")
 	}
 	resp, err := a.client.TunnelDown(context.Background(), &pb.TunnelName{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) SetDNSCryptDefault(name string) (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.SetDNSCryptDefault(context.Background(), &pb.NameRequest{Name: name})
 	if err != nil {
 		return nil, err
 	}
@@ -1029,6 +1088,17 @@ func (a *App) AddSplitRoute(processPath, tunnelName string) (map[string]any, err
 		ProcessPath: processPath,
 		TunnelName:  tunnelName,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) StartDNSCrypt() (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.StartDNSCrypt(context.Background(), &pb.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -1129,6 +1199,17 @@ func (a *App) DisconnectMultiHopChain(name string) (map[string]any, error) {
 		return nil, fmt.Errorf("not connected")
 	}
 	resp, err := a.client.DisconnectMultiHopChain(context.Background(), &pb.TunnelName{Name: name})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": resp.Ok, "message": resp.Message}, nil
+}
+
+func (a *App) StopDNSCrypt() (map[string]any, error) {
+	if a.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	resp, err := a.client.StopDNSCrypt(context.Background(), &pb.Empty{})
 	if err != nil {
 		return nil, err
 	}

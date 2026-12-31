@@ -89,6 +89,12 @@ declare global {
           RemoveMultiHopChain(name: string): Promise<Record<string, unknown>>;
           ConnectMultiHopChain(name: string): Promise<Record<string, unknown>>;
           DisconnectMultiHopChain(name: string): Promise<Record<string, unknown>>;
+          GetDNSCryptStatus(): Promise<Record<string, unknown>>;
+          AddDNSCryptServer(name: string, stamp: string): Promise<Record<string, unknown>>;
+          RemoveDNSCryptServer(name: string): Promise<Record<string, unknown>>;
+          SetDNSCryptDefault(name: string): Promise<Record<string, unknown>>;
+          StartDNSCrypt(): Promise<Record<string, unknown>>;
+          StopDNSCrypt(): Promise<Record<string, unknown>>;
         };
       };
     };

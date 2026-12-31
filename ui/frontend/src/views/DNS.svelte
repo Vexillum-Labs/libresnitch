@@ -240,13 +240,116 @@
       const iv = setInterval(() => { if (tryRegisterEvents()) clearInterval(iv); }, 100);
     }
   }
+
+  type CryptServer = { name: string; stamp: string; is_default: boolean };
+  let cryptStatus: any = $state(null);
+  let showCryptPanel = $state(false);
+  let cryptName = $state("");
+  let cryptStamp = $state("");
+  let cryptError = $state("");
+
+  async function loadCryptStatus() {
+    const backend = getBackend();
+    if (!backend) return;
+    try { cryptStatus = await backend.GetDNSCryptStatus(); } catch {}
+  }
+
+  async function addCryptServer() {
+    const backend = getBackend();
+    if (!backend || !cryptName || !cryptStamp) return;
+    cryptError = "";
+    try {
+      const r: any = await backend.AddDNSCryptServer(cryptName, cryptStamp);
+      if (!r.ok) { cryptError = r.message; return; }
+      cryptName = ""; cryptStamp = "";
+      await loadCryptStatus();
+    } catch (e: any) { cryptError = e.message; }
+  }
+
+  async function removeCryptServer(name: string) {
+    const backend = getBackend();
+    if (!backend) return;
+    try { await backend.RemoveDNSCryptServer(name); } catch {}
+    await loadCryptStatus();
+  }
+
+  async function setCryptDefault(name: string) {
+    const backend = getBackend();
+    if (!backend) return;
+    try { await backend.SetDNSCryptDefault(name); } catch {}
+    await loadCryptStatus();
+  }
+
+  async function toggleCrypt() {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      if (cryptStatus?.running) await backend.StopDNSCrypt();
+      else await backend.StartDNSCrypt();
+    } catch {}
+    await loadCryptStatus();
+  }
+
+  if (typeof window !== "undefined") {
+    loadCryptStatus();
+  }
 </script>
 
 <div class="dns-view" style="display:flex;flex-direction:column;height:100%">
   <div class="header">
     <h2>DNS Traffic</h2>
-    <span class="count">Last {filteredEntries.length.toLocaleString()} of {totalQueries.toLocaleString()} &middot; use SQL Console for deeper queries</span>
+    <div class="header-right">
+      <button class="crypt-toggle" onclick={() => showCryptPanel = !showCryptPanel}>
+        {showCryptPanel ? "Hide" : "DNSCrypt"} {cryptStatus?.running ? "(Running)" : ""}
+      </button>
+      <span class="count">Last {filteredEntries.length.toLocaleString()} of {totalQueries.toLocaleString()} &middot; use SQL Console for deeper queries</span>
+    </div>
   </div>
+
+  {#if showCryptPanel}
+    <div class="crypt-panel">
+      <div class="crypt-header">
+        <h3>DNSCrypt / Encrypted DNS</h3>
+        <button class="crypt-power" class:running={cryptStatus?.running} onclick={toggleCrypt}>
+          {cryptStatus?.running ? "Stop" : "Start"}
+        </button>
+      </div>
+      {#if cryptStatus?.running}
+        <div class="crypt-status">Listening on {cryptStatus.listen_addr}</div>
+      {/if}
+
+      <div class="crypt-servers">
+        {#if cryptStatus?.servers?.length > 0}
+          {#each cryptStatus.servers as srv}
+            <div class="crypt-server" class:default={srv.is_default}>
+              <div class="crypt-server-name">
+                {srv.name}
+                {#if srv.is_default}<span class="crypt-badge">Default</span>{/if}
+              </div>
+              <div class="crypt-server-stamp mono">{srv.stamp.substring(0, 40)}...</div>
+              <div class="crypt-server-actions">
+                {#if !srv.is_default}
+                  <button class="crypt-action" onclick={() => setCryptDefault(srv.name)}>Set Default</button>
+                {/if}
+                <button class="crypt-action remove" onclick={() => removeCryptServer(srv.name)}>Remove</button>
+              </div>
+            </div>
+          {/each}
+        {:else}
+          <div class="crypt-empty">No servers configured. Add a DNSCrypt stamp below.</div>
+        {/if}
+      </div>
+
+      <div class="crypt-add">
+        <input type="text" bind:value={cryptName} placeholder="Server name (e.g. cloudflare)" class="crypt-input" />
+        <input type="text" bind:value={cryptStamp} placeholder="sdns://..." class="crypt-input stamp" />
+        <button class="crypt-add-btn" onclick={addCryptServer}>Add Server</button>
+      </div>
+      {#if cryptError}
+        <div class="crypt-error">{cryptError}</div>
+      {/if}
+    </div>
+  {/if}
 
   <div class="stats-row">
     <div class="stat-card">
@@ -713,8 +816,131 @@
     padding: 0.5rem 0;
   }
 
+  .header-right { display: flex; align-items: center; gap: 1rem; }
+
+  .crypt-toggle {
+    background: #21262d;
+    border: 1px solid #30363d;
+    color: #c9d1d9;
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+  .crypt-toggle:hover { background: #30363d; }
+
+  .crypt-panel {
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .crypt-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+  .crypt-header h3 { margin: 0; font-size: 0.95rem; }
+
+  .crypt-power {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .crypt-power.running { background: #da3633; }
+
+  .crypt-status {
+    font-size: 0.75rem;
+    color: #3fb950;
+    margin-bottom: 0.75rem;
+  }
+
+  .crypt-servers { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+
+  .crypt-server {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+  }
+  .crypt-server.default { border-color: #238636; }
+
+  .crypt-server-name {
+    font-weight: 600;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .crypt-badge {
+    font-size: 0.6rem;
+    background: rgba(35, 134, 54, 0.2);
+    color: #3fb950;
+    padding: 0.1rem 0.3rem;
+    border-radius: 3px;
+  }
+
+  .crypt-server-stamp {
+    font-size: 0.7rem;
+    color: #585b70;
+    margin: 0.25rem 0;
+  }
+
+  .crypt-server-actions { display: flex; gap: 0.5rem; }
+
+  .crypt-action {
+    background: none;
+    border: 1px solid #30363d;
+    color: #8b949e;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  .crypt-action:hover { color: #c9d1d9; background: #21262d; }
+  .crypt-action.remove:hover { color: #f85149; }
+
+  .crypt-add { display: flex; gap: 0.5rem; align-items: center; }
+
+  .crypt-input {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    color: #c9d1d9;
+    padding: 0.4rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    flex: 1;
+  }
+  .crypt-input.stamp { flex: 2; }
+
+  .crypt-add-btn {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .crypt-add-btn:hover { background: #2ea043; }
+
+  .crypt-error { color: #f85149; font-size: 0.75rem; margin-top: 0.25rem; }
+  .crypt-empty { color: #585b70; font-size: 0.8rem; text-align: center; padding: 0.5rem; }
+
   @media (max-width: 900px) {
     .stats-row { grid-template-columns: repeat(2, 1fr); }
     .content-row { grid-template-columns: 1fr; }
+    .crypt-add { flex-direction: column; }
   }
 </style>
