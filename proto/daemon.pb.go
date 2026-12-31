@@ -2549,6 +2549,250 @@ func (x *TunnelList) GetTunnels() []*TunnelState {
 	return nil
 }
 
+type SplitRouteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProcessPath   string                 `protobuf:"bytes,1,opt,name=process_path,json=processPath,proto3" json:"process_path,omitempty"`
+	TunnelName    string                 `protobuf:"bytes,2,opt,name=tunnel_name,json=tunnelName,proto3" json:"tunnel_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SplitRouteRequest) Reset() {
+	*x = SplitRouteRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SplitRouteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SplitRouteRequest) ProtoMessage() {}
+
+func (x *SplitRouteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SplitRouteRequest.ProtoReflect.Descriptor instead.
+func (*SplitRouteRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SplitRouteRequest) GetProcessPath() string {
+	if x != nil {
+		return x.ProcessPath
+	}
+	return ""
+}
+
+func (x *SplitRouteRequest) GetTunnelName() string {
+	if x != nil {
+		return x.TunnelName
+	}
+	return ""
+}
+
+type SplitRoute struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProcessPath   string                 `protobuf:"bytes,1,opt,name=process_path,json=processPath,proto3" json:"process_path,omitempty"`
+	TunnelName    string                 `protobuf:"bytes,2,opt,name=tunnel_name,json=tunnelName,proto3" json:"tunnel_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SplitRoute) Reset() {
+	*x = SplitRoute{}
+	mi := &file_proto_daemon_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SplitRoute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SplitRoute) ProtoMessage() {}
+
+func (x *SplitRoute) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SplitRoute.ProtoReflect.Descriptor instead.
+func (*SplitRoute) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *SplitRoute) GetProcessPath() string {
+	if x != nil {
+		return x.ProcessPath
+	}
+	return ""
+}
+
+func (x *SplitRoute) GetTunnelName() string {
+	if x != nil {
+		return x.TunnelName
+	}
+	return ""
+}
+
+type SplitRouteList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Routes        []*SplitRoute          `protobuf:"bytes,1,rep,name=routes,proto3" json:"routes,omitempty"`
+	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SplitRouteList) Reset() {
+	*x = SplitRouteList{}
+	mi := &file_proto_daemon_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SplitRouteList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SplitRouteList) ProtoMessage() {}
+
+func (x *SplitRouteList) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SplitRouteList.ProtoReflect.Descriptor instead.
+func (*SplitRouteList) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *SplitRouteList) GetRoutes() []*SplitRoute {
+	if x != nil {
+		return x.Routes
+	}
+	return nil
+}
+
+func (x *SplitRouteList) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SplitEnabledRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SplitEnabledRequest) Reset() {
+	*x = SplitEnabledRequest{}
+	mi := &file_proto_daemon_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SplitEnabledRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SplitEnabledRequest) ProtoMessage() {}
+
+func (x *SplitEnabledRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SplitEnabledRequest.ProtoReflect.Descriptor instead.
+func (*SplitEnabledRequest) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *SplitEnabledRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SplitEnabledResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SplitEnabledResponse) Reset() {
+	*x = SplitEnabledResponse{}
+	mi := &file_proto_daemon_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SplitEnabledResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SplitEnabledResponse) ProtoMessage() {}
+
+func (x *SplitEnabledResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_daemon_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SplitEnabledResponse.ProtoReflect.Descriptor instead.
+func (*SplitEnabledResponse) Descriptor() ([]byte, []int) {
+	return file_proto_daemon_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *SplitEnabledResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
 var File_proto_daemon_proto protoreflect.FileDescriptor
 
 const file_proto_daemon_proto_rawDesc = "" +
@@ -2751,7 +2995,23 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"public_key\x18\x05 \x01(\tR\tpublicKey\"@\n" +
 	"\n" +
 	"TunnelList\x122\n" +
-	"\atunnels\x18\x01 \x03(\v2\x18.libresnitch.TunnelStateR\atunnels*?\n" +
+	"\atunnels\x18\x01 \x03(\v2\x18.libresnitch.TunnelStateR\atunnels\"W\n" +
+	"\x11SplitRouteRequest\x12!\n" +
+	"\fprocess_path\x18\x01 \x01(\tR\vprocessPath\x12\x1f\n" +
+	"\vtunnel_name\x18\x02 \x01(\tR\n" +
+	"tunnelName\"P\n" +
+	"\n" +
+	"SplitRoute\x12!\n" +
+	"\fprocess_path\x18\x01 \x01(\tR\vprocessPath\x12\x1f\n" +
+	"\vtunnel_name\x18\x02 \x01(\tR\n" +
+	"tunnelName\"[\n" +
+	"\x0eSplitRouteList\x12/\n" +
+	"\x06routes\x18\x01 \x03(\v2\x17.libresnitch.SplitRouteR\x06routes\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\"/\n" +
+	"\x13SplitEnabledRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"0\n" +
+	"\x14SplitEnabledResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled*?\n" +
 	"\x06Action\x12\x12\n" +
 	"\x0eACTION_UNKNOWN\x10\x00\x12\x10\n" +
 	"\fACTION_ALLOW\x10\x01\x12\x0f\n" +
@@ -2759,7 +3019,7 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\bDuration\x12\x11\n" +
 	"\rDURATION_ONCE\x10\x00\x12\x14\n" +
 	"\x10DURATION_SESSION\x10\x01\x12\x13\n" +
-	"\x0fDURATION_ALWAYS\x10\x022\x92\f\n" +
+	"\x0fDURATION_ALWAYS\x10\x022\x8a\x0f\n" +
 	"\bDaemonUI\x12@\n" +
 	"\tSubscribe\x12\x1d.libresnitch.SubscribeRequest\x1a\x12.libresnitch.Event0\x01\x12@\n" +
 	"\rSubmitVerdict\x12\x14.libresnitch.Verdict\x1a\x19.libresnitch.RuleResponse\x12A\n" +
@@ -2788,7 +3048,12 @@ const file_proto_daemon_proto_rawDesc = "" +
 	"\fRemoveTunnel\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12>\n" +
 	"\bTunnelUp\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12@\n" +
 	"\n" +
-	"TunnelDown\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
+	"TunnelDown\x12\x17.libresnitch.TunnelName\x1a\x19.libresnitch.RuleResponse\x12A\n" +
+	"\x0eGetSplitRoutes\x12\x12.libresnitch.Empty\x1a\x1b.libresnitch.SplitRouteList\x12J\n" +
+	"\rAddSplitRoute\x12\x1e.libresnitch.SplitRouteRequest\x1a\x19.libresnitch.RuleResponse\x12M\n" +
+	"\x10RemoveSplitRoute\x12\x1e.libresnitch.SplitRouteRequest\x1a\x19.libresnitch.RuleResponse\x12N\n" +
+	"\x0fSetSplitEnabled\x12 .libresnitch.SplitEnabledRequest\x1a\x19.libresnitch.RuleResponse\x12H\n" +
+	"\x0fGetSplitEnabled\x12\x12.libresnitch.Empty\x1a!.libresnitch.SplitEnabledResponseB,Z*github.com/Vexillum-Labs/libresnitch/protob\x06proto3"
 
 var (
 	file_proto_daemon_proto_rawDescOnce sync.Once
@@ -2803,7 +3068,7 @@ func file_proto_daemon_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_daemon_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_proto_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_proto_daemon_proto_goTypes = []any{
 	(Action)(0),                   // 0: libresnitch.Action
 	(Duration)(0),                 // 1: libresnitch.Duration
@@ -2843,6 +3108,11 @@ var file_proto_daemon_proto_goTypes = []any{
 	(*TunnelPeer)(nil),            // 35: libresnitch.TunnelPeer
 	(*TunnelState)(nil),           // 36: libresnitch.TunnelState
 	(*TunnelList)(nil),            // 37: libresnitch.TunnelList
+	(*SplitRouteRequest)(nil),     // 38: libresnitch.SplitRouteRequest
+	(*SplitRoute)(nil),            // 39: libresnitch.SplitRoute
+	(*SplitRouteList)(nil),        // 40: libresnitch.SplitRouteList
+	(*SplitEnabledRequest)(nil),   // 41: libresnitch.SplitEnabledRequest
+	(*SplitEnabledResponse)(nil),  // 42: libresnitch.SplitEnabledResponse
 }
 var file_proto_daemon_proto_depIdxs = []int32{
 	4,  // 0: libresnitch.Event.connection:type_name -> libresnitch.Connection
@@ -2862,57 +3132,68 @@ var file_proto_daemon_proto_depIdxs = []int32{
 	29, // 14: libresnitch.SQLResponse.rows:type_name -> libresnitch.SQLRow
 	35, // 15: libresnitch.TunnelConfig.peers:type_name -> libresnitch.TunnelPeer
 	36, // 16: libresnitch.TunnelList.tunnels:type_name -> libresnitch.TunnelState
-	2,  // 17: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
-	6,  // 18: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
-	9,  // 19: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
-	7,  // 20: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
-	8,  // 21: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
-	8,  // 22: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
-	8,  // 23: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
-	12, // 24: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
-	19, // 25: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
-	16, // 26: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
-	15, // 27: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
-	21, // 28: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
-	24, // 29: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
-	15, // 30: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
-	27, // 31: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
-	30, // 32: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
-	15, // 33: libresnitch.DaemonUI.GetDNSConfig:input_type -> libresnitch.Empty
-	32, // 34: libresnitch.DaemonUI.SetDNSConfig:input_type -> libresnitch.DNSConfigRequest
-	15, // 35: libresnitch.DaemonUI.ListTunnels:input_type -> libresnitch.Empty
-	34, // 36: libresnitch.DaemonUI.ImportTunnel:input_type -> libresnitch.TunnelConfig
-	33, // 37: libresnitch.DaemonUI.RemoveTunnel:input_type -> libresnitch.TunnelName
-	33, // 38: libresnitch.DaemonUI.TunnelUp:input_type -> libresnitch.TunnelName
-	33, // 39: libresnitch.DaemonUI.TunnelDown:input_type -> libresnitch.TunnelName
-	3,  // 40: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
-	11, // 41: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
-	10, // 42: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
-	11, // 43: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
-	11, // 44: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
-	11, // 45: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
-	11, // 46: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
-	13, // 47: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
-	20, // 48: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
-	11, // 49: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
-	17, // 50: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
-	23, // 51: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
-	25, // 52: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
-	26, // 53: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
-	28, // 54: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
-	11, // 55: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
-	31, // 56: libresnitch.DaemonUI.GetDNSConfig:output_type -> libresnitch.DNSConfigResponse
-	11, // 57: libresnitch.DaemonUI.SetDNSConfig:output_type -> libresnitch.RuleResponse
-	37, // 58: libresnitch.DaemonUI.ListTunnels:output_type -> libresnitch.TunnelList
-	11, // 59: libresnitch.DaemonUI.ImportTunnel:output_type -> libresnitch.RuleResponse
-	11, // 60: libresnitch.DaemonUI.RemoveTunnel:output_type -> libresnitch.RuleResponse
-	11, // 61: libresnitch.DaemonUI.TunnelUp:output_type -> libresnitch.RuleResponse
-	11, // 62: libresnitch.DaemonUI.TunnelDown:output_type -> libresnitch.RuleResponse
-	40, // [40:63] is the sub-list for method output_type
-	17, // [17:40] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	39, // 17: libresnitch.SplitRouteList.routes:type_name -> libresnitch.SplitRoute
+	2,  // 18: libresnitch.DaemonUI.Subscribe:input_type -> libresnitch.SubscribeRequest
+	6,  // 19: libresnitch.DaemonUI.SubmitVerdict:input_type -> libresnitch.Verdict
+	9,  // 20: libresnitch.DaemonUI.ListRules:input_type -> libresnitch.ListRulesRequest
+	7,  // 21: libresnitch.DaemonUI.AddRule:input_type -> libresnitch.Rule
+	8,  // 22: libresnitch.DaemonUI.RemoveRule:input_type -> libresnitch.RuleID
+	8,  // 23: libresnitch.DaemonUI.ToggleRule:input_type -> libresnitch.RuleID
+	8,  // 24: libresnitch.DaemonUI.ConfirmRule:input_type -> libresnitch.RuleID
+	12, // 25: libresnitch.DaemonUI.GetStatistics:input_type -> libresnitch.StatsRequest
+	19, // 26: libresnitch.DaemonUI.GetConnections:input_type -> libresnitch.GetConnectionsRequest
+	16, // 27: libresnitch.DaemonUI.SetPaused:input_type -> libresnitch.PauseRequest
+	15, // 28: libresnitch.DaemonUI.GetPaused:input_type -> libresnitch.Empty
+	21, // 29: libresnitch.DaemonUI.GetDNSRecords:input_type -> libresnitch.GetDNSRequest
+	24, // 30: libresnitch.DaemonUI.ExportPCAP:input_type -> libresnitch.ExportPCAPRequest
+	15, // 31: libresnitch.DaemonUI.GetDBStats:input_type -> libresnitch.Empty
+	27, // 32: libresnitch.DaemonUI.QuerySQL:input_type -> libresnitch.SQLRequest
+	30, // 33: libresnitch.DaemonUI.SetDBMaxSize:input_type -> libresnitch.DBMaxSizeRequest
+	15, // 34: libresnitch.DaemonUI.GetDNSConfig:input_type -> libresnitch.Empty
+	32, // 35: libresnitch.DaemonUI.SetDNSConfig:input_type -> libresnitch.DNSConfigRequest
+	15, // 36: libresnitch.DaemonUI.ListTunnels:input_type -> libresnitch.Empty
+	34, // 37: libresnitch.DaemonUI.ImportTunnel:input_type -> libresnitch.TunnelConfig
+	33, // 38: libresnitch.DaemonUI.RemoveTunnel:input_type -> libresnitch.TunnelName
+	33, // 39: libresnitch.DaemonUI.TunnelUp:input_type -> libresnitch.TunnelName
+	33, // 40: libresnitch.DaemonUI.TunnelDown:input_type -> libresnitch.TunnelName
+	15, // 41: libresnitch.DaemonUI.GetSplitRoutes:input_type -> libresnitch.Empty
+	38, // 42: libresnitch.DaemonUI.AddSplitRoute:input_type -> libresnitch.SplitRouteRequest
+	38, // 43: libresnitch.DaemonUI.RemoveSplitRoute:input_type -> libresnitch.SplitRouteRequest
+	41, // 44: libresnitch.DaemonUI.SetSplitEnabled:input_type -> libresnitch.SplitEnabledRequest
+	15, // 45: libresnitch.DaemonUI.GetSplitEnabled:input_type -> libresnitch.Empty
+	3,  // 46: libresnitch.DaemonUI.Subscribe:output_type -> libresnitch.Event
+	11, // 47: libresnitch.DaemonUI.SubmitVerdict:output_type -> libresnitch.RuleResponse
+	10, // 48: libresnitch.DaemonUI.ListRules:output_type -> libresnitch.RuleList
+	11, // 49: libresnitch.DaemonUI.AddRule:output_type -> libresnitch.RuleResponse
+	11, // 50: libresnitch.DaemonUI.RemoveRule:output_type -> libresnitch.RuleResponse
+	11, // 51: libresnitch.DaemonUI.ToggleRule:output_type -> libresnitch.RuleResponse
+	11, // 52: libresnitch.DaemonUI.ConfirmRule:output_type -> libresnitch.RuleResponse
+	13, // 53: libresnitch.DaemonUI.GetStatistics:output_type -> libresnitch.Statistics
+	20, // 54: libresnitch.DaemonUI.GetConnections:output_type -> libresnitch.ConnectionList
+	11, // 55: libresnitch.DaemonUI.SetPaused:output_type -> libresnitch.RuleResponse
+	17, // 56: libresnitch.DaemonUI.GetPaused:output_type -> libresnitch.PauseStatus
+	23, // 57: libresnitch.DaemonUI.GetDNSRecords:output_type -> libresnitch.DNSRecordList
+	25, // 58: libresnitch.DaemonUI.ExportPCAP:output_type -> libresnitch.ExportPCAPResponse
+	26, // 59: libresnitch.DaemonUI.GetDBStats:output_type -> libresnitch.DBStatsResponse
+	28, // 60: libresnitch.DaemonUI.QuerySQL:output_type -> libresnitch.SQLResponse
+	11, // 61: libresnitch.DaemonUI.SetDBMaxSize:output_type -> libresnitch.RuleResponse
+	31, // 62: libresnitch.DaemonUI.GetDNSConfig:output_type -> libresnitch.DNSConfigResponse
+	11, // 63: libresnitch.DaemonUI.SetDNSConfig:output_type -> libresnitch.RuleResponse
+	37, // 64: libresnitch.DaemonUI.ListTunnels:output_type -> libresnitch.TunnelList
+	11, // 65: libresnitch.DaemonUI.ImportTunnel:output_type -> libresnitch.RuleResponse
+	11, // 66: libresnitch.DaemonUI.RemoveTunnel:output_type -> libresnitch.RuleResponse
+	11, // 67: libresnitch.DaemonUI.TunnelUp:output_type -> libresnitch.RuleResponse
+	11, // 68: libresnitch.DaemonUI.TunnelDown:output_type -> libresnitch.RuleResponse
+	40, // 69: libresnitch.DaemonUI.GetSplitRoutes:output_type -> libresnitch.SplitRouteList
+	11, // 70: libresnitch.DaemonUI.AddSplitRoute:output_type -> libresnitch.RuleResponse
+	11, // 71: libresnitch.DaemonUI.RemoveSplitRoute:output_type -> libresnitch.RuleResponse
+	11, // 72: libresnitch.DaemonUI.SetSplitEnabled:output_type -> libresnitch.RuleResponse
+	42, // 73: libresnitch.DaemonUI.GetSplitEnabled:output_type -> libresnitch.SplitEnabledResponse
+	46, // [46:74] is the sub-list for method output_type
+	18, // [18:46] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_proto_daemon_proto_init() }
@@ -2932,7 +3213,7 @@ func file_proto_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_daemon_proto_rawDesc), len(file_proto_daemon_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   36,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

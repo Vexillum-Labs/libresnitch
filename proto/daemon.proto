@@ -32,6 +32,12 @@ service DaemonUI {
   rpc RemoveTunnel(TunnelName) returns (RuleResponse);
   rpc TunnelUp(TunnelName) returns (RuleResponse);
   rpc TunnelDown(TunnelName) returns (RuleResponse);
+
+  rpc GetSplitRoutes(Empty) returns (SplitRouteList);
+  rpc AddSplitRoute(SplitRouteRequest) returns (RuleResponse);
+  rpc RemoveSplitRoute(SplitRouteRequest) returns (RuleResponse);
+  rpc SetSplitEnabled(SplitEnabledRequest) returns (RuleResponse);
+  rpc GetSplitEnabled(Empty) returns (SplitEnabledResponse);
 }
 
 message SubscribeRequest {}
@@ -286,4 +292,27 @@ message TunnelState {
 
 message TunnelList {
   repeated TunnelState tunnels = 1;
+}
+
+message SplitRouteRequest {
+  string process_path = 1;
+  string tunnel_name = 2;
+}
+
+message SplitRoute {
+  string process_path = 1;
+  string tunnel_name = 2;
+}
+
+message SplitRouteList {
+  repeated SplitRoute routes = 1;
+  bool enabled = 2;
+}
+
+message SplitEnabledRequest {
+  bool enabled = 1;
+}
+
+message SplitEnabledResponse {
+  bool enabled = 1;
 }

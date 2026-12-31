@@ -19,29 +19,34 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DaemonUI_Subscribe_FullMethodName      = "/libresnitch.DaemonUI/Subscribe"
-	DaemonUI_SubmitVerdict_FullMethodName  = "/libresnitch.DaemonUI/SubmitVerdict"
-	DaemonUI_ListRules_FullMethodName      = "/libresnitch.DaemonUI/ListRules"
-	DaemonUI_AddRule_FullMethodName        = "/libresnitch.DaemonUI/AddRule"
-	DaemonUI_RemoveRule_FullMethodName     = "/libresnitch.DaemonUI/RemoveRule"
-	DaemonUI_ToggleRule_FullMethodName     = "/libresnitch.DaemonUI/ToggleRule"
-	DaemonUI_ConfirmRule_FullMethodName    = "/libresnitch.DaemonUI/ConfirmRule"
-	DaemonUI_GetStatistics_FullMethodName  = "/libresnitch.DaemonUI/GetStatistics"
-	DaemonUI_GetConnections_FullMethodName = "/libresnitch.DaemonUI/GetConnections"
-	DaemonUI_SetPaused_FullMethodName      = "/libresnitch.DaemonUI/SetPaused"
-	DaemonUI_GetPaused_FullMethodName      = "/libresnitch.DaemonUI/GetPaused"
-	DaemonUI_GetDNSRecords_FullMethodName  = "/libresnitch.DaemonUI/GetDNSRecords"
-	DaemonUI_ExportPCAP_FullMethodName     = "/libresnitch.DaemonUI/ExportPCAP"
-	DaemonUI_GetDBStats_FullMethodName     = "/libresnitch.DaemonUI/GetDBStats"
-	DaemonUI_QuerySQL_FullMethodName       = "/libresnitch.DaemonUI/QuerySQL"
-	DaemonUI_SetDBMaxSize_FullMethodName   = "/libresnitch.DaemonUI/SetDBMaxSize"
-	DaemonUI_GetDNSConfig_FullMethodName   = "/libresnitch.DaemonUI/GetDNSConfig"
-	DaemonUI_SetDNSConfig_FullMethodName   = "/libresnitch.DaemonUI/SetDNSConfig"
-	DaemonUI_ListTunnels_FullMethodName    = "/libresnitch.DaemonUI/ListTunnels"
-	DaemonUI_ImportTunnel_FullMethodName   = "/libresnitch.DaemonUI/ImportTunnel"
-	DaemonUI_RemoveTunnel_FullMethodName   = "/libresnitch.DaemonUI/RemoveTunnel"
-	DaemonUI_TunnelUp_FullMethodName       = "/libresnitch.DaemonUI/TunnelUp"
-	DaemonUI_TunnelDown_FullMethodName     = "/libresnitch.DaemonUI/TunnelDown"
+	DaemonUI_Subscribe_FullMethodName        = "/libresnitch.DaemonUI/Subscribe"
+	DaemonUI_SubmitVerdict_FullMethodName    = "/libresnitch.DaemonUI/SubmitVerdict"
+	DaemonUI_ListRules_FullMethodName        = "/libresnitch.DaemonUI/ListRules"
+	DaemonUI_AddRule_FullMethodName          = "/libresnitch.DaemonUI/AddRule"
+	DaemonUI_RemoveRule_FullMethodName       = "/libresnitch.DaemonUI/RemoveRule"
+	DaemonUI_ToggleRule_FullMethodName       = "/libresnitch.DaemonUI/ToggleRule"
+	DaemonUI_ConfirmRule_FullMethodName      = "/libresnitch.DaemonUI/ConfirmRule"
+	DaemonUI_GetStatistics_FullMethodName    = "/libresnitch.DaemonUI/GetStatistics"
+	DaemonUI_GetConnections_FullMethodName   = "/libresnitch.DaemonUI/GetConnections"
+	DaemonUI_SetPaused_FullMethodName        = "/libresnitch.DaemonUI/SetPaused"
+	DaemonUI_GetPaused_FullMethodName        = "/libresnitch.DaemonUI/GetPaused"
+	DaemonUI_GetDNSRecords_FullMethodName    = "/libresnitch.DaemonUI/GetDNSRecords"
+	DaemonUI_ExportPCAP_FullMethodName       = "/libresnitch.DaemonUI/ExportPCAP"
+	DaemonUI_GetDBStats_FullMethodName       = "/libresnitch.DaemonUI/GetDBStats"
+	DaemonUI_QuerySQL_FullMethodName         = "/libresnitch.DaemonUI/QuerySQL"
+	DaemonUI_SetDBMaxSize_FullMethodName     = "/libresnitch.DaemonUI/SetDBMaxSize"
+	DaemonUI_GetDNSConfig_FullMethodName     = "/libresnitch.DaemonUI/GetDNSConfig"
+	DaemonUI_SetDNSConfig_FullMethodName     = "/libresnitch.DaemonUI/SetDNSConfig"
+	DaemonUI_ListTunnels_FullMethodName      = "/libresnitch.DaemonUI/ListTunnels"
+	DaemonUI_ImportTunnel_FullMethodName     = "/libresnitch.DaemonUI/ImportTunnel"
+	DaemonUI_RemoveTunnel_FullMethodName     = "/libresnitch.DaemonUI/RemoveTunnel"
+	DaemonUI_TunnelUp_FullMethodName         = "/libresnitch.DaemonUI/TunnelUp"
+	DaemonUI_TunnelDown_FullMethodName       = "/libresnitch.DaemonUI/TunnelDown"
+	DaemonUI_GetSplitRoutes_FullMethodName   = "/libresnitch.DaemonUI/GetSplitRoutes"
+	DaemonUI_AddSplitRoute_FullMethodName    = "/libresnitch.DaemonUI/AddSplitRoute"
+	DaemonUI_RemoveSplitRoute_FullMethodName = "/libresnitch.DaemonUI/RemoveSplitRoute"
+	DaemonUI_SetSplitEnabled_FullMethodName  = "/libresnitch.DaemonUI/SetSplitEnabled"
+	DaemonUI_GetSplitEnabled_FullMethodName  = "/libresnitch.DaemonUI/GetSplitEnabled"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -73,6 +78,11 @@ type DaemonUIClient interface {
 	RemoveTunnel(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
 	TunnelUp(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
 	TunnelDown(ctx context.Context, in *TunnelName, opts ...grpc.CallOption) (*RuleResponse, error)
+	GetSplitRoutes(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SplitRouteList, error)
+	AddSplitRoute(ctx context.Context, in *SplitRouteRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	RemoveSplitRoute(ctx context.Context, in *SplitRouteRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	SetSplitEnabled(ctx context.Context, in *SplitEnabledRequest, opts ...grpc.CallOption) (*RuleResponse, error)
+	GetSplitEnabled(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SplitEnabledResponse, error)
 }
 
 type daemonUIClient struct {
@@ -322,6 +332,56 @@ func (c *daemonUIClient) TunnelDown(ctx context.Context, in *TunnelName, opts ..
 	return out, nil
 }
 
+func (c *daemonUIClient) GetSplitRoutes(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SplitRouteList, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SplitRouteList)
+	err := c.cc.Invoke(ctx, DaemonUI_GetSplitRoutes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) AddSplitRoute(ctx context.Context, in *SplitRouteRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_AddSplitRoute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) RemoveSplitRoute(ctx context.Context, in *SplitRouteRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_RemoveSplitRoute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) SetSplitEnabled(ctx context.Context, in *SplitEnabledRequest, opts ...grpc.CallOption) (*RuleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RuleResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_SetSplitEnabled_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *daemonUIClient) GetSplitEnabled(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SplitEnabledResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SplitEnabledResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_GetSplitEnabled_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -351,6 +411,11 @@ type DaemonUIServer interface {
 	RemoveTunnel(context.Context, *TunnelName) (*RuleResponse, error)
 	TunnelUp(context.Context, *TunnelName) (*RuleResponse, error)
 	TunnelDown(context.Context, *TunnelName) (*RuleResponse, error)
+	GetSplitRoutes(context.Context, *Empty) (*SplitRouteList, error)
+	AddSplitRoute(context.Context, *SplitRouteRequest) (*RuleResponse, error)
+	RemoveSplitRoute(context.Context, *SplitRouteRequest) (*RuleResponse, error)
+	SetSplitEnabled(context.Context, *SplitEnabledRequest) (*RuleResponse, error)
+	GetSplitEnabled(context.Context, *Empty) (*SplitEnabledResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -429,6 +494,21 @@ func (UnimplementedDaemonUIServer) TunnelUp(context.Context, *TunnelName) (*Rule
 }
 func (UnimplementedDaemonUIServer) TunnelDown(context.Context, *TunnelName) (*RuleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TunnelDown not implemented")
+}
+func (UnimplementedDaemonUIServer) GetSplitRoutes(context.Context, *Empty) (*SplitRouteList, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSplitRoutes not implemented")
+}
+func (UnimplementedDaemonUIServer) AddSplitRoute(context.Context, *SplitRouteRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddSplitRoute not implemented")
+}
+func (UnimplementedDaemonUIServer) RemoveSplitRoute(context.Context, *SplitRouteRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveSplitRoute not implemented")
+}
+func (UnimplementedDaemonUIServer) SetSplitEnabled(context.Context, *SplitEnabledRequest) (*RuleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetSplitEnabled not implemented")
+}
+func (UnimplementedDaemonUIServer) GetSplitEnabled(context.Context, *Empty) (*SplitEnabledResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSplitEnabled not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -858,6 +938,96 @@ func _DaemonUI_TunnelDown_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_GetSplitRoutes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetSplitRoutes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetSplitRoutes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetSplitRoutes(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_AddSplitRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SplitRouteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).AddSplitRoute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_AddSplitRoute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).AddSplitRoute(ctx, req.(*SplitRouteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_RemoveSplitRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SplitRouteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).RemoveSplitRoute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_RemoveSplitRoute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).RemoveSplitRoute(ctx, req.(*SplitRouteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_SetSplitEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SplitEnabledRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).SetSplitEnabled(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_SetSplitEnabled_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).SetSplitEnabled(ctx, req.(*SplitEnabledRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DaemonUI_GetSplitEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).GetSplitEnabled(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_GetSplitEnabled_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).GetSplitEnabled(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -952,6 +1122,26 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TunnelDown",
 			Handler:    _DaemonUI_TunnelDown_Handler,
+		},
+		{
+			MethodName: "GetSplitRoutes",
+			Handler:    _DaemonUI_GetSplitRoutes_Handler,
+		},
+		{
+			MethodName: "AddSplitRoute",
+			Handler:    _DaemonUI_AddSplitRoute_Handler,
+		},
+		{
+			MethodName: "RemoveSplitRoute",
+			Handler:    _DaemonUI_RemoveSplitRoute_Handler,
+		},
+		{
+			MethodName: "SetSplitEnabled",
+			Handler:    _DaemonUI_SetSplitEnabled_Handler,
+		},
+		{
+			MethodName: "GetSplitEnabled",
+			Handler:    _DaemonUI_GetSplitEnabled_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

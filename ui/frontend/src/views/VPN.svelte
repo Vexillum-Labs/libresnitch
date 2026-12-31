@@ -84,8 +84,64 @@
     importing = false;
   }
 
+  type SplitRoute = {
+    process_path: string;
+    tunnel_name: string;
+  };
+
+  let splitEnabled = $state(false);
+  let splitRoutes: SplitRoute[] = $state([]);
+  let newProcess = $state("");
+  let newTunnel = $state("");
+
+  async function loadSplitRoutes() {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      const resp = await backend.GetSplitRoutes();
+      splitRoutes = ((resp as any)?.routes || []) as SplitRoute[];
+      splitEnabled = !!(resp as any)?.enabled;
+    } catch {}
+  }
+
+  async function addSplitRoute() {
+    const backend = getBackend();
+    if (!backend || !newProcess.trim() || !newTunnel.trim()) return;
+    try {
+      await backend.AddSplitRoute(newProcess.trim(), newTunnel.trim());
+      newProcess = "";
+      newTunnel = "";
+      await loadSplitRoutes();
+    } catch (e: any) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  async function removeSplitRoute(processPath: string) {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      await backend.RemoveSplitRoute(processPath);
+      await loadSplitRoutes();
+    } catch (e: any) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  async function toggleSplit() {
+    const backend = getBackend();
+    if (!backend) return;
+    try {
+      await backend.SetSplitEnabled(!splitEnabled);
+      splitEnabled = !splitEnabled;
+    } catch (e: any) {
+      error = e?.message ?? String(e);
+    }
+  }
+
   if (typeof window !== "undefined") {
     loadTunnels();
+    loadSplitRoutes();
   }
 </script>
 
@@ -180,6 +236,42 @@
       {/each}
     </div>
   {/if}
+
+  <div class="split-section">
+    <div class="split-header">
+      <h3>Split Tunneling</h3>
+      <button class="split-toggle" class:on={splitEnabled} onclick={toggleSplit}>
+        {splitEnabled ? "Enabled" : "Disabled"}
+      </button>
+    </div>
+    <p class="split-desc">Route specific applications through a VPN tunnel while other traffic goes direct.</p>
+
+    <div class="split-add">
+      <input type="text" bind:value={newProcess} placeholder="Process path (e.g. /usr/bin/firefox)" class="split-input" />
+      <select bind:value={newTunnel} class="split-select">
+        <option value="">Select tunnel...</option>
+        {#each tunnels as t}
+          <option value={t.name}>{t.name}{t.active ? " (active)" : ""}</option>
+        {/each}
+      </select>
+      <button class="add-route-btn" onclick={addSplitRoute} disabled={!newProcess.trim() || !newTunnel}>Add Route</button>
+    </div>
+
+    {#if splitRoutes.length > 0}
+      <div class="split-routes">
+        {#each splitRoutes as route}
+          <div class="route-row">
+            <span class="route-process">{route.process_path}</span>
+            <span class="route-arrow">&rarr;</span>
+            <span class="route-tunnel">{route.tunnel_name}</span>
+            <button class="route-remove" onclick={() => removeSplitRoute(route.process_path)}>&times;</button>
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="split-empty">No split tunneling routes configured</div>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -386,4 +478,103 @@
     cursor: pointer;
   }
   .remove-btn:hover { background: #30363d; color: #f85149; }
+
+  .split-section {
+    margin-top: 2rem;
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 10px;
+    padding: 1rem;
+  }
+
+  .split-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+  }
+
+  .split-header h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+
+  .split-toggle {
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    border: 1px solid #30363d;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: #21262d;
+    color: #8b949e;
+  }
+  .split-toggle.on { background: rgba(35, 134, 54, 0.2); color: #3fb950; border-color: rgba(35, 134, 54, 0.3); }
+
+  .split-desc { font-size: 0.8rem; color: #585b70; margin: 0 0 1rem; }
+
+  .split-add {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .split-input {
+    flex: 1;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    color: #e1e4e8;
+    font-size: 0.8rem;
+    font-family: monospace;
+  }
+  .split-input:focus { outline: none; border-color: #58a6ff; }
+
+  .split-select {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    color: #e1e4e8;
+    font-size: 0.8rem;
+  }
+
+  .add-route-btn {
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .add-route-btn:hover { background: #2ea043; }
+  .add-route-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .split-routes { display: flex; flex-direction: column; gap: 0.3rem; }
+
+  .route-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    background: #0d1117;
+    border-radius: 6px;
+    font-size: 0.8rem;
+  }
+
+  .route-process { font-family: monospace; color: #89b4fa; flex: 1; }
+  .route-arrow { color: #585b70; }
+  .route-tunnel { color: #a6e3a1; font-weight: 600; }
+  .route-remove {
+    background: none;
+    border: none;
+    color: #585b70;
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0 0.3rem;
+  }
+  .route-remove:hover { color: #f85149; }
+
+  .split-empty { color: #585b70; font-size: 0.8rem; padding: 0.5rem 0; }
 </style>
