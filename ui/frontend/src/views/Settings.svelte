@@ -20,6 +20,9 @@
   let dnsRunning = $state(false);
   let dnsSaving = $state(false);
   let dnsSaved = $state(false);
+  let showRestartPrompt = $state(false);
+  let restartingDaemon = $state(false);
+  let restartResult = $state("");
 
   const dnsPresets: Record<string, { name: string; doh: string; dot: string }> = {
     cloudflare: { name: "Cloudflare", doh: "https://cloudflare-dns.com/dns-query", dot: "1.1.1.1:853" },
@@ -166,10 +169,31 @@
       await backend.SetDNSConfig(dnsEnabled, dnsProtocol, dnsUpstream, dnsFallback);
       dnsSaved = true;
       setTimeout(() => (dnsSaved = false), 2000);
+      showRestartPrompt = true;
+      restartResult = "";
     } catch (e: any) {
       error = e?.message ?? String(e);
     }
     dnsSaving = false;
+  }
+
+  async function restartDaemon() {
+    const backend = getBackend();
+    if (!backend) return;
+    restartingDaemon = true;
+    restartResult = "";
+    try {
+      const r: any = await backend.RestartDaemon();
+      if (r?.ok) {
+        restartResult = "success";
+        setTimeout(() => { showRestartPrompt = false; restartResult = ""; }, 2000);
+      } else {
+        restartResult = r?.message ?? "Restart failed";
+      }
+    } catch (e: any) {
+      restartResult = e?.message ?? "Restart failed";
+    }
+    restartingDaemon = false;
   }
 
   if (typeof window !== "undefined") {
@@ -267,6 +291,30 @@
         </button>
         <span class="hint">Changes require a daemon restart to take effect</span>
       </div>
+      {#if showRestartPrompt}
+        <div class="restart-prompt">
+          <div class="restart-prompt-content">
+            <p class="restart-title">DNS settings saved. Restart daemon now?</p>
+            <p class="restart-hint">
+              Changes take effect after a daemon restart. You can also restart manually:
+            </p>
+            <code class="restart-cmd">sudo systemctl restart libresnitch-daemon</code>
+            {#if restartResult === "success"}
+              <div class="restart-success">Daemon restarted successfully</div>
+            {:else if restartResult && restartResult !== "success"}
+              <div class="restart-error">{restartResult}</div>
+            {/if}
+            <div class="restart-actions">
+              <button class="restart-btn restart-now" onclick={restartDaemon} disabled={restartingDaemon || restartResult === "success"}>
+                {restartingDaemon ? "Restarting..." : restartResult === "success" ? "Done!" : "Restart Now"}
+              </button>
+              <button class="restart-btn restart-later" onclick={() => { showRestartPrompt = false; restartResult = ""; }}>
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      {/if}
     {/if}
   </div>
 
@@ -681,6 +729,84 @@
 
   .dns-save:hover { background: #388bfd; }
   .dns-save:disabled { opacity: 0.5; cursor: default; }
+
+  .restart-prompt {
+    margin-top: 1rem;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 1rem;
+  }
+
+  .restart-prompt-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .restart-title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #e1e4e8;
+  }
+
+  .restart-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #8b949e;
+  }
+
+  .restart-cmd {
+    display: block;
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.8rem;
+    color: #79c0ff;
+    font-family: "SF Mono", "Fira Code", monospace;
+    user-select: all;
+  }
+
+  .restart-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .restart-btn {
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 1rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .restart-now {
+    background: #da3633;
+    color: white;
+  }
+  .restart-now:hover { background: #f85149; }
+  .restart-now:disabled { opacity: 0.5; cursor: default; }
+
+  .restart-later {
+    background: #21262d;
+    color: #c9d1d9;
+  }
+  .restart-later:hover { background: #30363d; }
+
+  .restart-success {
+    font-size: 0.8rem;
+    color: #3fb950;
+    font-weight: 600;
+  }
+
+  .restart-error {
+    font-size: 0.8rem;
+    color: #f85149;
+  }
 
   .proxy-grid {
     display: grid;

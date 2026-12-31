@@ -756,6 +756,21 @@ func (a *App) SetDNSConfig(enabled bool, protocol, upstream, fallback string) er
 	return nil
 }
 
+func (a *App) RestartDaemon() (map[string]any, error) {
+	cmd := exec.Command("pkexec", "systemctl", "restart", "libresnitch-daemon")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return map[string]any{
+			"ok":      false,
+			"message": fmt.Sprintf("Failed to restart daemon: %s (%v)", string(out), err),
+		}, nil
+	}
+	return map[string]any{
+		"ok":      true,
+		"message": "Daemon restarted successfully",
+	}, nil
+}
+
 func (a *App) BulkAddRules(action, operator, format, rawText string, priority int) (map[string]any, error) {
 	if !a.IsConnected() {
 		return nil, fmt.Errorf("not connected to daemon")
