@@ -3,6 +3,7 @@
 
   let connected = $state(false);
   let paused = $state(false);
+  let toggling = $state(false);
   let stats = $state({ total: 0, allowed: 0, denied: 0 });
   let eventsRegistered = false;
 
@@ -29,6 +30,19 @@
         paused = info.paused;
       }
     });
+  }
+
+  async function togglePause() {
+    if (toggling || !connected) return;
+    const api = getBackend();
+    if (!api) return;
+    toggling = true;
+    try {
+      await api.SetPaused(!paused);
+      paused = !paused;
+    } catch {} finally {
+      toggling = false;
+    }
   }
 
   if (typeof window !== "undefined") {
@@ -86,6 +100,21 @@
         Daemon connected
       {/if}
     </span>
+    {#if connected}
+      <button
+        class="toggle-btn"
+        class:is-paused={paused}
+        onclick={togglePause}
+        disabled={toggling}
+        title={paused ? "Resume firewall" : "Pause firewall"}
+      >
+        {#if paused}
+          <svg viewBox="0 0 16 16" fill="currentColor"><polygon points="4,2 14,8 4,14" /></svg>
+        {:else}
+          <svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" /></svg>
+        {/if}
+      </button>
+    {/if}
   </div>
   <div class="right">
     {#if connected}
@@ -130,6 +159,48 @@
 
   .dot.paused {
     background: #d29922;
+  }
+
+  .toggle-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    margin-left: 4px;
+    background: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 4px;
+    color: #8b949e;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .toggle-btn:hover {
+    color: #cdd6f4;
+    background: #30363d;
+    border-color: #484f58;
+  }
+
+  .toggle-btn.is-paused {
+    color: #a6e3a1;
+    border-color: rgba(166, 227, 161, 0.3);
+  }
+
+  .toggle-btn.is-paused:hover {
+    background: rgba(166, 227, 161, 0.1);
+    border-color: rgba(166, 227, 161, 0.5);
+  }
+
+  .toggle-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .toggle-btn svg {
+    width: 10px;
+    height: 10px;
   }
 
   .right {
