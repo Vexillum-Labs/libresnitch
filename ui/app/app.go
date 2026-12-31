@@ -756,6 +756,28 @@ func (a *App) SetDNSConfig(enabled bool, protocol, upstream, fallback string) er
 	return nil
 }
 
+func (a *App) BulkAddRules(action, operator, format, rawText string, priority int) (map[string]any, error) {
+	if !a.IsConnected() {
+		return nil, fmt.Errorf("not connected to daemon")
+	}
+	resp, err := a.client.BulkAddRules(context.Background(), &pb.BulkAddRulesRequest{
+		Action:   action,
+		Operator: operator,
+		Format:   format,
+		RawText:  rawText,
+		Priority: int32(priority),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"ok":      resp.Ok,
+		"added":   resp.Added,
+		"skipped": resp.Skipped,
+		"message": resp.Message,
+	}, nil
+}
+
 func connToMap(c *pb.Connection) map[string]any {
 	m := map[string]any{
 		"id":       c.Id,

@@ -62,6 +62,7 @@ const (
 	DaemonUI_SetProxyConfig_FullMethodName          = "/libresnitch.DaemonUI/SetProxyConfig"
 	DaemonUI_GetAppCategories_FullMethodName        = "/libresnitch.DaemonUI/GetAppCategories"
 	DaemonUI_GetAppCategory_FullMethodName          = "/libresnitch.DaemonUI/GetAppCategory"
+	DaemonUI_BulkAddRules_FullMethodName            = "/libresnitch.DaemonUI/BulkAddRules"
 )
 
 // DaemonUIClient is the client API for DaemonUI service.
@@ -117,6 +118,8 @@ type DaemonUIClient interface {
 	// App categorization
 	GetAppCategories(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*AppCategoryList, error)
 	GetAppCategory(ctx context.Context, in *AppCategoryRequest, opts ...grpc.CallOption) (*AppCategory, error)
+	// Bulk import
+	BulkAddRules(ctx context.Context, in *BulkAddRulesRequest, opts ...grpc.CallOption) (*BulkAddRulesResponse, error)
 }
 
 type daemonUIClient struct {
@@ -566,6 +569,16 @@ func (c *daemonUIClient) GetAppCategory(ctx context.Context, in *AppCategoryRequ
 	return out, nil
 }
 
+func (c *daemonUIClient) BulkAddRules(ctx context.Context, in *BulkAddRulesRequest, opts ...grpc.CallOption) (*BulkAddRulesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BulkAddRulesResponse)
+	err := c.cc.Invoke(ctx, DaemonUI_BulkAddRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DaemonUIServer is the server API for DaemonUI service.
 // All implementations must embed UnimplementedDaemonUIServer
 // for forward compatibility.
@@ -619,6 +632,8 @@ type DaemonUIServer interface {
 	// App categorization
 	GetAppCategories(context.Context, *Empty) (*AppCategoryList, error)
 	GetAppCategory(context.Context, *AppCategoryRequest) (*AppCategory, error)
+	// Bulk import
+	BulkAddRules(context.Context, *BulkAddRulesRequest) (*BulkAddRulesResponse, error)
 	mustEmbedUnimplementedDaemonUIServer()
 }
 
@@ -757,6 +772,9 @@ func (UnimplementedDaemonUIServer) GetAppCategories(context.Context, *Empty) (*A
 }
 func (UnimplementedDaemonUIServer) GetAppCategory(context.Context, *AppCategoryRequest) (*AppCategory, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAppCategory not implemented")
+}
+func (UnimplementedDaemonUIServer) BulkAddRules(context.Context, *BulkAddRulesRequest) (*BulkAddRulesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BulkAddRules not implemented")
 }
 func (UnimplementedDaemonUIServer) mustEmbedUnimplementedDaemonUIServer() {}
 func (UnimplementedDaemonUIServer) testEmbeddedByValue()                  {}
@@ -1546,6 +1564,24 @@ func _DaemonUI_GetAppCategory_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DaemonUI_BulkAddRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BulkAddRulesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DaemonUIServer).BulkAddRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DaemonUI_BulkAddRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DaemonUIServer).BulkAddRules(ctx, req.(*BulkAddRulesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DaemonUI_ServiceDesc is the grpc.ServiceDesc for DaemonUI service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1720,6 +1756,10 @@ var DaemonUI_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetAppCategory",
 			Handler:    _DaemonUI_GetAppCategory_Handler,
+		},
+		{
+			MethodName: "BulkAddRules",
+			Handler:    _DaemonUI_BulkAddRules_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
