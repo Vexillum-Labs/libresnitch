@@ -61,11 +61,7 @@ func (a *App) connectLoop() {
 		fmt.Println("[UI] Connecting to daemon at", a.daemonAddr)
 		if err := a.connect(); err != nil {
 			fmt.Println("[UI] Connection failed:", err)
-			a.setConnected(false)
-			runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
-				"connected": false,
-				"error":     err.Error(),
-			})
+			a.emitDisconnected(err.Error())
 			time.Sleep(3 * time.Second)
 			continue
 		}
@@ -78,14 +74,18 @@ func (a *App) connectLoop() {
 
 		a.subscribeEvents()
 		fmt.Println("[UI] Event stream ended, reconnecting...")
-		a.setConnected(false)
+		a.emitDisconnected("daemon connection lost")
 		time.Sleep(2 * time.Second)
 	}
 }
 
 func (a *App) connect() error {
-	if a.grpcConn != nil {
-		a.grpcConn.Close()
+	a.mu.RLock()
+	oldConn := a.grpcConn
+	a.mu.RUnlock()
+
+	if oldConn != nil {
+		oldConn.Close()
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -100,13 +100,22 @@ func (a *App) connect() error {
 		return fmt.Errorf("connect to daemon: %w", err)
 	}
 
+	a.mu.Lock()
 	a.grpcConn = conn
 	a.client = pb.NewDaemonUIClient(conn)
+	a.mu.Unlock()
 	return nil
 }
 
 func (a *App) subscribeEvents() {
-	stream, err := a.client.Subscribe(context.Background(), &pb.SubscribeRequest{})
+	a.mu.RLock()
+	client := a.client
+	a.mu.RUnlock()
+	if client == nil {
+		fmt.Println("[UI] Subscribe skipped: no client")
+		return
+	}
+	stream, err := client.Subscribe(context.Background(), &pb.SubscribeRequest{})
 	if err != nil {
 		fmt.Println("[UI] Subscribe failed:", err)
 		return
@@ -249,6 +258,16 @@ func (a *App) setConnected(c bool) {
 	a.mu.Unlock()
 }
 
+func (a *App) emitDisconnected(reason string) {
+	a.mu.Lock()
+	a.connected = false
+	a.mu.Unlock()
+	runtime.EventsEmit(a.ctx, "daemon:status", map[string]any{
+		"connected": false,
+		"error":     reason,
+	})
+}
+
 func (a *App) IsConnected() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -260,15 +279,19 @@ func (a *App) GetVersion() string {
 }
 
 func (a *App) GetDaemonStatus() map[string]any {
-	if !a.IsConnected() {
+	a.mu.RLock()
+	client := a.client
+	connected := a.connected
+	a.mu.RUnlock()
+	if !connected || client == nil {
 		return map[string]any{"connected": false}
 	}
-	stats, err := a.client.GetStatistics(context.Background(), &pb.StatsRequest{})
+	stats, err := client.GetStatistics(context.Background(), &pb.StatsRequest{})
 	if err != nil {
-		return map[string]any{"connected": true, "error": err.Error()}
+		return map[string]any{"connected": false, "error": err.Error()}
 	}
 	paused := false
-	if ps, err := a.client.GetPaused(context.Background(), &pb.Empty{}); err == nil {
+	if ps, err := client.GetPaused(context.Background(), &pb.Empty{}); err == nil {
 		paused = ps.Paused
 	}
 	return map[string]any{
