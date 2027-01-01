@@ -7,12 +7,45 @@
   let stats = $state({ total: 0, allowed: 0, denied: 0 });
   let eventsRegistered = false;
 
+  let dnsEnabled = $state(false);
+  let dnsRunning = $state(false);
+  let dnsProtocol = $state("");
+  let dnsProvider = $state("");
+
+  const dnsPresets: Record<string, { name: string; doh: string; dot: string }> = {
+    cloudflare: { name: "Cloudflare", doh: "https://cloudflare-dns.com/dns-query", dot: "1.1.1.1:853" },
+    google: { name: "Google", doh: "https://dns.google/dns-query", dot: "8.8.8.8:853" },
+    quad9: { name: "Quad9", doh: "https://dns.quad9.net/dns-query", dot: "9.9.9.9:853" },
+    surfshark: { name: "Surfshark", doh: "https://dns.surfshark.com/dns-query", dot: "dns.surfshark.com:853" },
+    nextdns: { name: "NextDNS", doh: "https://dns.nextdns.io", dot: "dns.nextdns.io:853" },
+    mullvad: { name: "Mullvad", doh: "https://dns.mullvad.net/dns-query", dot: "dns.mullvad.net:853" },
+    adguard: { name: "AdGuard", doh: "https://dns.adguard-dns.com/dns-query", dot: "dns.adguard-dns.com:853" },
+  };
+
+  function matchProvider(protocol: string, upstream: string): string {
+    for (const [, preset] of Object.entries(dnsPresets)) {
+      if ((protocol === "doh" && upstream === preset.doh) ||
+          (protocol === "dot" && upstream === preset.dot)) {
+        return preset.name;
+      }
+    }
+    return "Custom";
+  }
+
+  function protocolLabel(p: string): string {
+    if (p === "doh") return "DoH";
+    if (p === "dot") return "DoT";
+    if (p === "plain") return "Plain";
+    return p.toUpperCase();
+  }
+
   function registerEvents(rt: any) {
     if (eventsRegistered) return;
     eventsRegistered = true;
 
     rt.EventsOn("daemon:status", (s: any) => {
       connected = s.connected;
+      if (s.connected) pollDNS();
     });
 
     rt.EventsOn("stats:update", (s: any) => {
@@ -30,6 +63,18 @@
         paused = info.paused;
       }
     });
+  }
+
+  async function pollDNS() {
+    const api = getBackend();
+    if (!api) return;
+    try {
+      const cfg = await api.GetDNSConfig();
+      dnsEnabled = (cfg.enabled as boolean) ?? false;
+      dnsRunning = (cfg.running as boolean) ?? false;
+      dnsProtocol = (cfg.protocol as string) || "";
+      dnsProvider = matchProvider(cfg.protocol as string, cfg.upstream as string);
+    } catch {}
   }
 
   async function togglePause() {
@@ -82,7 +127,9 @@
       if (api) {
         clearInterval(waitBackend);
         pollStatus();
+        pollDNS();
         setInterval(pollStatus, 3000);
+        setInterval(pollDNS, 10000);
       }
     }, 200);
   }
@@ -124,6 +171,18 @@
       <span class="stat allowed">{stats.allowed} allowed</span>
       <span class="sep">|</span>
       <span class="stat denied">{stats.denied} denied</span>
+      <span class="sep">|</span>
+      <span class="dns-status">
+        <span class="dns-dot" class:dns-active={dnsEnabled && dnsRunning} class:dns-inactive={!dnsEnabled || !dnsRunning}></span>
+        {#if dnsEnabled && dnsRunning}
+          <span class="dns-label">{protocolLabel(dnsProtocol)}</span>
+          <span class="dns-provider">· {dnsProvider}</span>
+        {:else if dnsEnabled}
+          <span class="dns-label dns-off">DNS stopped</span>
+        {:else}
+          <span class="dns-label dns-off">DNS off</span>
+        {/if}
+      </span>
     {/if}
   </div>
 </div>
@@ -226,5 +285,41 @@
 
   .denied {
     color: #f85149;
+  }
+
+  .dns-status {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .dns-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dns-dot.dns-active {
+    background: #89dceb;
+    box-shadow: 0 0 4px rgba(137, 220, 235, 0.4);
+  }
+
+  .dns-dot.dns-inactive {
+    background: #484f58;
+  }
+
+  .dns-label {
+    color: #89dceb;
+    font-weight: 600;
+  }
+
+  .dns-label.dns-off {
+    color: #585b70;
+    font-weight: 400;
+  }
+
+  .dns-provider {
+    color: #6c7086;
   }
 </style>

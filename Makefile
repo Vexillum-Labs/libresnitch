@@ -16,6 +16,7 @@ daemon:
 ui:
 	@mkdir -p $(BUILD_DIR)
 	cd ui && wails build -tags webkit2_41
+	rm -f $(BUILD_DIR)/$(UI_BIN)
 	cp ui/build/bin/$(UI_BIN) $(BUILD_DIR)/$(UI_BIN)
 
 ui-fallback:
@@ -50,6 +51,12 @@ stop:
 	@-sudo ip6tables -D OUTPUT -j LIBRESNITCH 2>/dev/null
 	@-sudo ip6tables -F LIBRESNITCH 2>/dev/null
 	@-sudo ip6tables -X LIBRESNITCH 2>/dev/null
+	@-sudo iptables -t nat -D OUTPUT -j LIBRESNITCH_DNS 2>/dev/null
+	@-sudo iptables -t nat -F LIBRESNITCH_DNS 2>/dev/null
+	@-sudo iptables -t nat -X LIBRESNITCH_DNS 2>/dev/null
+	@-sudo ip6tables -t nat -D OUTPUT -j LIBRESNITCH_DNS 2>/dev/null
+	@-sudo ip6tables -t nat -F LIBRESNITCH_DNS 2>/dev/null
+	@-sudo ip6tables -t nat -X LIBRESNITCH_DNS 2>/dev/null
 	@echo "LibreSnitch stopped and iptables cleaned up."
 
 clean:

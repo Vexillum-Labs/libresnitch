@@ -112,6 +112,8 @@ func main() {
 
 	srv := server.New(ruleEngine, stats, dnsTracker, database, version, defVerdict)
 	srv.SetCategoryDB(categoryDB)
+	srv.SetConfigDir(*configDir)
+	srv.SetLogger(log)
 	if err := srv.Start(*grpcAddr); err != nil {
 		log.Error("start grpc server: %v", err)
 		os.Exit(1)
@@ -129,7 +131,7 @@ func main() {
 			Fallback:   cfg.DNS.Fallback,
 		}
 		if resolverCfg.ListenAddr == "" {
-			resolverCfg.ListenAddr = "127.0.0.53:53"
+			resolverCfg.ListenAddr = "127.0.0.2:53"
 		}
 		resolver, err := dns.NewResolver(resolverCfg, dnsTracker, log)
 		if err != nil {
@@ -185,6 +187,8 @@ func main() {
 							}
 						}()
 						log.Info("DNS NAT active, redirecting port 53 to %s", resolverCfg.ListenAddr)
+						resolver.StartIPv6(dnsNAT.IPv6ListenAddr())
+						srv.SetDNSNAT(dnsNAT)
 					}
 				}
 			}

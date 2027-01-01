@@ -1,13 +1,14 @@
 <script lang="ts">
   import { getBackend } from "../lib/wails";
 
+  let { section = "general" }: { section?: string } = $props();
+
   let daemonAddr = $state("localhost:50051");
   let defaultAction = $state("prompt");
   let promptTimeout = $state(15);
   let startMinimized = $state(false);
   let saved = $state(false);
   let error = $state("");
-  let showAdvanced = $state(false);
   let dbStats: any = $state(null);
   let dbMaxSize = $state(256);
   let dbSizeSaving = $state(false);
@@ -20,6 +21,11 @@
   let dnsRunning = $state(false);
   let dnsSaving = $state(false);
   let dnsSaved = $state(false);
+  let showRestartPrompt = $state(false);
+  let restartingDaemon = $state(false);
+  let restartResult = $state("");
+  let statusMsg = $state("");
+  let statusType = $state<"success" | "error" | "">("");
 
   const dnsPresets: Record<string, { name: string; doh: string; dot: string }> = {
     cloudflare: { name: "Cloudflare", doh: "https://cloudflare-dns.com/dns-query", dot: "1.1.1.1:853" },
@@ -32,6 +38,12 @@
   };
 
   let selectedPreset = $state("custom");
+
+  function showStatus(msg: string, type: "success" | "error") {
+    statusMsg = msg;
+    statusType = type;
+    setTimeout(() => { statusMsg = ""; statusType = ""; }, 4000);
+  }
 
   let socks5Enabled = $state(false);
   let socks5Addr = $state("127.0.0.1:1080");
@@ -59,7 +71,10 @@
     try {
       await backend.SetProxyConfig(socks5Enabled, socks5Addr, socks5Upstream, httpEnabled, httpAddr, httpUpstream);
       await loadProxyStatus();
-    } catch {}
+      showStatus("Proxy settings applied", "success");
+    } catch (e: any) {
+      showStatus(e?.message ?? "Failed to apply proxy settings", "error");
+    }
     proxySaving = false;
   }
 
@@ -110,8 +125,9 @@
     try {
       await backend.SetDBMaxSize(dbMaxSize);
       await loadDBStats();
+      showStatus(`Database max size set to ${dbMaxSize} MB`, "success");
     } catch (e: any) {
-      error = e?.message ?? String(e);
+      showStatus(e?.message ?? "Failed to update database size", "error");
     }
     dbSizeSaving = false;
   }
@@ -166,10 +182,40 @@
       await backend.SetDNSConfig(dnsEnabled, dnsProtocol, dnsUpstream, dnsFallback);
       dnsSaved = true;
       setTimeout(() => (dnsSaved = false), 2000);
+      showStatus(dnsEnabled ? "DNS resolver started" : "DNS resolver disabled", "success");
+      // Refresh running status after apply
+      setTimeout(async () => {
+        try {
+          const cfg = await backend.GetDNSConfig();
+          dnsRunning = (cfg?.running as boolean) ?? false;
+        } catch {}
+      }, 500);
     } catch (e: any) {
-      error = e?.message ?? String(e);
+      showStatus(e?.message ?? "Failed to apply DNS settings", "error");
     }
     dnsSaving = false;
+  }
+
+  async function restartDaemon() {
+    const backend = getBackend();
+    if (!backend) return;
+    restartingDaemon = true;
+    restartResult = "";
+    try {
+      const r: any = await backend.RestartDaemon();
+      if (r?.ok) {
+        restartResult = r.message ?? "success";
+        const autoClose = !r.message?.includes("manually");
+        if (autoClose) {
+          setTimeout(() => { showRestartPrompt = false; restartResult = ""; }, 2000);
+        }
+      } else {
+        restartResult = r?.message ?? "Restart failed";
+      }
+    } catch (e: any) {
+      restartResult = e?.message ?? "Restart failed";
+    }
+    restartingDaemon = false;
   }
 
   if (typeof window !== "undefined") {
@@ -182,8 +228,15 @@
 </script>
 
 <div class="settings">
-  <h2>Settings</h2>
+  <h2>{section === "dns" ? "DNS Configuration" : section === "network" ? "Network & Proxy" : section === "storage" ? "Storage" : section === "advanced" ? "Advanced" : "General Settings"}</h2>
 
+  {#if statusMsg}
+    <div class="status-toast" class:status-success={statusType === "success"} class:status-error={statusType === "error"}>
+      {statusMsg}
+    </div>
+  {/if}
+
+  {#if section === "general"}
   <div class="section">
     <h3>Default Behavior</h3>
     <div class="field">
@@ -211,12 +264,37 @@
       <span class="hint">When enabled, LibreSnitch starts hidden in the system tray instead of opening the main window</span>
     </div>
   </div>
+  {/if}
 
+  {#if section === "dns"}
   <div class="section">
     <h3>DNS Resolver</h3>
-    <div class="dns-status">
-      <span class="dns-indicator" class:dns-active={dnsRunning}></span>
-      <span class="dns-status-text">{dnsRunning ? "Resolver running" : "Resolver stopped"}</span>
+    <div class="config-summary">
+      <div class="config-row">
+        <span class="config-label">Status</span>
+        <span class="config-value">
+          <span class="dns-indicator" class:dns-active={dnsRunning}></span>
+          {dnsRunning ? "Running" : dnsEnabled ? "Enabled (stopped)" : "Disabled"}
+        </span>
+      </div>
+      {#if dnsEnabled}
+        <div class="config-row">
+          <span class="config-label">Protocol</span>
+          <span class="config-value">{dnsProtocol === "doh" ? "DNS-over-HTTPS" : dnsProtocol === "dot" ? "DNS-over-TLS" : "Plain DNS"}</span>
+        </div>
+        <div class="config-row">
+          <span class="config-label">Upstream</span>
+          <span class="config-value config-mono">{dnsUpstream}</span>
+        </div>
+        <div class="config-row">
+          <span class="config-label">Fallback</span>
+          <span class="config-value config-mono">{dnsFallback}</span>
+        </div>
+        <div class="config-row">
+          <span class="config-label">Provider</span>
+          <span class="config-value">{selectedPreset !== "custom" ? dnsPresets[selectedPreset]?.name : "Custom"}</span>
+        </div>
+      {/if}
     </div>
     <div class="field">
       <label class="toggle-row">
@@ -261,58 +339,16 @@
         <input id="dns-fallback" type="text" bind:value={dnsFallback} placeholder="1.1.1.1:53" />
         <span class="hint">Plain DNS fallback if the upstream is unreachable</span>
       </div>
-      <div class="dns-actions">
-        <button class="dns-save" onclick={saveDNSConfig} disabled={dnsSaving}>
+      <div class="actions">
+        <button class="btn-primary" onclick={saveDNSConfig} disabled={dnsSaving}>
           {dnsSaving ? "Applying..." : dnsSaved ? "Applied!" : "Apply DNS Settings"}
         </button>
-        <span class="hint">Changes require a daemon restart to take effect</span>
       </div>
     {/if}
   </div>
+  {/if}
 
-  <div class="section">
-    <h3>Database</h3>
-    <div class="db-stats">
-      {#if dbStats}
-        <div class="db-row"><span class="db-label">Database size</span><span class="db-value">{dbStats.size_mb?.toFixed(1) ?? "?"} MB / {dbStats.max_size_mb ?? "?"} MB</span></div>
-        <div class="db-row"><span class="db-label">Stored connections</span><span class="db-value">{dbStats.total_connections?.toLocaleString() ?? "0"}</span></div>
-        <div class="db-row"><span class="db-label">Stored DNS queries</span><span class="db-value">{dbStats.total_dns_queries?.toLocaleString() ?? "0"}</span></div>
-        <div class="db-progress">
-          <div class="db-progress-bar" style:width="{Math.min(100, ((dbStats.size_mb ?? 0) / Math.max(1, dbStats.max_size_mb ?? 256)) * 100)}%"></div>
-        </div>
-      {:else}
-        <div class="muted">Database stats unavailable (daemon not connected or DB disabled)</div>
-      {/if}
-    </div>
-    <div class="field db-size-field">
-      <label for="db-max-size">Maximum database size (MB)</label>
-      <div class="db-size-row">
-        <input
-          id="db-max-size"
-          type="range"
-          min="16"
-          max="4096"
-          step="16"
-          bind:value={dbMaxSize}
-          class="db-slider"
-        />
-        <input
-          type="number"
-          min="16"
-          max="4096"
-          bind:value={dbMaxSize}
-          class="db-size-input"
-        />
-        <span class="db-size-unit">MB</span>
-        <button class="db-size-save" onclick={saveDBMaxSize} disabled={dbSizeSaving}>
-          {dbSizeSaving ? "Saving..." : "Apply"}
-        </button>
-      </div>
-      <span class="hint">Old data is automatically pruned when the database exceeds this size. Range: 16 MB to 4 GB.</span>
-    </div>
-
-  </div>
-
+  {#if section === "network"}
   <div class="section">
     <h3>Proxy Servers</h3>
     <div class="proxy-grid">
@@ -367,24 +403,13 @@
         {/if}
       </div>
     </div>
-    <button class="btn" onclick={applyProxy} disabled={proxySaving}>
+    <button class="btn-primary" onclick={applyProxy} disabled={proxySaving}>
       {proxySaving ? "Applying..." : "Apply Proxy Settings"}
     </button>
   </div>
+  {/if}
 
-  <div class="section">
-    <button class="advanced-toggle" onclick={() => showAdvanced = !showAdvanced}>
-      <span class="toggle-arrow">{showAdvanced ? "▾" : "▸"}</span> Advanced
-    </button>
-    {#if showAdvanced}
-      <div class="field" style="margin-top: 0.75rem">
-        <label for="daemon-addr">Daemon gRPC address</label>
-        <input id="daemon-addr" type="text" bind:value={daemonAddr} />
-        <span class="hint">Default: localhost:50051 — only change if running daemon on a different host</span>
-      </div>
-    {/if}
-  </div>
-
+  {#if section === "general"}
   <div class="section">
     <h3>About</h3>
     <div class="about-info">
@@ -400,13 +425,112 @@
   {#if error}
     <div class="error-msg">{error}</div>
   {/if}
+  {#if saved}
+    <div class="success-msg">Settings saved successfully</div>
+  {/if}
 
   <div class="actions">
-    <button class="save" onclick={save}>
+    <button class="btn-primary" onclick={save}>
       {saved ? "Saved!" : "Save Settings"}
     </button>
   </div>
+  {/if}
+
+  {#if section === "storage"}
+  <div class="section">
+    <h3>Database</h3>
+    <div class="db-stats">
+      {#if dbStats}
+        <div class="db-row"><span class="db-label">Database size</span><span class="db-value">{dbStats.size_mb?.toFixed(1) ?? "?"} MB / {dbStats.max_size_mb ?? "?"} MB</span></div>
+        <div class="db-row"><span class="db-label">Stored connections</span><span class="db-value">{dbStats.total_connections?.toLocaleString() ?? "0"}</span></div>
+        <div class="db-row"><span class="db-label">Stored DNS queries</span><span class="db-value">{dbStats.total_dns_queries?.toLocaleString() ?? "0"}</span></div>
+        <div class="db-progress">
+          <div class="db-progress-bar" style:width="{Math.min(100, ((dbStats.size_mb ?? 0) / Math.max(1, dbStats.max_size_mb ?? 256)) * 100)}%"></div>
+        </div>
+      {:else}
+        <div class="muted">Database stats unavailable (daemon not connected or DB disabled)</div>
+      {/if}
+    </div>
+    <div class="field db-size-field">
+      <label for="db-max-size">Maximum database size (MB)</label>
+      <div class="db-size-row">
+        <input
+          id="db-max-size"
+          type="range"
+          min="16"
+          max="4096"
+          step="16"
+          bind:value={dbMaxSize}
+          class="db-slider"
+        />
+        <input
+          type="number"
+          min="16"
+          max="4096"
+          bind:value={dbMaxSize}
+          class="db-size-input"
+        />
+        <span class="db-size-unit">MB</span>
+        <button class="btn-primary btn-sm" onclick={saveDBMaxSize} disabled={dbSizeSaving}>
+          {dbSizeSaving ? "Saving..." : "Apply"}
+        </button>
+      </div>
+      <span class="hint">Old data is automatically pruned when the database exceeds this size. Range: 16 MB to 4 GB.</span>
+    </div>
+  </div>
+  {/if}
+
+  {#if section === "advanced"}
+  <div class="section">
+    <h3>Daemon Connection</h3>
+    <div class="field">
+      <label for="daemon-addr">Daemon gRPC address</label>
+      <input id="daemon-addr" type="text" bind:value={daemonAddr} />
+      <span class="hint">Default: localhost:50051 — only change if running daemon on a different host</span>
+    </div>
+  </div>
+  {/if}
 </div>
+
+{#if showRestartPrompt}
+  <div class="restart-overlay">
+    <div class="restart-dialog">
+      <div class="restart-header">
+        <svg class="restart-icon" viewBox="0 0 20 20" fill="none" stroke="#f9e2af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 2 C5.6 2 2 5.6 2 10 C2 14.4 5.6 18 10 18 C14.4 18 18 14.4 18 10 C18 5.6 14.4 2 10 2" />
+          <path d="M14 6 L10 2 L6 6" />
+        </svg>
+        <h2>Restart Daemon?</h2>
+      </div>
+
+      <div class="restart-body">
+        <p class="restart-message">DNS settings have been saved. The daemon must be restarted for changes to take effect.</p>
+        <div class="restart-manual">
+          <span class="restart-manual-label">Terminal command</span>
+          <code class="restart-cmd">sudo systemctl restart libresnitch-daemon</code>
+        </div>
+        {#if restartResult}
+          {#if restartResult.includes("manually")}
+            <div class="restart-warn">{restartResult}</div>
+          {:else if !restartResult.includes("failed") && !restartResult.includes("Could not")}
+            <div class="restart-success">{restartResult}</div>
+          {:else}
+            <div class="restart-error">{restartResult}</div>
+          {/if}
+        {/if}
+      </div>
+
+      <div class="restart-actions">
+        <button class="restart-btn-later" onclick={() => { showRestartPrompt = false; restartResult = ""; }}>
+          Later
+        </button>
+        <button class="restart-btn-now" onclick={restartDaemon} disabled={restartingDaemon || restartResult === "success"}>
+          {restartingDaemon ? "Restarting..." : restartResult === "success" ? "Restarted!" : "Restart Now"}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   h2 {
@@ -503,11 +627,43 @@
     margin-bottom: 0.5rem;
   }
 
+  .success-msg {
+    color: #3fb950;
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .status-toast {
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    margin-bottom: 1rem;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .status-toast.status-success {
+    background: rgba(35, 134, 54, 0.15);
+    color: #3fb950;
+    border: 1px solid rgba(35, 134, 54, 0.3);
+  }
+
+  .status-toast.status-error {
+    background: rgba(248, 81, 73, 0.15);
+    color: #f85149;
+    border: 1px solid rgba(248, 81, 73, 0.3);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
   .actions {
     padding-top: 1rem;
   }
 
-  .save {
+  .btn-primary {
     background: #238636;
     color: white;
     border: none;
@@ -516,10 +672,48 @@
     font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
+    white-space: nowrap;
   }
 
-  .save:hover {
-    background: #2ea043;
+  .btn-primary:hover { background: #2ea043; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-primary.btn-sm {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .config-summary {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .config-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.2rem 0;
+    font-size: 0.85rem;
+  }
+
+  .config-label { color: #8b949e; }
+
+  .config-value {
+    color: #e1e4e8;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .config-mono {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: #79c0ff;
   }
 
   .db-stats {
@@ -588,20 +782,6 @@
     color: #8b949e;
   }
 
-  .db-size-save {
-    background: #1f6feb;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 0.35rem 0.75rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .db-size-save:hover { background: #388bfd; }
-  .db-size-save:disabled { opacity: 0.5; cursor: default; }
 
   .toggle-row {
     display: flex;
@@ -636,19 +816,12 @@
   .advanced-toggle:hover { color: #c9d1d9; }
   .toggle-arrow { font-size: 0.75rem; }
 
-  .dns-status {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    font-size: 0.85rem;
-  }
-
   .dns-indicator {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: #484f58;
+    flex-shrink: 0;
   }
 
   .dns-indicator.dns-active {
@@ -656,31 +829,132 @@
     box-shadow: 0 0 6px rgba(63, 185, 80, 0.4);
   }
 
-  .dns-status-text {
-    color: #8b949e;
-  }
 
-  .dns-actions {
+  .restart-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.5rem;
+    justify-content: center;
+    z-index: 1000;
   }
 
-  .dns-save {
-    background: #1f6feb;
-    color: white;
+  .restart-dialog {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    width: 440px;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+
+  .restart-header {
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid #21262d;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .restart-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .restart-header h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .restart-body {
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .restart-message {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #c9d1d9;
+    line-height: 1.5;
+  }
+
+  .restart-manual {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .restart-manual-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .restart-cmd {
+    display: block;
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    color: #79c0ff;
+    font-family: "SF Mono", "Fira Code", monospace;
+    user-select: all;
+  }
+
+  .restart-success {
+    font-size: 0.85rem;
+    color: #3fb950;
+    font-weight: 600;
+  }
+
+  .restart-error {
+    font-size: 0.85rem;
+    color: #f85149;
+  }
+
+  .restart-warn {
+    font-size: 0.85rem;
+    color: #f9e2af;
+    font-weight: 600;
+  }
+
+  .restart-actions {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid #21262d;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+  }
+
+  .restart-btn-later, .restart-btn-now {
+    padding: 0.5rem 1.5rem;
     border: none;
     border-radius: 6px;
-    padding: 0.4rem 1rem;
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
-    white-space: nowrap;
   }
 
-  .dns-save:hover { background: #388bfd; }
-  .dns-save:disabled { opacity: 0.5; cursor: default; }
+  .restart-btn-later {
+    background: #21262d;
+    color: #c9d1d9;
+  }
+  .restart-btn-later:hover { background: #30363d; }
+
+  .restart-btn-now {
+    background: #238636;
+    color: white;
+  }
+  .restart-btn-now:hover { background: #2ea043; }
+  .restart-btn-now:disabled { opacity: 0.5; cursor: default; }
 
   .proxy-grid {
     display: grid;
@@ -715,18 +989,6 @@
 
   .proxy-stat { font-size: 0.75rem; color: #585b70; margin-top: 0.5rem; }
 
-  .btn {
-    background: #238636;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 0.5rem 1rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .btn:hover { background: #2ea043; }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
   @media (max-width: 700px) {
     .proxy-grid { grid-template-columns: 1fr; }

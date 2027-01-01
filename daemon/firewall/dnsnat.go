@@ -10,10 +10,11 @@ import (
 const dnsChainName = "LIBRESNITCH_DNS"
 
 type DNSNAT struct {
-	ipt4       *iptables.IPTables
-	ipt6       *iptables.IPTables
-	listenAddr string
-	listenPort string
+	ipt4        *iptables.IPTables
+	ipt6        *iptables.IPTables
+	listenAddr4 string
+	listenAddr6 string
+	listenPort  string
 }
 
 func NewDNSNAT(listenAddr string) (*DNSNAT, error) {
@@ -28,31 +29,37 @@ func NewDNSNAT(listenAddr string) (*DNSNAT, error) {
 
 	host, port := splitHostPort(listenAddr)
 	if host == "" {
-		host = "127.0.0.53"
+		host = "127.0.0.2"
 	}
 	if port == "" {
 		port = "53"
 	}
 
 	return &DNSNAT{
-		ipt4:       ipt4,
-		ipt6:       ipt6,
-		listenAddr: host,
-		listenPort: port,
+		ipt4:        ipt4,
+		ipt6:        ipt6,
+		listenAddr4: host,
+		listenAddr6: "::1",
+		listenPort:  port,
 	}, nil
 }
 
+// IPv6ListenAddr returns the address the resolver should also bind on for IPv6.
+func (d *DNSNAT) IPv6ListenAddr() string {
+	return "[" + d.listenAddr6 + "]:" + d.listenPort
+}
+
 func (d *DNSNAT) Enable() error {
-	if err := d.enableFamily(d.ipt4); err != nil {
+	if err := d.enableFamily(d.ipt4, d.listenAddr4); err != nil {
 		return fmt.Errorf("iptables dns nat: %w", err)
 	}
-	if err := d.enableFamily(d.ipt6); err != nil {
+	if err := d.enableFamily(d.ipt6, d.listenAddr6); err != nil {
 		return fmt.Errorf("ip6tables dns nat: %w", err)
 	}
 	return nil
 }
 
-func (d *DNSNAT) enableFamily(ipt *iptables.IPTables) error {
+func (d *DNSNAT) enableFamily(ipt *iptables.IPTables, listenAddr string) error {
 	exists, err := ipt.ChainExists("nat", dnsChainName)
 	if err != nil {
 		return fmt.Errorf("check dns nat chain: %w", err)
@@ -63,32 +70,46 @@ func (d *DNSNAT) enableFamily(ipt *iptables.IPTables) error {
 		}
 	}
 
+	// Don't redirect DNS from root (the daemon runs as root).
+	// Without this, the resolver's own upstream queries get DNAT'd back
+	// to itself, causing a loop that hangs all DNS.
+	if err := ipt.AppendUnique("nat", dnsChainName,
+		"-m", "owner", "--uid-owner", "0",
+		"-p", "udp", "--dport", "53",
+		"-j", "RETURN"); err != nil {
+		return fmt.Errorf("add dns loop-prevention udp rule: %w", err)
+	}
+	if err := ipt.AppendUnique("nat", dnsChainName,
+		"-m", "owner", "--uid-owner", "0",
+		"-p", "tcp", "--dport", "53",
+		"-j", "RETURN"); err != nil {
+		return fmt.Errorf("add dns loop-prevention tcp rule: %w", err)
+	}
+
 	// Don't redirect traffic already destined for our resolver
 	if err := ipt.AppendUnique("nat", dnsChainName,
-		"-d", d.listenAddr, "-p", "udp", "--dport", d.listenPort,
+		"-d", listenAddr, "-p", "udp", "--dport", d.listenPort,
 		"-j", "RETURN"); err != nil {
 		return fmt.Errorf("add dns return rule: %w", err)
 	}
 
-	// Don't redirect traffic from the resolver itself (avoid loops)
-	if err := ipt.AppendUnique("nat", dnsChainName,
-		"-m", "owner", "--uid-owner", "0",
-		"-d", d.listenAddr,
-		"-j", "RETURN"); err != nil {
-		return fmt.Errorf("add dns loop-prevention rule: %w", err)
+	// ip6tables DNAT uses bracket notation for IPv6
+	dest := listenAddr + ":" + d.listenPort
+	if strings.Contains(listenAddr, ":") {
+		dest = "[" + listenAddr + "]:" + d.listenPort
 	}
 
 	// Redirect UDP port 53 to our resolver
 	if err := ipt.AppendUnique("nat", dnsChainName,
 		"-p", "udp", "--dport", "53",
-		"-j", "DNAT", "--to-destination", d.listenAddr+":"+d.listenPort); err != nil {
+		"-j", "DNAT", "--to-destination", dest); err != nil {
 		return fmt.Errorf("add dns udp redirect: %w", err)
 	}
 
 	// Redirect TCP port 53 to our resolver
 	if err := ipt.AppendUnique("nat", dnsChainName,
 		"-p", "tcp", "--dport", "53",
-		"-j", "DNAT", "--to-destination", d.listenAddr+":"+d.listenPort); err != nil {
+		"-j", "DNAT", "--to-destination", dest); err != nil {
 		return fmt.Errorf("add dns tcp redirect: %w", err)
 	}
 

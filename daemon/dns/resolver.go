@@ -21,7 +21,7 @@ type ResolverConfig struct {
 func DefaultResolverConfig() ResolverConfig {
 	return ResolverConfig{
 		Enabled:    false,
-		ListenAddr: "127.0.0.53:53",
+		ListenAddr: "127.0.0.2:53",
 		Protocol:   "doh",
 		Upstream:   "https://cloudflare-dns.com/dns-query",
 		Fallback:   "1.1.1.1:53",
@@ -35,8 +35,10 @@ type Resolver struct {
 	client    Upstream
 	blocklist *Blocklist
 
-	udpServer *dns.Server
-	tcpServer *dns.Server
+	udpServer  *dns.Server
+	tcpServer  *dns.Server
+	udp6Server *dns.Server
+	tcp6Server *dns.Server
 
 	mu      sync.RWMutex
 	running bool
@@ -123,6 +125,36 @@ func (r *Resolver) Start() error {
 	return nil
 }
 
+// StartIPv6 starts additional IPv6 listeners so ip6tables DNAT has
+// something to answer on. Call after Start succeeds.
+func (r *Resolver) StartIPv6(addr string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if !r.running {
+		return
+	}
+
+	mux := dns.NewServeMux()
+	mux.HandleFunc(".", r.handleQuery)
+
+	r.udp6Server = &dns.Server{Addr: addr, Net: "udp", Handler: mux}
+	r.tcp6Server = &dns.Server{Addr: addr, Net: "tcp", Handler: mux}
+
+	go func() {
+		if err := r.udp6Server.ListenAndServe(); err != nil {
+			r.log.Warn("IPv6 DNS UDP listener failed: %v", err)
+		}
+	}()
+	go func() {
+		if err := r.tcp6Server.ListenAndServe(); err != nil {
+			r.log.Warn("IPv6 DNS TCP listener failed: %v", err)
+		}
+	}()
+
+	r.log.Info("DNS resolver also listening on %s (IPv6)", addr)
+}
+
 func (r *Resolver) Stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -136,6 +168,12 @@ func (r *Resolver) Stop() {
 	}
 	if r.tcpServer != nil {
 		r.tcpServer.Shutdown()
+	}
+	if r.udp6Server != nil {
+		r.udp6Server.Shutdown()
+	}
+	if r.tcp6Server != nil {
+		r.tcp6Server.Shutdown()
 	}
 	r.running = false
 	r.log.Info("DNS resolver stopped")
