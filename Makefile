@@ -16,6 +16,7 @@ daemon:
 ui:
 	@mkdir -p $(BUILD_DIR)
 	cd ui && wails build -tags webkit2_41
+	rm -f $(BUILD_DIR)/$(UI_BIN)
 	cp ui/build/bin/$(UI_BIN) $(BUILD_DIR)/$(UI_BIN)
 
 ui-fallback:

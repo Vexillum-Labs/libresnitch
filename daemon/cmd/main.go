@@ -187,8 +187,8 @@ func main() {
 							}
 						}()
 						log.Info("DNS NAT active, redirecting port 53 to %s", resolverCfg.ListenAddr)
-							resolver.StartIPv6(dnsNAT.IPv6ListenAddr())
-							srv.SetDNSNAT(dnsNAT)
+						resolver.StartIPv6(dnsNAT.IPv6ListenAddr())
+						srv.SetDNSNAT(dnsNAT)
 					}
 				}
 			}

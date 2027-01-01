@@ -938,7 +938,7 @@ func (s *Server) SetDNSNAT(nat *firewall.DNSNAT) {
 	s.dnsNAT = nat
 }
 
-func (s *Server) SetConfigDir(dir string) { s.configDir = dir }
+func (s *Server) SetConfigDir(dir string)    { s.configDir = dir }
 func (s *Server) SetLogger(l *logger.Logger) { s.log = l }
 
 func (s *Server) GetDNSConfig(_ context.Context, _ *pb.Empty) (*pb.DNSConfigResponse, error) {
