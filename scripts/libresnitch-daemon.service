@@ -6,7 +6,7 @@ Wants=network.target
 [Service]
 Type=simple
 ExecStart=/usr/local/bin/libresnitch-daemon --queue-num 100 --default-action allow
-ExecStopPost=/bin/sh -c 'iptables -D OUTPUT -j LIBRESNITCH 2>/dev/null; iptables -F LIBRESNITCH 2>/dev/null; iptables -X LIBRESNITCH 2>/dev/null; ip6tables -D OUTPUT -j LIBRESNITCH 2>/dev/null; ip6tables -F LIBRESNITCH 2>/dev/null; ip6tables -X LIBRESNITCH 2>/dev/null; true'
+ExecStopPost=/bin/sh -c 'iptables -D OUTPUT -j LIBRESNITCH 2>/dev/null; iptables -F LIBRESNITCH 2>/dev/null; iptables -X LIBRESNITCH 2>/dev/null; ip6tables -D OUTPUT -j LIBRESNITCH 2>/dev/null; ip6tables -F LIBRESNITCH 2>/dev/null; ip6tables -X LIBRESNITCH 2>/dev/null; iptables -t nat -D OUTPUT -j LIBRESNITCH_DNS 2>/dev/null; iptables -t nat -F LIBRESNITCH_DNS 2>/dev/null; iptables -t nat -X LIBRESNITCH_DNS 2>/dev/null; ip6tables -t nat -D OUTPUT -j LIBRESNITCH_DNS 2>/dev/null; ip6tables -t nat -F LIBRESNITCH_DNS 2>/dev/null; ip6tables -t nat -X LIBRESNITCH_DNS 2>/dev/null; true'
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=65536

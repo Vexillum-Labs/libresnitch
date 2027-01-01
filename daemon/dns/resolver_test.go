@@ -33,8 +33,8 @@ func TestResolverConfig(t *testing.T) {
 	if cfg.Protocol != "doh" {
 		t.Errorf("expected default protocol 'doh', got %q", cfg.Protocol)
 	}
-	if cfg.ListenAddr != "127.0.0.53:53" {
-		t.Errorf("expected default listen addr '127.0.0.53:53', got %q", cfg.ListenAddr)
+	if cfg.ListenAddr != "127.0.0.2:53" {
+		t.Errorf("expected default listen addr '127.0.0.2:53', got %q", cfg.ListenAddr)
 	}
 	if cfg.Enabled {
 		t.Error("expected resolver disabled by default")

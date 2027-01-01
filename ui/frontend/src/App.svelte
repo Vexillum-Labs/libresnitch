@@ -21,13 +21,19 @@
   let logoMenuOpen = $state(false);
   let paused = $state(false);
   let sidebarCollapsed = $state(false);
+  let settingsOpen = $state(false);
 
   let visited: Record<string, boolean> = $state({
     dashboard: true, connections: false, dns: false, processes: false,
-    rules: false, analytics: false, vpn: false, sql: false, logs: false, settings: false,
+    rules: false, analytics: false, vpn: false, sql: false, logs: false,
+    "settings-general": false, "settings-dns": false, "settings-network": false, "settings-storage": false, "settings-advanced": false,
+    settings: false,
   });
 
-  $effect(() => { visited[currentView] = true; });
+  $effect(() => {
+    visited[currentView] = true;
+    if (currentView.startsWith("settings")) settingsOpen = true;
+  });
 
   appLog.info("App", "LibreSnitch UI starting");
 
@@ -172,7 +178,7 @@
               Pause Firewall
             {/if}
           </button>
-          <button class="menu-item" onclick={() => { currentView = "settings"; logoMenuOpen = false; }}>
+          <button class="menu-item" onclick={() => { currentView = "settings-general"; logoMenuOpen = false; }}>
             <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.5" /><path d="M8 1.5l1 2 2.5-.8-.3 2.5 2.3 1.3-1.5 2 1.5 2-2.3 1.3.3 2.5-2.5-.8-1 2-1-2-2.5.8.3-2.5L2.5 10.3 4 8.3 2.5 6.3l2.3-1.3-.3-2.5 2.5.8z" /></svg>
             Settings
           </button>
@@ -271,13 +277,43 @@
           <span class="nav-label">Logs</span>
         </button>
       </li>
-      <li class:active={currentView === "settings"}>
-        <button type="button" onclick={() => (currentView = "settings")} title="Settings">
+      <li class="nav-parent" class:open={settingsOpen} class:active={currentView.startsWith("settings")}>
+        <button type="button" onclick={() => settingsOpen = !settingsOpen} title="Settings">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="10" cy="10" r="3" /><path d="M10 1.5 L11.5 4 L14.5 3 L14 6 L17 7.5 L15 10 L17 12.5 L14 14 L14.5 17 L11.5 16 L10 18.5 L8.5 16 L5.5 17 L6 14 L3 12.5 L5 10 L3 7.5 L6 6 L5.5 3 L8.5 4 Z" />
           </svg>
           <span class="nav-label">Settings</span>
+          <svg class="nav-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5L6 7.5L9 4.5" /></svg>
         </button>
+        {#if settingsOpen}
+          <ul class="nav-sub">
+            <li class:active={currentView === "settings-general"}>
+              <button type="button" onclick={() => (currentView = "settings-general")} title="General">
+                <span class="nav-label">General</span>
+              </button>
+            </li>
+            <li class:active={currentView === "settings-dns"}>
+              <button type="button" onclick={() => (currentView = "settings-dns")} title="DNS Config">
+                <span class="nav-label">DNS</span>
+              </button>
+            </li>
+            <li class:active={currentView === "settings-network"}>
+              <button type="button" onclick={() => (currentView = "settings-network")} title="Network & Proxy">
+                <span class="nav-label">Network</span>
+              </button>
+            </li>
+            <li class:active={currentView === "settings-storage"}>
+              <button type="button" onclick={() => (currentView = "settings-storage")} title="Storage">
+                <span class="nav-label">Storage</span>
+              </button>
+            </li>
+            <li class:active={currentView === "settings-advanced"}>
+              <button type="button" onclick={() => (currentView = "settings-advanced")} title="Advanced">
+                <span class="nav-label">Advanced</span>
+              </button>
+            </li>
+          </ul>
+        {/if}
       </li>
     </ul>
     <button class="collapse-toggle" onclick={() => sidebarCollapsed = !sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
@@ -298,7 +334,11 @@
       {#if visited.vpn}<div class="view view-hidden-scroll" class:active={currentView === "vpn"}><VPN /></div>{/if}
       {#if visited.sql}<div class="view view-no-scroll" class:active={currentView === "sql"} class:view-no-pad={true}><SQLConsole /></div>{/if}
       {#if visited.logs}<div class="view view-no-scroll" class:active={currentView === "logs"}><Logs /></div>{/if}
-      {#if visited.settings}<div class="view view-hidden-scroll" class:active={currentView === "settings"}><Settings /></div>{/if}
+      {#if visited["settings-general"] || visited.settings}<div class="view view-hidden-scroll" class:active={currentView === "settings-general" || currentView === "settings"}><Settings section="general" /></div>{/if}
+      {#if visited["settings-dns"]}<div class="view view-hidden-scroll" class:active={currentView === "settings-dns"}><Settings section="dns" /></div>{/if}
+      {#if visited["settings-network"]}<div class="view view-hidden-scroll" class:active={currentView === "settings-network"}><Settings section="network" /></div>{/if}
+      {#if visited["settings-storage"]}<div class="view view-hidden-scroll" class:active={currentView === "settings-storage"}><Settings section="storage" /></div>{/if}
+      {#if visited["settings-advanced"]}<div class="view view-hidden-scroll" class:active={currentView === "settings-advanced"}><Settings section="advanced" /></div>{/if}
     </section>
     <StatusBar />
   </div>
@@ -558,9 +598,48 @@
     background: #21262d;
   }
 
-  li.active button {
+  li.active > button {
     color: #58a6ff;
     background: rgba(88, 166, 255, 0.1);
+    border-left-color: #58a6ff;
+  }
+
+  .nav-parent > button {
+    position: relative;
+  }
+
+  .nav-chevron {
+    width: 12px;
+    height: 12px;
+    margin-left: auto;
+    opacity: 0.5;
+    transition: transform 0.2s;
+    flex-shrink: 0;
+  }
+
+  .nav-parent.open .nav-chevron {
+    transform: rotate(180deg);
+  }
+
+  .sidebar.collapsed .nav-chevron,
+  .sidebar.collapsed .nav-sub {
+    display: none;
+  }
+
+  .nav-sub {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .nav-sub li button {
+    padding: 0.35rem 1rem 0.35rem 2.4rem;
+    font-size: 0.82rem;
+  }
+
+  .nav-sub li.active button {
+    color: #58a6ff;
+    background: rgba(88, 166, 255, 0.08);
     border-left-color: #58a6ff;
   }
 

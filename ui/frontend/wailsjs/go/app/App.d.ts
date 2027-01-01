@@ -3,13 +3,25 @@
 import {menu} from '../models';
 import {app} from '../models';
 
+export function AddDNSCryptServer(arg1:string,arg2:string):Promise<Record<string, any>>;
+
+export function AddMultiHopChain(arg1:string,arg2:Array<string>):Promise<Record<string, any>>;
+
 export function AddRule(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<void>;
 
 export function AddRuleEx(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:boolean,arg7:boolean):Promise<void>;
 
+export function AddSplitRoute(arg1:string,arg2:string):Promise<Record<string, any>>;
+
 export function BuildMenu():Promise<menu.Menu>;
 
+export function BulkAddRules(arg1:string,arg2:string,arg3:string,arg4:string,arg5:number):Promise<Record<string, any>>;
+
 export function ConfirmRule(arg1:string):Promise<void>;
+
+export function ConnectMultiHopChain(arg1:string):Promise<Record<string, any>>;
+
+export function DisconnectMultiHopChain(arg1:string):Promise<Record<string, any>>;
 
 export function ExportPCAP(arg1:string,arg2:string,arg3:string,arg4:number,arg5:string,arg6:string,arg7:string,arg8:number,arg9:number,arg10:number):Promise<Record<string, any>>;
 
@@ -21,11 +33,19 @@ export function GeoLookupHome():Promise<app.GeoResult>;
 
 export function GeoLookupHosts(arg1:Array<string>):Promise<Record<string, app.GeoResult>>;
 
+export function GetAppCategories():Promise<Array<Record<string, any>>>;
+
+export function GetAppCategory(arg1:string):Promise<Record<string, any>>;
+
 export function GetConnections(arg1:number):Promise<Record<string, any>>;
 
 export function GetConnectionsFiltered(arg1:number,arg2:number,arg3:string,arg4:string,arg5:string,arg6:number,arg7:string,arg8:string,arg9:string,arg10:number,arg11:number):Promise<Record<string, any>>;
 
 export function GetDBStats():Promise<Record<string, any>>;
+
+export function GetDNSConfig():Promise<Record<string, any>>;
+
+export function GetDNSCryptStatus():Promise<Record<string, any>>;
 
 export function GetDNSRecords(arg1:number):Promise<Record<string, any>>;
 
@@ -35,7 +55,11 @@ export function GetDaemonStatus():Promise<Record<string, any>>;
 
 export function GetPaused():Promise<boolean>;
 
+export function GetProxyStatus():Promise<Record<string, any>>;
+
 export function GetRules():Promise<Array<Record<string, any>>>;
+
+export function GetSplitRoutes():Promise<Record<string, any>>;
 
 export function GetStatusText():Promise<string>;
 
@@ -43,9 +67,15 @@ export function GetVersion():Promise<string>;
 
 export function HideWindow():Promise<void>;
 
+export function ImportTunnelConfig(arg1:string):Promise<Record<string, any>>;
+
 export function IsConnected():Promise<boolean>;
 
 export function IsPromptOnly():Promise<boolean>;
+
+export function ListMultiHopChains():Promise<Array<Record<string, any>>>;
+
+export function ListTunnels():Promise<Array<Record<string, any>>>;
 
 export function ListenSingleton():Promise<void>;
 
@@ -57,20 +87,46 @@ export function QuerySQL(arg1:string,arg2:number):Promise<Record<string, any>>;
 
 export function Quit():Promise<void>;
 
+export function RemoveDNSCryptServer(arg1:string):Promise<Record<string, any>>;
+
+export function RemoveMultiHopChain(arg1:string):Promise<Record<string, any>>;
+
 export function RemoveRule(arg1:string):Promise<void>;
+
+export function RemoveSplitRoute(arg1:string):Promise<Record<string, any>>;
+
+export function RemoveTunnel(arg1:string):Promise<Record<string, any>>;
+
+export function RestartDaemon():Promise<Record<string, any>>;
 
 export function SaveSettings(arg1:string,arg2:string,arg3:number,arg4:boolean):Promise<void>;
 
 export function SetDBMaxSize(arg1:number):Promise<void>;
 
+export function SetDNSConfig(arg1:boolean,arg2:string,arg3:string,arg4:string):Promise<void>;
+
+export function SetDNSCryptDefault(arg1:string):Promise<Record<string, any>>;
+
 export function SetPaused(arg1:boolean):Promise<void>;
+
+export function SetProxyConfig(arg1:boolean,arg2:string,arg3:string,arg4:boolean,arg5:string,arg6:string):Promise<Record<string, any>>;
+
+export function SetSplitEnabled(arg1:boolean):Promise<Record<string, any>>;
 
 export function SetupTray():Promise<void>;
 
 export function ShowWindow():Promise<void>;
 
+export function StartDNSCrypt():Promise<Record<string, any>>;
+
 export function StartSystray(arg1:Array<number>):Promise<void>;
+
+export function StopDNSCrypt():Promise<Record<string, any>>;
 
 export function SubmitVerdict(arg1:number,arg2:string,arg3:string):Promise<void>;
 
 export function ToggleRule(arg1:string):Promise<void>;
+
+export function TunnelDown(arg1:string):Promise<Record<string, any>>;
+
+export function TunnelUp(arg1:string):Promise<Record<string, any>>;

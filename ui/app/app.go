@@ -757,17 +757,34 @@ func (a *App) SetDNSConfig(enabled bool, protocol, upstream, fallback string) er
 }
 
 func (a *App) RestartDaemon() (map[string]any, error) {
-	cmd := exec.Command("pkexec", "systemctl", "restart", "libresnitch-daemon")
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	// Try systemctl first (production: daemon managed by systemd)
+	cmd := exec.CommandContext(ctx, "pkexec", "systemctl", "restart", "libresnitch-daemon")
 	out, err := cmd.CombinedOutput()
-	if err != nil {
+	if err == nil {
 		return map[string]any{
-			"ok":      false,
-			"message": fmt.Sprintf("Failed to restart daemon: %s (%v)", string(out), err),
+			"ok":      true,
+			"message": "Daemon restarted via systemd",
 		}, nil
 	}
+
+	// Systemctl failed — try killing the daemon directly (dev mode)
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel2()
+	killCmd := exec.CommandContext(ctx2, "pkexec", "killall", "libresnitch-daemon")
+	killOut, killErr := killCmd.CombinedOutput()
+	if killErr != nil {
+		return map[string]any{
+			"ok":      false,
+			"message": fmt.Sprintf("Could not restart daemon: systemctl failed (%s), kill failed (%s)", string(out), string(killOut)),
+		}, nil
+	}
+
 	return map[string]any{
 		"ok":      true,
-		"message": "Daemon restarted successfully",
+		"message": "Daemon stopped — restart it manually from your terminal",
 	}, nil
 }
 

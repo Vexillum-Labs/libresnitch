@@ -58,7 +58,7 @@ func Default() *Config {
 		DBMaxSizeMB:    256,
 		DNS: DNSConfig{
 			Enabled:    false,
-			ListenAddr: "127.0.0.53:53",
+			ListenAddr: "127.0.0.2:53",
 			Protocol:   "doh",
 			Upstream:   "https://cloudflare-dns.com/dns-query",
 			Fallback:   "1.1.1.1:53",

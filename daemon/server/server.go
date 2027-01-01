@@ -15,11 +15,13 @@ import (
 	"github.com/Vexillum-Labs/libresnitch/daemon/core"
 	"github.com/Vexillum-Labs/libresnitch/daemon/db"
 	"github.com/Vexillum-Labs/libresnitch/daemon/dns"
+	"github.com/Vexillum-Labs/libresnitch/daemon/firewall"
 	"github.com/Vexillum-Labs/libresnitch/daemon/procmon"
 	"github.com/Vexillum-Labs/libresnitch/daemon/proxy"
 	"github.com/Vexillum-Labs/libresnitch/daemon/rules"
 	"github.com/Vexillum-Labs/libresnitch/daemon/statistics"
 	"github.com/Vexillum-Labs/libresnitch/daemon/tunnel"
+	"github.com/Vexillum-Labs/libresnitch/internal/config"
 	"github.com/Vexillum-Labs/libresnitch/internal/logger"
 	pb "github.com/Vexillum-Labs/libresnitch/proto"
 )
@@ -73,6 +75,10 @@ type Server struct {
 
 	resolverMu sync.RWMutex
 	resolver   DNSResolverController
+	dnsNAT     *firewall.DNSNAT
+
+	configDir string
+	log       *logger.Logger
 
 	tunnelMgr   *tunnel.Manager
 	splitTunnel *tunnel.SplitTunneling
@@ -926,6 +932,15 @@ func (s *Server) SetResolver(r DNSResolverController) {
 	s.resolver = r
 }
 
+func (s *Server) SetDNSNAT(nat *firewall.DNSNAT) {
+	s.resolverMu.Lock()
+	defer s.resolverMu.Unlock()
+	s.dnsNAT = nat
+}
+
+func (s *Server) SetConfigDir(dir string) { s.configDir = dir }
+func (s *Server) SetLogger(l *logger.Logger) { s.log = l }
+
 func (s *Server) GetDNSConfig(_ context.Context, _ *pb.Empty) (*pb.DNSConfigResponse, error) {
 	s.resolverMu.RLock()
 	defer s.resolverMu.RUnlock()
@@ -948,9 +963,84 @@ func (s *Server) GetDNSConfig(_ context.Context, _ *pb.Empty) (*pb.DNSConfigResp
 }
 
 func (s *Server) SetDNSConfig(_ context.Context, req *pb.DNSConfigRequest) (*pb.RuleResponse, error) {
-	// Config changes are applied by restarting the resolver from the daemon main loop.
-	// This RPC signals intent; the daemon watches for config changes.
-	return &pb.RuleResponse{Ok: true, Message: "DNS config update received; restart resolver to apply"}, nil
+	s.resolverMu.Lock()
+	defer s.resolverMu.Unlock()
+
+	// Load current config, update DNS section, save back
+	cfg, err := config.Load(s.configDir)
+	if err != nil {
+		return &pb.RuleResponse{Ok: false, Message: fmt.Sprintf("load config: %v", err)}, nil
+	}
+	cfg.DNS.Enabled = req.Enabled
+	cfg.DNS.Protocol = req.Protocol
+	cfg.DNS.Upstream = req.Upstream
+	cfg.DNS.Fallback = req.Fallback
+	if cfg.DNS.ListenAddr == "" {
+		cfg.DNS.ListenAddr = "127.0.0.2:53"
+	}
+
+	if err := cfg.Save(s.configDir); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: fmt.Sprintf("save config: %v", err)}, nil
+	}
+
+	// Stop existing resolver and NAT
+	if r, ok := s.resolver.(*dns.Resolver); ok && r != nil {
+		r.Stop()
+	}
+	if s.dnsNAT != nil {
+		_ = s.dnsNAT.Disable()
+		s.dnsNAT = nil
+	}
+	s.resolver = nil
+
+	if !req.Enabled {
+		if s.log != nil {
+			s.log.Info("DNS resolver disabled")
+		}
+		return &pb.RuleResponse{Ok: true, Message: "DNS resolver disabled"}, nil
+	}
+
+	// Start new resolver
+	resolverCfg := dns.ResolverConfig{
+		Enabled:    true,
+		ListenAddr: cfg.DNS.ListenAddr,
+		Protocol:   req.Protocol,
+		Upstream:   req.Upstream,
+		Fallback:   req.Fallback,
+	}
+	resolver, err := dns.NewResolver(resolverCfg, s.dnsTracker, s.log)
+	if err != nil {
+		return &pb.RuleResponse{Ok: false, Message: fmt.Sprintf("init resolver: %v", err)}, nil
+	}
+	if err := resolver.Start(); err != nil {
+		return &pb.RuleResponse{Ok: false, Message: fmt.Sprintf("start resolver: %v", err)}, nil
+	}
+	s.resolver = resolver
+
+	// Set up DNS NAT to redirect port 53 traffic
+	nat, err := firewall.NewDNSNAT(resolverCfg.ListenAddr)
+	if err != nil {
+		if s.log != nil {
+			s.log.Warn("DNS NAT init failed: %v", err)
+		}
+	} else {
+		if err := nat.Enable(); err != nil {
+			if s.log != nil {
+				s.log.Warn("DNS NAT enable failed: %v", err)
+			}
+		} else {
+			s.dnsNAT = nat
+			resolver.StartIPv6(nat.IPv6ListenAddr())
+			if s.log != nil {
+				s.log.Info("DNS NAT active, redirecting port 53 to %s", resolverCfg.ListenAddr)
+			}
+		}
+	}
+
+	if s.log != nil {
+		s.log.Info("DNS resolver started: %s via %s", req.Upstream, req.Protocol)
+	}
+	return &pb.RuleResponse{Ok: true, Message: "DNS resolver started"}, nil
 }
 
 func (s *Server) BulkAddRules(_ context.Context, req *pb.BulkAddRulesRequest) (*pb.BulkAddRulesResponse, error) {
