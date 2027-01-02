@@ -91,6 +91,18 @@
     }
   }
 
+  async function handleBatchVerdict(action: string, connectionIds: number[]) {
+    const api = getBackend();
+    if (!api) return;
+    const idSet = new Set(connectionIds);
+    for (const conn of promptQueue) {
+      if (idSet.has(conn.id)) {
+        api.SubmitVerdict(conn.id, action, "once");
+      }
+    }
+    promptQueue = promptQueue.filter(conn => !idSet.has(conn.id));
+  }
+
   function matchesNewRule(conn: any, ruleInfo: { scope: string; processPath: string; destHost: string; wildcardDomain: string; destPort: string }): boolean {
     switch (ruleInfo.scope) {
       case "process":
@@ -152,7 +164,7 @@
 
 <main>
   {#if pendingConnection}
-    <Prompt connection={pendingConnection} onverdict={handleVerdict} queueSize={promptQueue.length} compact={promptOnly} />
+    <Prompt connection={pendingConnection} onverdict={handleVerdict} queueSize={promptQueue.length} compact={promptOnly} queue={promptQueue} onbatchverdict={handleBatchVerdict} />
   {/if}
 
   <nav class="sidebar" class:collapsed={sidebarCollapsed} class:hidden-prompt-only={promptOnly && pendingConnection}>
