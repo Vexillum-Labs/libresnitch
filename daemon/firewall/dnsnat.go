@@ -93,6 +93,22 @@ func (d *DNSNAT) enableFamily(ipt *iptables.IPTables, listenAddr string) error {
 		return fmt.Errorf("add dns return rule: %w", err)
 	}
 
+	// Don't redirect DNS going out through VPN tunnel interfaces.
+	// When a VPN is active, DNS should travel through the tunnel to the
+	// VPN provider's DNS servers, preserving DNS leak protection.
+	for _, ifPrefix := range []string{"tun+", "wg+", "ls-+"} {
+		if err := ipt.AppendUnique("nat", dnsChainName,
+			"-o", ifPrefix, "-p", "udp", "--dport", "53",
+			"-j", "RETURN"); err != nil {
+			return fmt.Errorf("add vpn dns bypass rule (%s udp): %w", ifPrefix, err)
+		}
+		if err := ipt.AppendUnique("nat", dnsChainName,
+			"-o", ifPrefix, "-p", "tcp", "--dport", "53",
+			"-j", "RETURN"); err != nil {
+			return fmt.Errorf("add vpn dns bypass rule (%s tcp): %w", ifPrefix, err)
+		}
+	}
+
 	// ip6tables DNAT uses bracket notation for IPv6
 	dest := listenAddr + ":" + d.listenPort
 	if strings.Contains(listenAddr, ":") {

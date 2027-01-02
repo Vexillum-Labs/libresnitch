@@ -136,13 +136,45 @@ func (m *Manager) Up(name string) error {
 		return fmt.Errorf("bring up: %w", err)
 	}
 
+	hasDefaultV4 := false
+	hasDefaultV6 := false
+	var endpoint string
 	for _, peer := range cfg.Peers {
-		for _, allowed := range peer.AllowedIPs {
-			if allowed == "0.0.0.0/0" || allowed == "::/0" {
-				continue
-			}
-			run("ip", "route", "add", allowed, "dev", ifName)
+		if endpoint == "" && peer.Endpoint != "" {
+			endpoint = peer.Endpoint
 		}
+		for _, allowed := range peer.AllowedIPs {
+			switch allowed {
+			case "0.0.0.0/0":
+				hasDefaultV4 = true
+			case "::/0":
+				hasDefaultV6 = true
+			default:
+				run("ip", "route", "add", allowed, "dev", ifName)
+			}
+		}
+	}
+
+	// Full-tunnel routing: use two /1 routes that are more specific than
+	// the existing default route, so all traffic goes through the tunnel
+	// without replacing the original default. The VPN endpoint itself is
+	// routed via the original gateway so the encapsulated packets can
+	// still reach it.
+	if hasDefaultV4 {
+		if epHost := extractHost(endpoint); epHost != "" {
+			if gw := defaultGateway("ip"); gw != "" {
+				run("ip", "route", "add", epHost+"/32", "via", gw)
+				m.log.Info("route %s/32 via %s (VPN endpoint)", epHost, gw)
+			}
+		}
+		run("ip", "route", "add", "0.0.0.0/1", "dev", ifName)
+		run("ip", "route", "add", "128.0.0.0/1", "dev", ifName)
+		m.log.Info("full-tunnel IPv4 routing via %s", ifName)
+	}
+	if hasDefaultV6 {
+		run("ip", "-6", "route", "add", "::/1", "dev", ifName)
+		run("ip", "-6", "route", "add", "8000::/1", "dev", ifName)
+		m.log.Info("full-tunnel IPv6 routing via %s", ifName)
 	}
 
 	m.active[name] = true
@@ -157,7 +189,32 @@ func (m *Manager) Down(name string) error {
 }
 
 func (m *Manager) bringDown(name string) error {
+	cfg := m.tunnels[name]
 	ifName := m.IfName(name)
+
+	// Clean up full-tunnel routes before deleting the interface
+	if cfg != nil {
+		var endpoint string
+		for _, peer := range cfg.Peers {
+			if endpoint == "" && peer.Endpoint != "" {
+				endpoint = peer.Endpoint
+			}
+			for _, allowed := range peer.AllowedIPs {
+				switch allowed {
+				case "0.0.0.0/0":
+					run("ip", "route", "del", "0.0.0.0/1", "dev", ifName)
+					run("ip", "route", "del", "128.0.0.0/1", "dev", ifName)
+					if epHost := extractHost(endpoint); epHost != "" {
+						run("ip", "route", "del", epHost+"/32")
+					}
+				case "::/0":
+					run("ip", "-6", "route", "del", "::/1", "dev", ifName)
+					run("ip", "-6", "route", "del", "8000::/1", "dev", ifName)
+				}
+			}
+		}
+	}
+
 	if err := run("ip", "link", "del", ifName); err != nil {
 		return fmt.Errorf("delete interface %s: %w", ifName, err)
 	}
@@ -215,6 +272,40 @@ func (m *Manager) IfName(tunnelName string) string {
 		name = name[:15]
 	}
 	return name
+}
+
+// extractHost returns the IP or hostname portion of a host:port endpoint string.
+func extractHost(endpoint string) string {
+	if endpoint == "" {
+		return ""
+	}
+	// Handle [IPv6]:port
+	if endpoint[0] == '[' {
+		if idx := strings.Index(endpoint, "]:"); idx >= 0 {
+			return endpoint[1:idx]
+		}
+		return ""
+	}
+	if idx := strings.LastIndex(endpoint, ":"); idx >= 0 {
+		return endpoint[:idx]
+	}
+	return endpoint
+}
+
+// defaultGateway returns the current default gateway IP by parsing `ip route`.
+func defaultGateway(cmd string) string {
+	out, err := exec.Command(cmd, "route", "show", "default").Output()
+	if err != nil {
+		return ""
+	}
+	// "default via 192.168.1.1 dev eth0 ..."
+	fields := strings.Fields(string(out))
+	for i, f := range fields {
+		if f == "via" && i+1 < len(fields) {
+			return fields[i+1]
+		}
+	}
+	return ""
 }
 
 func run(name string, args ...string) error {

@@ -47,6 +47,7 @@ func (r *Rule) ShadowHits() uint64 {
 type Engine struct {
 	mu       sync.RWMutex
 	rules    map[string]*Rule
+	sorted   []*Rule // pre-sorted by priority descending, rebuilt on mutation
 	rulesDir string
 }
 
@@ -54,6 +55,21 @@ func NewEngine() *Engine {
 	return &Engine{
 		rules: make(map[string]*Rule),
 	}
+}
+
+// rebuildSorted rebuilds the pre-sorted rule slice. Must be called with mu held.
+func (e *Engine) rebuildSorted() {
+	now := time.Now().Unix()
+	s := make([]*Rule, 0, len(e.rules))
+	for _, r := range e.rules {
+		if r.Enabled && (r.ExpiresAt == 0 || r.ExpiresAt > now) {
+			s = append(s, r)
+		}
+	}
+	sort.Slice(s, func(i, j int) bool {
+		return s[i].Priority > s[j].Priority
+	})
+	e.sorted = s
 }
 
 func (e *Engine) LoadDir(dir string) error {
@@ -84,6 +100,7 @@ func (e *Engine) LoadDir(dir string) error {
 	}
 
 	e.dedup()
+	e.rebuildSorted()
 	return nil
 }
 
@@ -173,6 +190,27 @@ func (e *Engine) SeedDefaults() {
 			Enabled: true, Action: "allow", Duration: "always",
 			Operator: "process_path", Operand: "/usr/local/bin/libresnitch-ui", Priority: 200,
 		},
+		// VPN protocol ports — allow VPN apps to establish tunnels
+		{
+			ID: "default-allow-vpn-wg", Name: "Allow WireGuard",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "51820", Priority: 95,
+		},
+		{
+			ID: "default-allow-vpn-ovpn", Name: "Allow OpenVPN",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "1194", Priority: 95,
+		},
+		{
+			ID: "default-allow-vpn-ike", Name: "Allow IKEv2/IPSec",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "500", Priority: 95,
+		},
+		{
+			ID: "default-allow-vpn-natt", Name: "Allow IPSec NAT-T",
+			Enabled: true, Action: "allow", Duration: "always",
+			Operator: "dest_port", Operand: "4500", Priority: 95,
+		},
 	}
 	for _, r := range defaults {
 		if _, exists := e.rules[r.ID]; !exists {
@@ -180,6 +218,7 @@ func (e *Engine) SeedDefaults() {
 			e.saveRule(r)
 		}
 	}
+	e.rebuildSorted()
 }
 
 func (e *Engine) StartCleanup() {
@@ -196,13 +235,18 @@ func (e *Engine) removeExpired() {
 	now := time.Now().Unix()
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	removed := false
 	for id, r := range e.rules {
 		if r.ExpiresAt > 0 && r.ExpiresAt <= now {
 			delete(e.rules, id)
+			removed = true
 			if e.rulesDir != "" {
 				os.Remove(filepath.Join(e.rulesDir, id+".json"))
 			}
 		}
+	}
+	if removed {
+		e.rebuildSorted()
 	}
 }
 
@@ -211,17 +255,10 @@ func (e *Engine) Match(conn *core.Connection) *Rule {
 	defer e.mu.RUnlock()
 
 	now := time.Now().Unix()
-	sorted := make([]*Rule, 0, len(e.rules))
-	for _, r := range e.rules {
-		if r.Enabled && (r.ExpiresAt == 0 || r.ExpiresAt > now) {
-			sorted = append(sorted, r)
+	for _, r := range e.sorted {
+		if r.ExpiresAt > 0 && r.ExpiresAt <= now {
+			continue
 		}
-	}
-	sort.Slice(sorted, func(i, j int) bool {
-		return sorted[i].Priority > sorted[j].Priority
-	})
-
-	for _, r := range sorted {
 		if matchRule(r, conn) {
 			if r.Shadow {
 				atomic.AddUint64(&r.shadowHits, 1)
@@ -309,6 +346,7 @@ func (e *Engine) Add(r *Rule) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.rules[r.ID] = r
+	e.rebuildSorted()
 	return e.saveRule(r)
 }
 
@@ -324,6 +362,7 @@ func (e *Engine) ConfirmTrial(id string) error {
 	}
 	r.Trial = false
 	r.ExpiresAt = 0
+	e.rebuildSorted()
 	return e.saveRule(r)
 }
 
@@ -331,6 +370,7 @@ func (e *Engine) Remove(id string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	delete(e.rules, id)
+	e.rebuildSorted()
 	if e.rulesDir != "" {
 		os.Remove(filepath.Join(e.rulesDir, id+".json"))
 	}
@@ -373,6 +413,9 @@ func (e *Engine) BulkAdd(rules []*Rule) BulkAddResult {
 		e.rules[r.ID] = r
 		e.saveRule(r)
 		result.Added++
+	}
+	if result.Added > 0 {
+		e.rebuildSorted()
 	}
 	return result
 }
