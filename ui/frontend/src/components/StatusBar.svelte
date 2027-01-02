@@ -59,8 +59,12 @@
             allowed: (status.allowed as number) ?? 0,
             denied: (status.denied as number) ?? 0,
           };
+        } else {
+          connected = false;
         }
-      } catch {}
+      } catch {
+        connected = false;
+      }
     };
     // Initial poll after backend is ready
     const waitBackend = setInterval(() => {

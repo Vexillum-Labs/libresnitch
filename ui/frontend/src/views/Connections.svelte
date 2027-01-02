@@ -128,7 +128,10 @@
 
   let dbLoaded = $state(false);
 
+  let daemonConnected = $state(true);
+
   async function fetchConnections() {
+    if (!daemonConnected) return;
     const api = await waitForBackend();
     try {
       const verdict = verdictFilter === "allowed" ? "allow" : verdictFilter === "denied" ? "deny" : "";
@@ -146,6 +149,7 @@
       }
       fetchCount++;
     } catch (e: any) {
+      if (!daemonConnected) return;
       appLog.error("Connections", `fetchConnections failed: ${e?.message ?? e}`);
     }
   }
@@ -221,11 +225,12 @@
       });
 
       rt.EventsOn("daemon:status", (s: any) => {
+        daemonConnected = s.connected;
         if (s.connected && !dbLoaded) fetchConnections();
       });
 
       rt.EventsOn("stats:update", () => {
-        if (!dbLoaded) fetchConnections();
+        if (!dbLoaded && daemonConnected) fetchConnections();
       });
 
       return true;
@@ -236,7 +241,7 @@
 
     fetchConnections();
     const retryInterval = setInterval(() => {
-      if (dbLoaded) { clearInterval(retryInterval); return; }
+      if (dbLoaded || !daemonConnected) { clearInterval(retryInterval); return; }
       fetchConnections();
     }, 1500);
   }
