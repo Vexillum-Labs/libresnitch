@@ -1,12 +1,21 @@
 <script lang="ts">
   import { getBackend } from "../lib/wails";
 
-  let { connection, onverdict, queueSize = 0, compact = false }: { connection: any; onverdict: (action: string, duration: string, ruleInfo?: { scope: string; action: string; processPath: string; destHost: string; wildcardDomain: string; destPort: string; trial?: boolean }) => void; queueSize?: number; compact?: boolean } = $props();
+  let { connection, onverdict, queueSize = 0, compact = false, queue = [], onbatchverdict }: {
+    connection: any;
+    onverdict: (action: string, duration: string, ruleInfo?: { scope: string; action: string; processPath: string; destHost: string; wildcardDomain: string; destPort: string; trial?: boolean }) => void;
+    queueSize?: number;
+    compact?: boolean;
+    queue?: any[];
+    onbatchverdict?: (action: string, connectionIds: number[]) => void;
+  } = $props();
   let isUnknownProcess = $derived(!connection.process?.path && (!connection.process?.comm || connection.process?.comm === "unknown"));
   let duration = $state("once");
   let ruleScope = $state("none");
   let countdown = $state(15);
   let trial = $state(false);
+  let batchMode = $state(false);
+  let selectedIds: Set<number> = $state(new Set());
 
   // Auto-default to "Host + Always" for unknown processes
   $effect(() => {
@@ -102,17 +111,61 @@
     const verdictDuration = ruleScope !== "none" ? "once" : duration;
     onverdict(action, verdictDuration, ruleScope !== "none" ? { scope: ruleScope, action, processPath, destHost, wildcardDomain, destPort, trial } : undefined);
   }
+
+  async function toggleBatch() {
+    batchMode = !batchMode;
+    if (batchMode) {
+      selectedIds = new Set(queue.map(c => c.id));
+    } else {
+      selectedIds = new Set();
+    }
+    const api = getBackend();
+    if (api && compact) {
+      try { await api.SetPromptExpanded(batchMode); } catch {}
+    }
+  }
+
+  function toggleSelect(id: number) {
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    selectedIds = next;
+  }
+
+  function toggleSelectAll() {
+    if (selectedIds.size === queue.length) {
+      selectedIds = new Set();
+    } else {
+      selectedIds = new Set(queue.map(c => c.id));
+    }
+  }
+
+  async function handleBatchVerdict(action: string) {
+    if (!onbatchverdict) return;
+    const ids = [...selectedIds];
+    batchMode = false;
+    selectedIds = new Set();
+    const api = getBackend();
+    if (api && compact) {
+      try { await api.SetPromptExpanded(false); } catch {}
+    }
+    onbatchverdict(action, ids);
+  }
 </script>
 
 <div class="overlay" class:compact>
-  <div class="prompt" class:compact>
-    <div class="header">
+  <div class="prompt" class:compact class:batch-expanded={batchMode}>
+    <div class="header" style="--wails-draggable:drag">
       <svg class="header-icon" viewBox="0 0 20 20" fill="none" stroke="#58a6ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M10 2 L17 6 L17 11 C17 15 13 18 10 19 C7 18 3 15 3 11 L3 6 Z" />
         <line x1="10" y1="8" x2="10" y2="12" /><circle cx="10" cy="14" r="0.5" fill="#58a6ff" />
       </svg>
       <h2>Connection Request</h2>
-      {#if queueSize > 0}<span class="queue-badge">+{queueSize} queued</span>{/if}
+      {#if queueSize > 0}
+        <button class="queue-badge" onclick={toggleBatch} title="Review {queueSize} queued connections">
+          +{queueSize} queued
+        </button>
+      {/if}
       <span class="countdown" class:urgent={countdown <= 5}>{countdown}s</span>
     </div>
 
@@ -220,6 +273,37 @@
         Allow
       </button>
     </div>
+
+    {#if batchMode && queue.length > 0}
+      <div class="batch-panel">
+        <div class="batch-header">
+          <label class="batch-select-all">
+            <input type="checkbox" checked={selectedIds.size === queue.length} onchange={toggleSelectAll} />
+            <span>Select all ({queue.length})</span>
+          </label>
+          <button class="batch-close" onclick={toggleBatch} title="Close batch review">&times;</button>
+        </div>
+        <div class="batch-list">
+          {#each queue as conn (conn.id)}
+            <label class="batch-item" class:selected={selectedIds.has(conn.id)}>
+              <input type="checkbox" checked={selectedIds.has(conn.id)} onchange={() => toggleSelect(conn.id)} />
+              <span class="batch-process">{conn.process?.comm ?? "unknown"}</span>
+              <span class="batch-arrow">&rarr;</span>
+              <span class="batch-dest">{conn.dst_host || conn.dst_ip}:{conn.dst_port}</span>
+              <span class="batch-proto">{conn.protocol}</span>
+            </label>
+          {/each}
+        </div>
+        <div class="batch-actions">
+          <button class="deny" onclick={() => handleBatchVerdict("deny")} disabled={selectedIds.size === 0}>
+            Deny {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}
+          </button>
+          <button class="allow" onclick={() => handleBatchVerdict("allow")} disabled={selectedIds.size === 0}>
+            Allow {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}
+          </button>
+        </div>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -292,6 +376,14 @@
     padding: 0.1rem 0.4rem;
     border-radius: 4px;
     flex-shrink: 0;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .queue-badge:hover {
+    background: rgba(249, 226, 175, 0.2);
+    border-color: #f9e2af;
   }
 
   .details {
@@ -440,7 +532,119 @@
   }
 
   .deny { background: #da3633; color: white; }
-  .deny:hover { background: #f85149; }
+  .deny:hover:not(:disabled) { background: #f85149; }
   .allow { background: #238636; color: white; }
-  .allow:hover { background: #2ea043; }
+  .allow:hover:not(:disabled) { background: #2ea043; }
+  .deny:disabled, .allow:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .prompt.batch-expanded {
+    max-height: calc(100vh - 1rem);
+  }
+
+  .prompt.compact.batch-expanded {
+    max-height: 100vh;
+  }
+
+  .batch-panel {
+    border-top: 1px solid #21262d;
+  }
+
+  .batch-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 1.25rem;
+    border-bottom: 1px solid #21262d;
+  }
+
+  .batch-select-all {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: #8b949e;
+    cursor: pointer;
+  }
+
+  .batch-select-all input {
+    accent-color: #58a6ff;
+  }
+
+  .batch-close {
+    background: none;
+    border: none;
+    color: #8b949e;
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 0 0.25rem;
+    line-height: 1;
+  }
+
+  .batch-close:hover { color: #e1e4e8; }
+
+  .batch-list {
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 0.25rem 0;
+  }
+
+  .batch-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 1.25rem;
+    font-size: 0.78rem;
+    color: #8b949e;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .batch-item:hover {
+    background: #21262d;
+  }
+
+  .batch-item.selected {
+    color: #e1e4e8;
+  }
+
+  .batch-item input {
+    accent-color: #58a6ff;
+    flex-shrink: 0;
+  }
+
+  .batch-process {
+    color: #58a6ff;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .batch-arrow {
+    color: #585b70;
+    flex-shrink: 0;
+  }
+
+  .batch-dest {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .batch-proto {
+    font-size: 0.65rem;
+    color: #585b70;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .batch-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+    padding: 0.5rem 1.25rem;
+    border-top: 1px solid #21262d;
+  }
 </style>

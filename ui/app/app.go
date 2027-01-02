@@ -196,19 +196,22 @@ func (a *App) showForPrompt() {
 		runtime.WindowSetSize(a.ctx, 520, 500)
 		runtime.WindowCenter(a.ctx)
 		runtime.WindowShow(a.ctx)
-		runtime.WindowSetAlwaysOnTop(a.ctx, true)
-		time.Sleep(100 * time.Millisecond)
-		runtime.WindowSetAlwaysOnTop(a.ctx, false)
-	} else {
-		runtime.WindowSetAlwaysOnTop(a.ctx, true)
-		time.Sleep(100 * time.Millisecond)
-		runtime.WindowSetAlwaysOnTop(a.ctx, false)
-		go func() {
-			time.Sleep(50 * time.Millisecond)
-			if err := exec.Command("wmctrl", "-a", "LibreSnitch").Run(); err != nil {
-				exec.Command("xdotool", "search", "--name", "LibreSnitch", "windowactivate", "--sync").Run()
-			}
-		}()
+	}
+
+	// Aggressively bring the window to front: keep always-on-top briefly,
+	// then use wmctrl/xdotool as fallback for compositors that block
+	// focus stealing. Run async to not block the event stream.
+	go a.focusPromptWindow()
+}
+
+func (a *App) focusPromptWindow() {
+	runtime.WindowSetAlwaysOnTop(a.ctx, true)
+	time.Sleep(200 * time.Millisecond)
+	runtime.WindowSetAlwaysOnTop(a.ctx, false)
+
+	// Try wmctrl first (EWMH-compliant WMs), fall back to xdotool
+	if err := exec.Command("wmctrl", "-a", "LibreSnitch").Run(); err != nil {
+		exec.Command("xdotool", "search", "--name", "LibreSnitch", "windowactivate", "--sync").Run()
 	}
 }
 
@@ -220,6 +223,7 @@ func (a *App) PromptDismissed() {
 		a.windowVisible = false
 		w, h := a.savedW, a.savedH
 		a.mu.Unlock()
+		runtime.WindowSetAlwaysOnTop(a.ctx, false)
 		runtime.WindowSetMinSize(a.ctx, 520, 300)
 		runtime.WindowSetMaxSize(a.ctx, 0, 0)
 		runtime.WindowHide(a.ctx)
@@ -233,6 +237,23 @@ func (a *App) IsPromptOnly() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return a.promptOnly
+}
+
+func (a *App) SetPromptExpanded(expanded bool) {
+	a.mu.RLock()
+	po := a.promptOnly
+	a.mu.RUnlock()
+	if !po {
+		return
+	}
+	if expanded {
+		runtime.WindowSetMaxSize(a.ctx, 520, 900)
+		runtime.WindowSetSize(a.ctx, 520, 700)
+	} else {
+		runtime.WindowSetMaxSize(a.ctx, 520, 500)
+		runtime.WindowSetSize(a.ctx, 520, 500)
+	}
+	runtime.WindowCenter(a.ctx)
 }
 
 func (a *App) OnBeforeClose(ctx context.Context) (prevent bool) {
